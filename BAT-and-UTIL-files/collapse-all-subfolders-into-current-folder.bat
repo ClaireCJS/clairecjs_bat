@@ -62,10 +62,13 @@
     echo.
     call divider
     echo.
-    echo.
+
     call success "Folders collapsed!"
+
     echo.
     call divider
     echo.
+
     %color_success%
     dir
+
