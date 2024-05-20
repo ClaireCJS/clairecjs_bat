@@ -1,15 +1,18 @@
 @Echo OFF                                       
 
+rem backup rogue legacy 2 savegame into monthly folders
+
 ::::: VALIDATE ENVIRONMENT:
-    call validate-environment-variables AppData MACHINENAME GAME_SAVES_BACKUPS
+    call validate-environment-variables AppData  MACHINENAME GAME_SAVES_BACKUPS
     
 :::: SET UP SYNC:
     set SYNCSOURCE=%AppData%\..\LocalLow\Cellar Door Games\Rogue Legacy 2
-
     set SYNCBASE=%GAME_SAVES_BACKUPS%\Rogue_Legacy_2.%MACHINENAME%
+
     call validate-environment-variable SYNCBASE
-    set SYNCTARGET=%SYNCBASE%\%_DATETIME
-    md /s %SYNCTARGET%
+    call yyyymmdd
+    set SYNCTARGET=%SYNCBASE%\%YYYY%YMM%
+    if not isdir %SYNCTARGET% (md /s %SYNCTARGET%)
 
     set SYNCTRIGER=__ last backed up __   
 
