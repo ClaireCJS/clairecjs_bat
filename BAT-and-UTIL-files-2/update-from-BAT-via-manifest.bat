@@ -18,6 +18,9 @@ REM     I actually do all my development for this in my personal live command li
 REM     so for me, these files actually "live" in "c:\bat\" and just need to be refreshed to my 
 REM     local GIT repo beore doing anything significant.  Or really, before doing anything ever.
 
+rem Must have parameter!
+        if "%1" eq "" (call fatal_error "%0 must have 1ˢᵗ parameter of target folder for example BAT-and-UTIL-files-1")
+
 
 rem VALIDATION & SETUP:
         set SOURCE_DIR=%BAT%
@@ -31,11 +34,11 @@ rem VALIDATION & SETUP:
         set UPDATE=*copy /q /Ns    /U
         set DELETE=*del /z /q
         rem Some stuff we only need to validate once per command-line sessoin:
-        if %VALIDATED_UPDATEFROMBATVIAMANIFEST_ENV_ALREADY ne 1 (
+        iff %VALIDATED_UPDATEFROMBATVIAMANIFEST_ENV_ALREADY ne 1 then
             call validate-environment-variables BAT COPY
             call validate-in-path important_less success errorlevel insert-before-each-line
-            set VALIDATED_UPDATEFROMBATVIAMANIFEST_ENV_ALREADY=1
-        )
+            set  VALIDATED_UPDATEFROMBATVIAMANIFEST_ENV_ALREADY=1
+        endiff
         rem Some stuff we need to validate each and every run:
         call validate-environment-variables MANIFEST_FILES SOURCE_DIR 
 
@@ -52,22 +55,17 @@ rem TELL USER:
 
 
 
-
-
 rem DO COPIES OF PRIMARY FILES TO PRIMARY PROJECT FOLDER:
         if "%MANIFEST_FILES%" eq "NONE" (goto :Manifest_File_Update_Complete)               
                 for %myFileFull in (%MANIFEST_FILES%) (
-                    rem echo file=%myFileFull
+                    echo %blink_on%[LOOP] myFileFull is currently=%myFileFull%%blink_off%
                     echos %@RANDFG[]*
                     set myFile=%@UNQUOTE[%myFileFull]
                     if not exist %SOURCE_DIR%\%myFile% (call error "Uh oh! Project source file %myFile% doesn't seem to exist in %SOURCE_DIR%")
                     rem  Taking this out for a speedup:
                         if exist %myFile% (%COLOR_WARNING %+ attrib -r  %myFile% >nul) %+ REM is this really necessary?
                         if exist %myFile% (%COLOR_REMOVAL %+ %DELETE% %myFile%)
-                    REM echo is this thing on
-                    REM %COLOR_SUBTLE%
                     color bright black on black
-                    REM echo (%COPY% %SOURCE_DIR%\%myFile% . )
                     (%COPY% %SOURCE_DIR%\%myFile% . )            %+ REM this messed up the coloring even tho it was better alignment: | call insert-before-each-line "%ANSI_GRAY%    "
                     rem speeding up by not doing this even though I kinda want to: call errorlevel
                     rem speeding up by not doing this even though I kinda want to: color bright black on black
@@ -78,9 +76,13 @@ rem DO COPIES OF PRIMARY FILES TO PRIMARY PROJECT FOLDER:
 
 rem DO SECONDARY FILES, OR SKIP THEM IF WE SAID TO:
         if "%1" eq "skip" .or. "%1" eq "fast" .or. "%1" eq "quick" (goto :Skip)
+        if "%2" eq "skip" .or. "%2" eq "fast" .or. "%2" eq "quick" (goto :Skip)
+
+
+
 
             rem SHARE REQUIRED BAT, UTIL FILES THAT WE USE, FOR FURTHER SUPPORT, TO SECONDARY PROJECT FOLDER:
-                    set SECONDARY_SUBFOLDER_FOLDERNAME=BAT-and-UTIL-files
+                    set SECONDARY_SUBFOLDER_FOLDERNAME=%1
                     for %shared_type in (BAT UTIL) do (gosub process_type %shared_type)
 
         :Skip
@@ -93,15 +95,15 @@ goto :END_OF_SUBROUTINES
             if not defined SECONDARY_%shared_type%_FILES goto :No_Files_Of_This_Type
                 set                                SOURCE_DIR=c:\%shared_type\
                 call validate-environment-variable SOURCE_DIR
-                set OUR_FILELIST=%[SECONDARY_%shared_type%_FILES]
-                set OUR_FILELIST_2=%[SECONDARY_%shared_type%_FILES_2]
-                set OUR_FILELIST_3=%[SECONDARY_%shared_type%_FILES_3]
-                set OUR_FILELIST_4=%[SECONDARY_%shared_type%_FILES_4]
-                set OUR_FILELIST_5=%[SECONDARY_%shared_type%_FILES_5]
-                set OUR_FILELIST_6=%[SECONDARY_%shared_type%_FILES_6]
-                set OUR_FILELIST_7=%[SECONDARY_%shared_type%_FILES_7]
-                set OUR_FILELIST_8=%[SECONDARY_%shared_type%_FILES_8]
-                set OUR_FILELIST_9=%[SECONDARY_%shared_type%_FILES_9]
+                set    OUR_FILELIST=%[SECONDARY_%shared_type%_FILES]
+                set  OUR_FILELIST_2=%[SECONDARY_%shared_type%_FILES_2]
+                set  OUR_FILELIST_3=%[SECONDARY_%shared_type%_FILES_3]
+                set  OUR_FILELIST_4=%[SECONDARY_%shared_type%_FILES_4]
+                set  OUR_FILELIST_5=%[SECONDARY_%shared_type%_FILES_5]
+                set  OUR_FILELIST_6=%[SECONDARY_%shared_type%_FILES_6]
+                set  OUR_FILELIST_7=%[SECONDARY_%shared_type%_FILES_7]
+                set  OUR_FILELIST_8=%[SECONDARY_%shared_type%_FILES_8]
+                set  OUR_FILELIST_9=%[SECONDARY_%shared_type%_FILES_9]
                 set OUR_FILELIST_10=%[SECONDARY_%shared_type%_FILES_10]
 
                 REM Create individual distribution files of our BATs, UTILs, as needed
@@ -109,25 +111,18 @@ goto :END_OF_SUBROUTINES
                                 pushd.
                                     %SOURCE_DIR%\
                         REM make target folder
-                                    call print-if-debug "need to make individual distribution of OUR_FILELIST='%OUR_FILELIST%'"
+                                    rem call print-if-debug "need to make individual distribution of OUR_FILELIST='%OUR_FILELIST%'"
                                     set TARGET_DIR=%PROJECT_DIR%\%SECONDARY_SUBFOLDER_FOLDERNAME%
                                     if not exist %TARGET_DIR% mkdir /s %TARGET_DIR%
                                     call validate-environment-variable  TARGET_DIR
                                     echos                  ``
                         REM copy each file
+                                        echo %ansi_color_warning%our_filelist is %our_filelist%%ansi_color_normal%
                                     for %file in (%OUR_FILELIST% %OUR_FILELIST_2% %OUR_FILELIST_3% %OUR_FILELIST_4% %OUR_FILELIST_5% %OUR_FILELIST_6% %OUR_FILELIST_7% %OUR_FILELIST_8% %OUR_FILELIST_9% %OUR_FILELIST_10%) do (
-                                        rem This echo is the main one that happens first...
+                                        rem echos %newline%%tab%%arrow%Checking file '%file%'
                                         echos %@random_cursor_color[]%@randfg[].
-                                        rem DEBUG: echo %_CWP: if not exist "%file%" (call error "'%file%' does not exist")
-                                        if not exist "%file%" (call error "'%file%' does not exist")
-                                        rem call print-if-debug "Doing file %file%"
-                                        REM delete first, if we want
-                                                REM if exist %filetarget% (
-                                                REM     %COLOR_REMOVAL% 
-                                                REM     %DELETE% %filetarget%
-                                                REM )
                                         if     exist %file% (%UPDATE%   %file%  %TARGET_DIR%\%file%)
-                                        if not exist %file% (echo. %+ call error "file doesn't exist: %file%")
+                                        if not exist %file% (call error "file doesn't exist: %file%")
                                     )
                                 popd
 

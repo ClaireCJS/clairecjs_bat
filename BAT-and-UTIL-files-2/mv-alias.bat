@@ -36,8 +36,8 @@ REM special decorator invocation
 
 
 REM create our move and undo commands 
-        REM MOVE_COMMAND=move /r /g /h    REM added /E to continue after error messages on 20230601 which i think  will improve reliability a lot because more stuff gets done set                   
-        SET MOVE_COMMAND=move /r /g /h /E 
+        REM MOVE_COMMAND=*move /r /g /h    REM added /E to continue after error messages on 20230601 which i think  will improve reliability a lot because more stuff gets done set                   
+        SET MOVE_COMMAND=*move /r /g /h /E 
         SET  UNDOCOMMAND=echo %MOVE_COMMAND% %9 %8 %7 %6 %5 %4 %3 %2 %1
         REM @echo move_command is %italics%%MOVE_COMMAND%%italics_off%
 
