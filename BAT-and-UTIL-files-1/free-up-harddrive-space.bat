@@ -4,7 +4,7 @@
 
 call validate-environment-variables LOCALAPPDATA TEMP TMPDIR 
 call validate-in-path important.bat fast_cat
-call validate-in-path important less_important sort uniq insert-before-each-line run-piped-input-as-bat.bat fast_cat everything everything.exe everything.bat
+call validate-in-path important less_important sort uniq insert-before-each-line run-piped-input-as-bat.bat fast_cat everything everything.exe everything.bat clean-up-AI-transcription-trash-files.bat
 
 
 
@@ -31,11 +31,12 @@ gosub CreateIfGone c:\recycled
 
 rem Files that could be anywhere:
 
-echo.
-gosub DeleteEverywhere               *._vad_collected_chunks*.wav
-gosub DeleteEverywhere               *._vad_original*.srt
-gosub DeleteEverywhere  create-the-missing-karaokes-here-temp.bat
-gosub DeleteEverywhere       get-the-missing-lyrics-here-temp.bat
+call clean-up-AI-transcription-trash-files.bat
+rem moved to separate AI-trash-cleanup bat: echo.
+rem moved to separate AI-trash-cleanup bat: gosub DeleteEverywhere               *._vad_collected_chunks*.wav
+rem moved to separate AI-trash-cleanup bat: gosub DeleteEverywhere               *._vad_original*.srt
+rem moved to separate AI-trash-cleanup bat: gosub DeleteEverywhere  create-the-missing-karaokes-here-temp.bat
+rem moved to separate AI-trash-cleanup bat: gosub DeleteEverywhere       get-the-missing-lyrics-here-temp.bat
     
 
         goto :skip_1
