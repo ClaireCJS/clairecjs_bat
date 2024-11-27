@@ -1,6 +1,6 @@
 # Updated EnqueueEE.exe for WinAmp
 
-[EnqueueEE.exe](../https://github.com/ClaireCJS/clairecjs_bat/blob/main/BAT-and-UTIL-files-1/enqueueee2024.zip) is a WinAmp utility first posted on the [Winamp forums in 2004](https://forums.winamp.com/forum/developer-center/winamp-development/176397-enqueue-and-play?p=2244202#post2244202) by a user named [jyeee](https://forums.winamp.com/member/160968-jyeee).
+[EnqueueEE.exe](../BAT-and-UTIL-files-1/enqueueee2024.zip) is a WinAmp utility first posted on the [Winamp forums in 2004](https://forums.winamp.com/forum/developer-center/winamp-development/176397-enqueue-and-play?p=2244202#post2244202) by a user named [jyeee](https://forums.winamp.com/member/160968-jyeee).
 
 It is a command-line song enqueue'er for WinAmp.  It adds an mp3/songfile to your current winamp playlist, as the next song after the one currently playing.
 
