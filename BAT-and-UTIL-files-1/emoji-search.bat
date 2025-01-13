@@ -31,8 +31,8 @@ REM go through each enviroment variable
 
 goto :END
     :ProcessEnvVar [var]
-        if          "%@REGEX[EMOJI_,%@UPPER[%VAR%]]" ne "1" (return)
-        if "%@REGEX[%@UPPER[%PARAM],%@UPPER[%VAR%]]" ne "1" (return)
+        if          "%@REGEX[EMOJI_,%@UPPER[%VAR%]]" ne "1" (return) %+ rem return if emoji isn’t in the env var name
+        if "%@REGEX[%@UPPER[%PARAM],%@UPPER[%VAR%]]" ne "1" (return) %+ rem return if what we are searching for doesn’t match
         if %FOUND ne 1 (echo.)
         set FOUND=1
         set EMOJI_GREP_RESULTS=%EMOJI_GREP_RESULTS% %[%VAR%]
