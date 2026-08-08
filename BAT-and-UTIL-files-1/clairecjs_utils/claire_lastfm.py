@@ -4,7 +4,7 @@
 
 Claire's Last.fm helper can be imported by PAFPlayer or run directly from a
 command prompt.  The original job of this module is scrobbling one track.  V2
-adds a second, deliberately long-running maintenance mode that walks the user's
+added a second, deliberately long-running maintenance mode that walks the user's
 Last.fm recently-played history and backfills PAFPlayer's local latest-played
 SQLite database.
 
@@ -27,7 +27,7 @@ or ``bat/private.env`` containing::
     lastfm_api_secret=...
 
 The optional ``LASTFM_USERNAME`` or ``PAFPLAYER_LASTFM_USERNAME`` environment
-variable can pre-seed the account name used by history crawling.  Otherwise V2
+variable can pre-seed the account name used by history crawling.  Otherwise the crawler
 tries the saved username, then the authenticated Last.fm session, and finally
 asks interactively.  Once entered/discovered, the username is saved in
 ``~/.claire_lastfm_username`` for later PAFPlayer/claire_lastfm runs.
@@ -52,10 +52,17 @@ Recently-played history crawl
     python claire_lastfm.py --crawl-lastfm-recently-played-pages
 
 This mode uses Last.fm's official ``user.getRecentTracks`` web-service pages at
-50 scrobbles per page.  It starts with page 1 (newest) and continues backward
-through every page Last.fm reports.  Processing newest-first is intentional: as
-soon as a track identity has been seen, older occurrences of that same identity
-cannot improve a latest-played database and are therefore cheap to bypass.
+50 scrobbles per page.  Before fetching history it asks which Last.fm page to
+start on; pressing Enter means page 1.  This makes a stopped crawl resumable
+without re-requesting all newer pages.  From the chosen page it continues
+backward through every page Last.fm reports.  The persistent page-progress bar
+shows an ETA derived from the mean duration of up to the 50 most recently
+completed pages; before any page has completed, ETA is shown as unknown.  Processing newest-first within the
+selected range is intentional: as soon as a track identity has been seen, older
+occurrences of that same identity cannot improve a latest-played database and
+are therefore cheap to bypass.  Starting later than page 1 is safe because the
+complete local PAFPlayer history is still loaded before crawling and every SQL
+write is guarded so an older web timestamp cannot replace a newer local one.
 
 Before the first web page is processed, the complete PAFPlayer table is read
 into memory.  The crawler compares every dated Last.fm scrobble against that
@@ -65,14 +72,14 @@ an older web play cannot replace a newer local play.
 
 PAFPlayer's table is filename-first and intentionally does not retain full
 paths.  A Last.fm page has artist/title/date but no local filename or duration.
-For an already-known filename+artist/title identity, V2 updates every matching
+For an already-known filename+artist/title identity, the crawler updates every matching
 stored duration row.  For a history-only track that has no filename row at all,
-V2 seeds one filename-fast-path row using the normalized Last.fm title and a
+the crawler seeds one filename-fast-path row using the normalized Last.fm title and a
 sentinel duration of 1 second.  This is useful because PAFPlayer treats a sole
 filename candidate as authoritative without probing metadata.  When PAFPlayer
 later actually plays that file, its real duration/tag row is newer and naturally
 supersedes the historical seed.  If a filename is already ambiguous and the
-artist/title does not match an existing row, V2 refuses to invent an identity;
+artist/title does not match an existing row, the crawler refuses to invent an identity;
 that avoids turning a filename collision into a false history match.
 
 The history database location is the same location PAFPlayer uses.  An explicit
@@ -86,13 +93,27 @@ Display while crawling
 Each page keeps a two-line live display.  The first line is rewritten in place,
 for example::
 
-    Processing page 2: [25/50] [ 63 songs /  34 bands] [total: 106 songs /  44 bands] [time:2m14s] [total time:6m49s]
+    Processing page 2: [ 63 songs /  34 bands] [total: 106 songs /  44 bands] [total time:0m07s] [going back to:2024-12-31] [Metallica] [L7] [KMFDM]
 
 The song/band counters are minimum-width 3 so columns line up through 999; four
 or more digits are allowed to expand naturally.  Every changing numeric field
-is recolored on each refresh.  The second line is the usual bright rainbow
-progress bar.  When a page completes the bar is erased, and the next page's
-summary begins on that vacated line.
+is recolored on each refresh.  There is intentionally no ``25/50`` per-track
+counter and no per-page elapsed-time field: Last.fm pages are fast enough that
+those values add visual noise without useful information.
+
+The ``going back to`` field is the oldest completed-play date encountered so
+far in this run.  After it, the crawler uses the actual console width to append
+a current-page artist list ordered by page frequency. Artists that actually caused
+a database update during this crawl are preferred and blink in ANSI; every sampled
+artist still gets its own color, and only complete ``[Artist]`` blocks that fit before the right
+edge are printed.
+
+The second line is a rainbow page-position bar for the *entire Last.fm page
+range*, not for tracks within a page.  Its position is simply ``current page /
+total Last.fm pages``.  It stays completely fixed while all tracks on one page
+are checked and moves only when crawling advances to another page.  When a page
+completes its summary is left on screen and the next page's summary takes over
+the live line below it.
 
 Stopping is intentionally difficult because a multi-hour crawl is expensive to
 restart.  Ctrl+C, Ctrl+Break, Q, X and Ctrl+W count as quit requests.  Three quit
@@ -106,7 +127,7 @@ Every completed page is appended to ``lastfm-webpage-import.log`` beside this
 script.  The log is deliberately plain text (Unicode decoration is cosmetic,
 not structured logging).  Each page contains a divider, an emojified page
 header, an ``* Updates:`` section, and a summary containing checked count,
-updated database rows/bands, elapsed page time and total elapsed time.
+updated database rows/bands, elapsed page time (for the audit log only) and total elapsed time.
 
 Library use
 -----------
@@ -119,6 +140,7 @@ Library use
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import hashlib
 import json
 import os
@@ -134,7 +156,7 @@ import webbrowser
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path, PureWindowsPath
-from typing import Dict, Iterable, Optional
+from typing import Dict, Iterable, Optional, Sequence, Mapping
 
 try:
     import requests  # type: ignore
@@ -689,6 +711,32 @@ def _ensure_history_schema(database: sqlite3.Connection) -> None:
     _create_history_table(database)
 
 
+def _checkpoint_history_database(
+    database: sqlite3.Connection, *, final: bool = False
+) -> tuple[int, int, int] | None:
+    """Checkpoint PAFPlayer's SQLite WAL without abandoning WAL mode.
+
+    Motivation: the crawler commits continuously into SQLite's WAL so it can
+    coexist safely with PAFPlayer, but that means the main ``.sqlite3`` file may
+    appear unchanged during a long import.  Every 100 completed Last.fm pages we
+    issue a PASSIVE checkpoint so committed WAL frames are copied back into the
+    main database without waiting on other readers.  On clean shutdown we try a
+    TRUNCATE checkpoint so the sidecar WAL can be folded away when SQLite can do
+    so safely.  A busy live PAFPlayer is not an error: checkpointing is cosmetic/
+    maintenance work and must never interrupt the import.
+    """
+    mode = "TRUNCATE" if final else "PASSIVE"
+    try:
+        row = database.execute(f"PRAGMA wal_checkpoint({mode})").fetchone()
+        if row is None:
+            return None
+        return tuple(int(value) for value in row)
+    except sqlite3.Error:
+        # The history writes themselves are the important operation.  A blocked
+        # or unsupported checkpoint must not make a successful crawl fail.
+        return None
+
+
 def _open_history_database() -> tuple[sqlite3.Connection, Path]:
     """Open PAFPlayer history with WAL/safe schema setup.
 
@@ -926,73 +974,259 @@ def _ansi_random_number(text: str) -> str:
 def _colorize_elapsed(value: str) -> str:
     """Color each numeric run in a formatted elapsed-time string.
 
-    Motivation: minutes/hours/seconds all change independently and the request
-    specifically calls for changing numbers—not the labels—to change color.
+    Motivation: total elapsed time remains useful during a long crawl, and its
+    changing digits should retain the same colorful PAFPlayer visual language.
     """
     return re.sub(r"\d+", lambda match: _ansi_random_number(match.group(0)), value)
+
+
+def _ansi_random_text(text: str) -> str:
+    """Color one non-numeric display token with a fresh bright ANSI color.
+
+    Motivation: the trailing artist sampler is intentionally decorative and
+    should make each sampled band visually distinct without coloring brackets.
+    """
+    if not sys.stdout.isatty():
+        return text
+    rgb = tuple(random.randint(120, 255) for _ in range(3))
+    return f"\033[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m{text}\033[0m"
+
+
+def _visible_len(text: str) -> int:
+    """Return a conservative terminal-cell width after stripping ANSI escapes.
+
+    Motivation: Windows terminals can wrap a line when Unicode characters occupy
+    more display cells than ``len()`` suggests.  A wrapped status line destroys
+    the crawler's two-row cursor model, so use ``wcwidth`` when available and
+    fall back to ordinary character count only when that optional helper is not
+    installed.
+    """
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", text)
+    try:
+        from wcwidth import wcswidth
+        measured = wcswidth(plain)
+        if measured >= 0:
+            return measured
+    except Exception:
+        pass
+    return len(plain)
+
+
+def _artist_sample_suffix(
+    artist_counts: Mapping[str, int],
+    available_columns: int,
+    preferred_artists: Iterable[str] = (),
+) -> str:
+    """Build a width-safe current-page artist sampler ordered by frequency.
+
+    Motivation: the page summary should describe *this page*, not an ever-growing
+    pool of artists encountered on earlier pages. Artists that caused at least
+    one database update on *this specific page* are the preferred/blinking
+    category. Artists merely encountered on the page are rendered faint and do
+    not blink. Within both categories, artists are
+    ordered by how many scrobbles they had on the current Last.fm page, highest
+    first. Equal-frequency names are shuffled so repeated pages do not look
+    needlessly static. Only complete ``[Artist]`` blocks are emitted.
+    """
+    if available_columns < 4:
+        return ""
+
+    counts = {
+        str(name).strip(): int(count)
+        for name, count in artist_counts.items()
+        if str(name).strip() and int(count) > 0
+    }
+    if not counts:
+        return ""
+
+    preferred = {str(name).strip() for name in preferred_artists if str(name).strip()}
+
+    def frequency_order(names: Iterable[str]) -> list[str]:
+        """Sort by page frequency descending while randomizing exact ties."""
+        buckets: dict[int, list[str]] = {}
+        for name in names:
+            buckets.setdefault(counts[name], []).append(name)
+        ordered: list[str] = []
+        for count in sorted(buckets, reverse=True):
+            tied = buckets[count]
+            random.shuffle(tied)
+            ordered.extend(tied)
+        return ordered
+
+    preferred_choices = frequency_order(name for name in counts if name in preferred)
+    fallback_choices = frequency_order(name for name in counts if name not in preferred)
+
+    pieces: list[str] = []
+    used = 0
+    for artist in preferred_choices + fallback_choices:
+        plain = f" [{artist}]"
+        width = _visible_len(plain)
+        if used + width > available_columns:
+            continue
+        if sys.stdout.isatty():
+            rgb = tuple(random.randint(120, 255) for _ in range(3))
+            # Every individual artist starts from a known terminal state.
+            # Motivation: some Windows terminals can preserve blink/intensity
+            # attributes across adjacent SGR sequences unless they are explicitly
+            # neutralized before styling the next token.
+            prefix = "\033[0m\033[25m"
+            if artist in preferred:
+                # Only artists that caused a database update on THIS page blink.
+                rendered = (
+                    f"{prefix}\033[5;22;38;2;{rgb[0]};{rgb[1]};{rgb[2]}m"
+                    f"{artist}\033[0m\033[25m"
+                )
+            else:
+                # Encountered-but-not-updated artists are deliberately faint and
+                # explicitly non-blinking, even after a blinking neighbor.
+                rendered = (
+                    f"{prefix}\033[2;38;2;{rgb[0]};{rgb[1]};{rgb[2]}m"
+                    f"{artist}\033[0m\033[25m"
+                )
+        else:
+            rendered = artist
+        pieces.append(" [" + rendered + "]")
+        used += width
+    return "".join(pieces)
+
+
+
+@dataclass
+class SummaryCountWidths:
+    """Remember the minimum width needed by each crawler count field.
+
+    Motivation: dynamic remembered-width fields waste space early in a crawl, but
+    allowing widths to shrink makes successive status lines jitter. Each field
+    therefore starts at one column and grows only when a value actually needs
+    another digit (9→10, 99→100, and so on). Once grown, that field keeps the
+    wider width for the remainder of this invocation.
+    """
+
+    page_songs: int = 1
+    page_bands: int = 1
+    total_songs: int = 1
+    total_bands: int = 1
+
+    def observe(
+        self, *, page_songs: int, page_bands: int, total_songs: int, total_bands: int
+    ) -> None:
+        """Grow widths only when a displayed non-negative count gains digits."""
+        self.page_songs = max(self.page_songs, len(str(max(0, page_songs))))
+        self.page_bands = max(self.page_bands, len(str(max(0, page_bands))))
+        self.total_songs = max(self.total_songs, len(str(max(0, total_songs))))
+        self.total_bands = max(self.total_bands, len(str(max(0, total_bands))))
 
 
 def _crawler_summary_line(
     *,
     page: int,
-    checked: int,
-    page_total: int,
     page_updates: int,
     page_bands: int,
     total_updates: int,
     total_bands: int,
-    page_elapsed: float,
     total_elapsed: float,
+    oldest_timestamp: Optional[int],
+    sampled_artists: Mapping[str, int],
+    preferred_artists: Iterable[str] = (),
+    count_widths: Optional[SummaryCountWidths] = None,
 ) -> str:
-    """Build one aligned, colorized live status line.
+    """Build the console-width-aware, colorized live crawler status line.
 
-    Motivation: central formatting keeps initial/intermediate/final page output
-    column-compatible and guarantees the requested minimum width of 3 counters.
+    Motivation: the useful live facts are database changes, total runtime, how
+    far back in calendar time the crawl has reached, and representative artists.
+    Per-track counts and per-page timing were removed because pages complete too
+    quickly for those fields to justify their screen space.
     """
-    return (
-        f"Processing page {_ansi_random_number(str(page))}: "
-        f"[{_ansi_random_number(f'{checked:02d}')}/{_ansi_random_number(f'{page_total:02d}')}] "
-        f"[{_ansi_random_number(f'{page_updates:3d}')} songs / "
-        f"{_ansi_random_number(f'{page_bands:3d}')} bands] "
-        f"[total: {_ansi_random_number(f'{total_updates:3d}')} songs / "
-        f"{_ansi_random_number(f'{total_bands:3d}')} bands] "
-        f"[time:{_colorize_elapsed(_format_elapsed(page_elapsed))}] "
-        f"[total time:{_colorize_elapsed(_format_elapsed(total_elapsed))}]"
+    oldest_date = "----------"
+    if oldest_timestamp:
+        oldest_date = datetime.fromtimestamp(oldest_timestamp).strftime("%Y-%m-%d")
+    if count_widths is None:
+        count_widths = SummaryCountWidths()
+    count_widths.observe(
+        page_songs=page_updates,
+        page_bands=page_bands,
+        total_songs=total_updates,
+        total_bands=total_bands,
     )
+    base = (
+        f"Processing page {_ansi_random_number(str(page))}: "
+        f"[{_ansi_random_number(f'{page_updates:{count_widths.page_songs}d}')} songs / "
+        f"{_ansi_random_number(f'{page_bands:{count_widths.page_bands}d}')} bands] "
+        f"[total: {_ansi_random_number(f'{total_updates:{count_widths.total_songs}d}')} songs / "
+        f"{_ansi_random_number(f'{total_bands:{count_widths.total_bands}d}')} bands] "
+        f"[total time:{_colorize_elapsed(_format_elapsed(total_elapsed))}] "
+        f"[going back to:{oldest_date}]"
+    )
+    console_width = shutil.get_terminal_size((120, 24)).columns
+    # Reserve one physical terminal cell. Some Windows console hosts auto-wrap
+    # immediately when the final column is occupied, which would turn our one
+    # logical status row into two physical rows and break ANSI cursor-up logic.
+    safe_width = max(1, console_width - 1)
+    available = max(0, safe_width - _visible_len(base))
+    rendered = base + _artist_sample_suffix(
+        sampled_artists, available, preferred_artists=preferred_artists
+    )
+    # Belt-and-suspenders reset: even if a terminal handles SGR 5/25 oddly,
+    # never allow blink/color/intensity attributes to leak beyond this row.
+    return rendered + ("\033[0m" if sys.stdout.isatty() else "")
 
 
-def _rainbow_bar(fraction: float, width: Optional[int] = None) -> str:
-    """Render the crawler's one-line Claire-style rainbow progress bar.
+def _rainbow_bar(
+    fraction: float,
+    page: int,
+    total_pages: int,
+    width: Optional[int] = None,
+    eta_seconds: Optional[float] = None,
+) -> str:
+    """Render a rainbow progress bar whose scale is the complete page history.
 
-    Motivation: this mode needs cursor-controlled two-line rewriting and page-bar
-    erasure that tqdm cannot expose through claire_progressbar's simple context
-    manager, so it reproduces the shared helper's bright HSV progress behavior.
+    Motivation: a 50-track page bar mostly measured network/CPU speed.  The
+    meaningful progress question is how much of Last.fm's total paginated
+    history has been traversed, so the bar is scaled to total pages instead.
     """
     fraction = min(1.0, max(0.0, float(fraction)))
     terminal_width = shutil.get_terminal_size((100, 24)).columns
-    bar_width = width or max(20, min(60, terminal_width - 14))
+    eta_text = f"  ETA:{_format_elapsed(eta_seconds)}" if eta_seconds is not None else "  ETA:--"
+    suffix = f" page {page:,}/{max(1, total_pages):,}  {fraction * 100:5.1f}%{eta_text}"
+    bar_width = width or max(10, terminal_width - len(suffix) - 3)
     filled = int(round(bar_width * fraction))
     empty = max(0, bar_width - filled)
     if sys.stdout.isatty():
-        # Same HSV-wheel concept used by claire_progressbar.RainbowTqdm.
         hue = fraction % 1.0
         import colorsys
-
         red, green, blue = colorsys.hsv_to_rgb(hue, 1.0, 1.0)
         rgb = (round(red * 255), round(green * 255), round(blue * 255))
         done = f"\033[38;2;{rgb[0]};{rgb[1]};{rgb[2]}m{'█' * filled}\033[0m"
     else:
         done = "#" * filled
     rest = "░" * empty if sys.stdout.isatty() else "-" * empty
-    return f"[{done}{rest}] {fraction * 100:5.1f}%"
+    rendered = f"[{done}{rest}]{suffix}"
+    return rendered + ("\033[0m" if sys.stdout.isatty() else "")
+
+
+def _rolling_page_eta(page_times: Sequence[float], *, page: int, total_pages: int) -> Optional[float]:
+    """Estimate crawl completion time from the most recent completed pages.
+
+    Motivation: Last.fm page latency can change during a long crawl, so a
+    recent rolling mean is more useful than extrapolating from the entire run.
+    Up to the latest 50 completed pages are used; before the first page has
+    completed the display intentionally shows an unknown ETA rather than a
+    misleading guess.
+    """
+    recent = [max(0.0, float(value)) for value in page_times[-50:] if value >= 0]
+    if not recent:
+        return None
+    remaining_pages = max(0, int(total_pages) - int(page))
+    return (sum(recent) / len(recent)) * remaining_pages
 
 
 class CrawlerDisplay:
     """Own the two-line in-place page display and cursor transitions.
 
-    Motivation: page N+1 must occupy page N's erased progress-bar line while the
-    completed summary remains visible above it, which ordinary print/tqdm calls
-    cannot guarantee together.
+    Motivation: page N+1 occupies page N's persistent progress-bar row while
+    the completed summary remains visible above it; a fresh bar is then drawn on
+    the new lower row. This gives the display a stable two-row live region without
+    relying on track-level redraws.
     """
 
     def __init__(self) -> None:
@@ -1003,7 +1237,10 @@ class CrawlerDisplay:
         self.live = sys.stdout.isatty()
         self.started = False
 
-    def start_page(self, summary: str) -> None:
+    def start_page(
+        self, summary: str, *, fraction: float, page: int, total_pages: int,
+        eta_seconds: Optional[float] = None,
+    ) -> None:
         """Place a new page summary where the prior bar was, then add a bar line.
 
         Motivation: this creates the requested vertical history of completed
@@ -1015,13 +1252,16 @@ class CrawlerDisplay:
             else:
                 sys.stdout.write(summary + "\n")
                 self.started = True
-            sys.stdout.write("\033[2K" + _rainbow_bar(0.0))
+            sys.stdout.write("\033[2K" + _rainbow_bar(fraction, page, total_pages, eta_seconds=eta_seconds))
             sys.stdout.flush()
         else:
             print(summary)
             self.started = True
 
-    def refresh(self, summary: str, fraction: float) -> None:
+    def refresh(
+        self, summary: str, fraction: float, *, page: int, total_pages: int,
+        eta_seconds: Optional[float] = None,
+    ) -> None:
         """Rewrite summary and bar without scrolling the terminal.
 
         Motivation: long pages should communicate activity continuously while
@@ -1029,18 +1269,29 @@ class CrawlerDisplay:
         """
         if self.live:
             sys.stdout.write("\r\033[1A\033[2K" + summary + "\n")
-            sys.stdout.write("\033[2K" + _rainbow_bar(fraction))
+            sys.stdout.write("\033[2K" + _rainbow_bar(fraction, page, total_pages, eta_seconds=eta_seconds))
             sys.stdout.flush()
 
-    def finish_page(self, summary: str) -> None:
-        """Freeze the final summary and erase its progress bar.
+    def finish_page(
+        self, summary: str, *, page: int, total_pages: int, fraction: float,
+        eta_seconds: Optional[float] = None,
+    ) -> None:
+        """Freeze the page summary while deliberately leaving the bar visible.
 
-        Motivation: the next page summary can then reuse exactly the old bar
-        line, matching the requested stacked-page display.
+        Motivation: the lower row is the crawler's persistent page-position
+        indicator.  Older code redrew the bar and then immediately erased that
+        same row with ``ESC[2K]``, making it appear to vanish between pages.
+        Keeping the cursor on the resident bar lets ``start_page()`` overwrite
+        that exact row with the next page summary and draw the new bar beneath
+        it, so the lower row is never accidentally blanked.
         """
         if self.live:
-            self.refresh(summary, 1.0)
-            sys.stdout.write("\r\033[2K")
+            self.refresh(
+                summary, fraction, page=page, total_pages=total_pages,
+                eta_seconds=eta_seconds,
+            )
+            # IMPORTANT: do not clear this row. It remains the locked lower row
+            # until start_page() intentionally replaces it for the next page.
             sys.stdout.flush()
         else:
             print(summary)
@@ -1282,6 +1533,29 @@ def _append_page_log(
         handle.write("\n".join(lines) + "\n")
 
 
+def _prompt_crawl_start_page() -> int:
+    """Ask where a history crawl should resume, with Enter meaning page 1.
+
+    Motivation: a deep Last.fm account can contain thousands of pages.  A
+    remembered page number makes manual interruption/restart inexpensive while
+    retaining the same newest-timestamp-wins database safety rules.
+    """
+    if not sys.stdin.isatty():
+        return 1
+    while True:
+        raw = input("Start with which Last.fm page? [Enter = 1]: ").strip()
+        if not raw:
+            return 1
+        try:
+            page = int(raw)
+        except ValueError:
+            print("Please enter a positive page number, or press Enter for page 1.")
+            continue
+        if page >= 1:
+            return page
+        print("Please enter page 1 or greater.")
+
+
 def crawl_lastfm_recently_played_pages(username: Optional[str] = None) -> None:
     """Walk all Last.fm recent-track pages and backfill PAFPlayer play history.
 
@@ -1290,11 +1564,14 @@ def crawl_lastfm_recently_played_pages(username: Optional[str] = None) -> None:
     PAFPlayer's history-biased shuffle to know about older listens it never saw.
     """
     username = _resolve_lastfm_username(username)
+    page = _prompt_crawl_start_page()
+    start_page = page
     database, database_path = _open_history_database()
     log_path = Path(__file__).resolve().with_name(WEB_IMPORT_LOG_NAME)
     memory = HistoryMemory.from_database(database)
 
     print(f"🎧 Last.fm user: {username}")
+    print(f"⏪ Starting Last.fm crawl at page {start_page:,}.")
     print(f"🗃️  PAFPlayer history database: {database_path}")
     print(f"📝 Import log: {log_path}")
     print(f"🧠 Loaded {sum(len(rows) for rows in memory.rows_by_filename.values()):,} history rows into memory.")
@@ -1304,9 +1581,11 @@ def crawl_lastfm_recently_played_pages(username: Optional[str] = None) -> None:
     total_updates = 0
     total_bands: set[str] = set()
     seen_web_identities: set[tuple[str, str]] = set()
-    page = 1
     pages_completed = 0
+    recent_page_times: list[float] = []
     total_pages: Optional[int] = None
+    oldest_timestamp: Optional[int] = None
+    summary_count_widths = SummaryCountWidths()
 
     try:
         with QuitGuard(display) as quit_guard:
@@ -1319,25 +1598,42 @@ def crawl_lastfm_recently_played_pages(username: Optional[str] = None) -> None:
                 total_pages = reported_total_pages if total_pages is None else max(total_pages, reported_total_pages)
                 page_total = len(tracks)
                 result = PageResult()
+                page_artist_counts: Counter[str] = Counter()
+                page_updated_artists: set[str] = set()
 
                 initial = _crawler_summary_line(
                     page=page,
-                    checked=0,
-                    page_total=page_total,
                     page_updates=0,
                     page_bands=0,
                     total_updates=total_updates,
                     total_bands=len(total_bands),
-                    page_elapsed=0.0,
                     total_elapsed=time.monotonic() - total_started,
+                    oldest_timestamp=oldest_timestamp,
+                    sampled_artists={},
+                    preferred_artists=page_updated_artists,
+                    count_widths=summary_count_widths,
                 )
-                display.start_page(initial)
+                # Page progress is intentionally page-granular: the bar remains
+                # fixed while all tracks on this page are processed.
+                initial_fraction = min(1.0, page / max(1, total_pages))
+                display.start_page(
+                    initial,
+                    fraction=initial_fraction,
+                    page=page,
+                    total_pages=total_pages,
+                    eta_seconds=_rolling_page_eta(
+                        recent_page_times, page=page - 1, total_pages=total_pages
+                    ),
+                )
 
                 for index, scrobble in enumerate(tracks, start=1):
                     quit_guard.poll_console_keys()
                     if quit_guard.stop_requested:
                         break
                     result.checked += 1
+                    page_artist_counts[scrobble.artist] += 1
+                    if oldest_timestamp is None or scrobble.timestamp < oldest_timestamp:
+                        oldest_timestamp = scrobble.timestamp
 
                     web_identity = (scrobble.filename_key, scrobble.tag_key)
                     if web_identity not in seen_web_identities:
@@ -1350,39 +1646,48 @@ def crawl_lastfm_recently_played_pages(username: Optional[str] = None) -> None:
                             if band_key:
                                 result.updated_bands.add(band_key)
                                 total_bands.add(band_key)
+                                # Blink eligibility is page-local: only artists that
+                                # actually changed the database on this page qualify.
+                                page_updated_artists.add(scrobble.artist)
                             result.update_lines.extend(details)
 
                     # Commit each row rather than each page so Ctrl+Break or power
                     # loss loses at most one SQL operation. WAL keeps this cheap.
                     database.commit()
-                    now = time.monotonic()
-                    summary = _crawler_summary_line(
-                        page=page,
-                        checked=index,
-                        page_total=page_total,
-                        page_updates=result.updated_rows,
-                        page_bands=len(result.updated_bands),
-                        total_updates=total_updates,
-                        total_bands=len(total_bands),
-                        page_elapsed=now - page_started,
-                        total_elapsed=now - total_started,
-                    )
-                    display.refresh(summary, index / max(1, page_total))
+                    # Deliberately do not redraw the live rows for every track.
+                    # Motivation: the progress bar represents completed/page-level
+                    # position, not track-level work, and Last.fm pages process so
+                    # quickly that 50 redraws only create flicker and can expose
+                    # terminal wrapping/cursor artifacts. The page is redrawn once
+                    # with final values after all tracks on it have been processed.
 
                 page_elapsed = time.monotonic() - page_started
+                recent_page_times.append(page_elapsed)
+                if len(recent_page_times) > 50:
+                    del recent_page_times[:-50]
                 total_elapsed = time.monotonic() - total_started
                 final_summary = _crawler_summary_line(
                     page=page,
-                    checked=result.checked,
-                    page_total=page_total,
                     page_updates=result.updated_rows,
                     page_bands=len(result.updated_bands),
                     total_updates=total_updates,
                     total_bands=len(total_bands),
-                    page_elapsed=page_elapsed,
                     total_elapsed=total_elapsed,
+                    oldest_timestamp=oldest_timestamp,
+                    sampled_artists=page_artist_counts,
+                    preferred_artists=page_updated_artists,
+                    count_widths=summary_count_widths,
                 )
-                display.finish_page(final_summary)
+                final_fraction = page / max(1, total_pages)
+                display.finish_page(
+                    final_summary,
+                    page=page,
+                    total_pages=total_pages,
+                    fraction=final_fraction,
+                    eta_seconds=_rolling_page_eta(
+                        recent_page_times, page=page, total_pages=total_pages
+                    ),
+                )
                 _append_page_log(
                     log_path=log_path,
                     page=page,
@@ -1391,6 +1696,13 @@ def crawl_lastfm_recently_played_pages(username: Optional[str] = None) -> None:
                     total_elapsed=total_elapsed,
                 )
                 pages_completed += 1
+
+                # Periodically fold committed WAL frames back into the visible
+                # .sqlite3 file.  Keep WAL mode enabled; PASSIVE does not block a
+                # simultaneously running PAFPlayer and does not require readers
+                # to release their snapshots.
+                if pages_completed % 100 == 0:
+                    _checkpoint_history_database(database)
 
                 if quit_guard.stop_requested:
                     break
@@ -1406,18 +1718,19 @@ def crawl_lastfm_recently_played_pages(username: Optional[str] = None) -> None:
                 )
             else:
                 print(
-                    f"✅ Last.fm crawl complete: {pages_completed:,} page(s), "
+                    f"✅ Last.fm crawl complete from page {start_page:,}: {pages_completed:,} page(s), "
                     f"{total_updates:,} history-row update(s), {len(total_bands):,} band(s)."
                 )
     finally:
         database.commit()
+        _checkpoint_history_database(database, final=True)
         database.close()
 
 
 def _build_parser() -> argparse.ArgumentParser:
     """Build the standalone CLI with mutually exclusive scrobble/crawl modes.
 
-    Motivation: V1 required artist/title unconditionally; V2 must let the new
+    Motivation: V1 required artist/title unconditionally; the crawler must let the new
     maintenance switch run by itself while preserving concise help and examples.
     """
     parser = argparse.ArgumentParser(
@@ -1428,11 +1741,14 @@ def _build_parser() -> argparse.ArgumentParser:
   python claire_lastfm.py --crawl-lastfm-recently-played-pages
 
 History crawl:
-  Walks Last.fm recent-track pages (50 plays/page), newest to oldest; loads
-  PAFPlayer's SQLite history into memory first; only newer Last.fm timestamps
-  are written. Ctrl+C/Ctrl+Break/Q/X/Ctrl+W require three quit confirmations.
-  Progress is shown as a color-changing two-line page display and every finished
-  page is appended to lastfm-webpage-import.log.
+  Prompts for the starting Last.fm page (Enter = 1), then walks backward
+  through 50-play pages; loads PAFPlayer's SQLite history into memory first and
+  only writes newer timestamps. Ctrl+C/Ctrl+Break/Q/X/Ctrl+W require three quit
+  confirmations. The live summary shows updates, total time, oldest date reached,
+  and a console-width-aware artist sample that prefers/blinks only artists updated on that page; other page artists are faint. Every 100 completed pages the crawler passively checkpoints SQLite WAL data back into the main database file; a final checkpoint is attempted on exit. The rainbow bar tracks overall
+  progress through Last.fm pages and shows an ETA calculated from the rolling
+  average of up to the 50 most recently completed pages. Every finished page is appended to
+  lastfm-webpage-import.log.
 """,
     )
     parser.add_argument("--artist", help="Artist name for single-track scrobbling")
@@ -1445,8 +1761,8 @@ History crawl:
         "--crawl-lastfm-recently-played-pages",
         action="store_true",
         help=(
-            "crawl all 50-play Last.fm recent-history pages and backfill only newer "
-            "timestamps into PAFPlayer's play-history database"
+            "prompt for a starting Last.fm history page, crawl backward, and backfill "
+            "only newer timestamps into PAFPlayer's play-history database"
         ),
     )
     parser.add_argument(
