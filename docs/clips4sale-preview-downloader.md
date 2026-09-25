@@ -86,18 +86,27 @@ manual browser setup before scrolling.
 A project virtual environment is already set up. From this folder in PowerShell:
 
 ```powershell
-C:\BAT\clips4sale_downloader.bat "https://www.clips4sale.com/studio/12345/whatever-it-is/Cat183-whatevercategoryname/Page1/recommended/Limit24"
+C:\BAT\clips4sale_downloader.bat "https://www.clips4sale.com/studio/54509/latinass-locas/Cat183-cuckolding/Page1/recommended/Limit24"
 ```
 
 1. Choose a destination by its number, or choose **Enter another location**.
-2. Chrome opens. Complete any site prompts, then press Enter in the terminal.
+   When `%USERNAME%` is `claire`, Enter selects
+   `C:\new\p\clips4sale-previews` (and creates it after selection).
+2. If the listing is not cached, Chrome opens. Complete any site prompts, then
+   press Enter in the terminal. A complete cached listing does not start a
+   browser at all.
 3. The program scrolls the whole listing, selects editions, then saves each clip's media.
 4. Between clips it counts down the duration measured from the downloaded preview.
 
-After the listing reaches a stable end, its complete clip list is stored in
-`clips4sale.db`. Resume and failure-retry runs reuse that cached list instead
-of scrolling the listing again. Use `--refresh-listing` when you explicitly
-want a new scrape.
+After the listing reaches a stable end, its complete clip list is stored in the
+private download ledger. Resume and failure-retry runs reuse that cached list
+instead of scrolling the listing again. When the cached filelist and media are
+already complete, startup finishes without launching Chrome. Use
+`--refresh-listing` when you explicitly want a new scrape.
+
+The persistent ledger is kept at `C:\BAT\private\clips4sale_downloader\clips4sale-downloads.db`
+when that private folder exists, otherwise in the user's AppData folder. Browser
+profiles and short-lived concurrent-run copies are kept under `%TEMP%`.
 
 The menu offers the current folder and `C:\new\p\clips4sale_previews` **only if
 that folder already exists**. It does not silently create or select the default.
@@ -126,6 +135,13 @@ replace copies of that library.
 
 ## Filenames and quality selection
 
+The linked listing supplies this prefix:
+
+```text
+cuck - Jasmine Mendez LatinAss Locas - Cuckolding - <clip title>.mp4
+cuck - Jasmine Mendez LatinAss Locas - Cuckolding - <clip title>-preview-gif.gif
+cuck - Jasmine Mendez LatinAss Locas - Cuckolding - <clip title>-image.jpg
+```
 
 Only one primary preview, one GIF-family preview, and one best still are
 downloaded. If both GIF and WebM versions of the same animation are exposed,
@@ -151,9 +167,15 @@ Use `--ffmpeg PATH` if FFmpeg is not on `PATH`. Already-complete videos remain
 untouched and are not downloaded again just to add a tag; GIF/JPEG sidecars
 receive category-bearing filenames but are not remuxed as videos.
 
+Optional sortable category abbreviations are disabled by default. Pass
+`--category-prefixes` to add `sph -`, `cuck -`, or `ch -` where applicable;
+without that option, filenames begin with the studio, category, and title.
+Invalid Windows filename characters are replaced; overly long names are
+shortened with the clip ID retained.
 
 For a full-studio URL, the scanner keeps scrolling until the studio listing is
-quiet at the bottom. It then uses each clip's own category for the filename
+quiet at the bottom. It then uses each clip's own category for the filename,
+for example `Holly Hardy - Small Penis Humiliation - <clip title>.mp4`.
 
 Duplicates are matched within a studio using case-insensitive titles after
 removing trailing edition labels such as `(HD)`, `- 4K`, `1080p`, and `MP4`.
