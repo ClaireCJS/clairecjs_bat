@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "C:\util2\AcidWarp2030\tests\transitions.py", line 85, in <module>
+    try:test()
+  File "C:\util2\AcidWarp2030\tests\transitions.py", line 48, in test
+    assert value(s,"fade_seconds")=="0.4"
+AssertionError

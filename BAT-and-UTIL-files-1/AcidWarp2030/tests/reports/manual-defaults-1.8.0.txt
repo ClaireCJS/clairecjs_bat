@@ -1,0 +1,1 @@
+PASS: duration and spanning center require explicit saves; saved center restores only for its spanning profile; layout selection leaves fullscreen checkbox alone

@@ -23,8 +23,8 @@ KEY = 'PAFPlayerLockScreenEnabled'
 VERSION_KEY = 'PAFPlayerLockScreenShowVersion'
 FAMILY = 'ClaireCJS.PAFPlayer.LockScreen.Recovery_vz06efybxc4j2'
 THUMBPRINT = '08AC642F1C17B503BC857189AE8C78E76B3358EC'
-EMBEDDED_INSTALL_VERSION = '531.0.0.0'
-AUTO_INSTALL_MARKER = 'lockscreen-auto-install-v531.attempted'
+EMBEDDED_INSTALL_VERSION = '532.0.0.0'
+AUTO_INSTALL_MARKER = 'lockscreen-auto-install-v532.attempted'
 DEFERRED_INSTALL_MARKER = 'lockscreen-install-user-requested.pending'
 
 
@@ -55,7 +55,7 @@ def embedded_installer_root():
     from PAFPlayer_runtime_paths import runtime_root
     root = runtime_root() / 'downloads' / 'LockScreenInstaller' / ('v' + EMBEDDED_INSTALL_VERSION.split('.')[0])
     paths = {
-        'PAFPlayerLockScreen_v531_x64.msix': root / 'dist/v531/PAFPlayerLockScreen_v531_x64.msix',
+        'PAFPlayerLockScreen_v532_x64.msix': root / 'dist/v532/PAFPlayerLockScreen_v532_x64.msix',
         'PAFPlayerLockScreen_v505.cer': root / 'dist/PAFPlayerLockScreen_v505.cer',
     }
     import hashlib
@@ -85,7 +85,7 @@ def embedded_installer_root_at(root):
     import hashlib
     root = Path(root)
     paths = {
-        'PAFPlayerLockScreen_v531_x64.msix': root / 'dist/v531/PAFPlayerLockScreen_v531_x64.msix',
+        'PAFPlayerLockScreen_v532_x64.msix': root / 'dist/v532/PAFPlayerLockScreen_v532_x64.msix',
         'PAFPlayerLockScreen_v505.cer': root / 'dist/PAFPlayerLockScreen_v505.cer',
     }
     for name, path in paths.items():
@@ -128,7 +128,7 @@ def maybe_auto_install_lockscreen():
     local.mkdir(parents=True, exist_ok=True)
     try:
         with marker.open('x', encoding='utf-8') as stream:
-            stream.write('PAFPlayer V531 first-run lock-screen install attempted\n')
+            stream.write('PAFPlayer V532 first-run lock-screen install attempted\n')
     except FileExistsError:
         return 0
     from PAFPlayer_lockscreen_installer import WindowsBackend
@@ -137,7 +137,7 @@ def maybe_auto_install_lockscreen():
             return 0
     except Exception:
         pass
-    print('🪟 First-run lock-screen setup: installing/updating the bundled V531 companion.')
+    print('🪟 First-run lock-screen setup: installing/updating the bundled V532 companion.')
     # First-run setup is already an explicit product action. Go straight to
     # Windows' required UAC consent instead of depending on a console prompt.
     return install_embedded_lockscreen(ask=lambda _prompt: 'yes')
@@ -502,6 +502,21 @@ def lockscreen_counter_position(position):
         return position
 
 
+def lockscreen_counter_clock(state, position, now, clock_offset=0.0, max_age=30.0):
+    """Provide the native publisher a fractional sample from a live clock."""
+    if not state.get('playing') or state.get('paused') or state.get('transport_stopped'):
+        return None
+    try:
+        sample_epoch = float(state['lyric_clock_epoch'])
+        age = now + clock_offset - sample_epoch
+        rate = float(state.get('speed') or 1.0)
+        if math.isfinite(position) and position >= 0 and -1.0 <= age < max_age and 0 < rate <= 16:
+            return {'position_seconds': position, 'rate': rate}
+    except (KeyError, TypeError, ValueError, OverflowError):
+        pass
+    return None
+
+
 def lockscreen_lyric_context(timeline, position, offset, current, *, playing, paused, stopped, speed=1.0):
     """Advance only lock-screen text by 250 ms of playback, never a paused clock."""
     if stopped:
@@ -563,9 +578,8 @@ def handle(handler, owner, path):
                     'position_seconds', 'duration_seconds', 'lyric_clock_epoch', 'speed') if key in raw}
             # Use the cached audio clock between player status publications.
             from PAFPlayer_remote_tray import synchronized_position
-            position = synchronized_position(clock, time.time(), max_extrapolation=30.0)
-            if 'position_seconds' in state:
-                state['position_seconds'] = position
+            now = time.time()
+            position = synchronized_position(clock, now, max_extrapolation=30.0)
             state['lyric'], state['lyric_previous'] = lockscreen_lyric_context(
                 timeline, position, offset, state.get('lyric'),
                 playing=state.get('playing', False), paused=state.get('paused', False),
@@ -573,7 +587,10 @@ def handle(handler, owner, path):
             # Keep one-second ticks. Cue selection uses the unrounded clock;
             # this endpoint reads only cached state and never requests LAN data.
             if 'position_seconds' in state:
-                state['position_seconds'] = lockscreen_counter_position(state['position_seconds'])
+                state['position_seconds'] = lockscreen_counter_position(position)
+                counter_clock = lockscreen_counter_clock(clock, position, now)
+                if counter_clock is not None:
+                    state['counter_clock'] = counter_clock
         handler._json(200, {'program': app.PROGRAM_TITLE, 'version': app.PROGRAM_VERSION,
                             'official': official, 'identity': instance.identity if official else '',
                             'state': state})
@@ -618,7 +635,7 @@ HTML = '''<div class="group" id="lockScreenSection"><h3>Windows Lock Screen</h3>
 <label><input type="checkbox" id="lockScreenEnabled" disabled>Enable lock-screen song status</label>
 <label><input type="checkbox" id="lockScreenShowVersion" disabled>Show PAFPlayer version after album</label>
 <div class="buttons"><button type="button" id="lockScreenTest" class="secondary-button">🔒 Test Lock Screen Now</button><button type="button" id="lockScreenInstall" class="secondary-button">🪟 Install / repair integration</button></div>
-<p>PAFPlayer starts and stops its installed publisher automatically. In Windows Lock screen Settings, select PAFPlayer Lock Screen V531 for detailed status (song and clock, sung lyric, and album/year/version) and quick status (playing/paused badge).</p>
+<p>PAFPlayer starts and stops its installed publisher automatically. In Windows Lock screen Settings, select PAFPlayer Lock Screen V532 for detailed status (song and clock, sung lyric, and album/year/version) and quick status (playing/paused badge).</p>
 <p id="lockScreenInstallStatus" role="status">Checking installation…</p>
 <p id="lockScreenStatus" role="status">Loading…</p></div>'''
 SCRIPT = '''<script>(()=>{const box=document.getElementById('lockScreenEnabled'),version=document.getElementById('lockScreenShowVersion'),status=document.getElementById('lockScreenStatus'),installStatus=document.getElementById('lockScreenInstallStatus'),test=document.getElementById('lockScreenTest'),install=document.getElementById('lockScreenInstall');let busy=false;

@@ -1,0 +1,2 @@
+PASS: arrow controls and all speed resets, including keypad 5 with Num Lock off
+PASS: categorized menu command Slower palette

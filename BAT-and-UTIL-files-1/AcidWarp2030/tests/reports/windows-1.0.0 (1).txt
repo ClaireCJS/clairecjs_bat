@@ -1,0 +1,26 @@
+AcidWarp 2030 1.0.0
+Windowed 2030s windowed pattern=36 generation=1 paused=0 fading=0 overlay=0
+\\.\DISPLAY2 936x576 at 264,264 HDR10 PQ/BT.2020 target=120Hz presented=unavailable
+Alt+Enter 2030s fullscreen pattern=36 generation=1 paused=0 fading=0 overlay=0
+\\.\DISPLAY2 3840x2160 at 0,0 HDR10 PQ/BT.2020 target=120Hz presented=120.0fps
+Windows Graphics Capture: 59 distinct colors, animation confirmed
+O 1990s fullscreen pattern=36 generation=1 paused=0 fading=0 overlay=1
+\\.\DISPLAY2 3840x2160 at 0,0 SDR target=120Hz presented=unavailable
+Space 1990s fullscreen pattern=36 generation=1 paused=0 fading=1 overlay=1
+\\.\DISPLAY2 3840x2160 at 0,0 SDR target=120Hz presented=unavailable
+Space finished 1990s fullscreen pattern=13 generation=2 paused=0 fading=0 overlay=0
+\\.\DISPLAY2 3840x2160 at 0,0 SDR target=120Hz presented=120.0fps
+Wallpaper 2030s wallpaper pattern=13 generation=2 paused=0 fading=0 overlay=0
+\\.\DISPLAY2 3840x2160 at 0,0 HDR10 PQ/BT.2020 target=120Hz presented=120.0fps
+\\.\DISPLAY3 1920x1080 at 3840,406 SDR target=30.0Hz presented=30.0fps
+\\.\DISPLAY1 1920x1080 at -1920,360 SDR target=60.0Hz presented=60.0fps
+Explorer reattachment notification 2030s wallpaper pattern=13 generation=2 paused=0 fading=0 overlay=0
+\\.\DISPLAY2 3840x2160 at 0,0 HDR10 PQ/BT.2020 target=120Hz presented=119.0fps
+\\.\DISPLAY3 1920x1080 at 3840,406 SDR target=30.0Hz presented=30.0fps
+\\.\DISPLAY1 1920x1080 at -1920,360 SDR target=60.0Hz presented=59.5fps
+PASS
+Cold start race and saved era 1990s windowed pattern=-1 generation=1 paused=0 fading=0 overlay=0
+\\.\DISPLAY2 936x576 at 308,308 SDR target=120Hz presented=120.0fps
+Saved fullscreen on bare launch 2030s fullscreen pattern=16 generation=1 paused=0 fading=0 overlay=0
+\\.\DISPLAY2 3840x2160 at 0,0 HDR10 PQ/BT.2020 target=120Hz presented=120.0fps
+ALL TESTS PASSED

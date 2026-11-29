@@ -2,14 +2,14 @@
 
 During playback, press `#`, type one command, and press Enter. Use `#?` as a
 short alias for `#commands` to get the command-list reminder. Commands are
-case-insensitive and currently use letters and digits only; they do not take
-arguments. `#volume` deliberately opens the existing interactive volume entry
+case-insensitive and may include spaces. `#volume` deliberately opens the existing interactive volume entry
 mode, so the value is entered using the same editor as the `V` key.
 
 | Command | Equivalent action |
 | --- | --- |
 | `#help` | Open the normal key-help overlay. |
 | `#commands`, `#?` | Show a short reminder and point to this table. |
+| `#edit srt`, `#editsrt`, `#srtedit`, `#srt edit`, `#esrt`, `#srte`, `#edsrt`, `#srted`, `#e srt` | Open the current track's SRT timing editor. F6 marks a start, F7 optionally marks its end, and Ctrl+Tab opens the read-only lyric reference. |
 | `#backwards`, `#backward` | Toggle backwards playback; invoking either while reversed returns to forward playback. |
 | `#forward` | Select forward playback. |
 | `#dj` | Toggle AI DJ enabled/disabled. |

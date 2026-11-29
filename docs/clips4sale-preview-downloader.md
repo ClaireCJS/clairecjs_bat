@@ -1,5 +1,37 @@
 # Clips4Sale preview downloader
 
+Version 0.11.6 automatically runs the redundant-video quality review after the
+entire selected download queue finishes, before returning to the command line.
+Each destination actually used by a completed job is scanned once, even when
+several jobs share that folder. Single-job runs and jobs completed with errors
+also receive the review. Dry runs and paused/cancelled jobs do not schedule it.
+The existing grouped Y/N confirmation remains: **Enter means Yes**, N keeps
+the proposed lower-quality files, and X stops the current folder's review.
+No second destination-selection prompt is needed. The manual
+`--kill-redundant-videos` command is still available.
+
+Version 0.11.5 presents all eligible lower-quality files in one edition group
+with one confirmation. Measurements appear in aligned columns before each
+title. Groups have blank-line spacing, and recycled titles are red with ANSI
+strikethrough (terminal support permitting).
+
+Version 0.11.4 adds shared rainbow scanning/verification bars to local quality
+review. Colored studio/category headers replace full paths; titles retain
+categories only when they differ, and changed filename tokens are bold.
+Long review lines are shortened to terminal width. The colored confirmation
+prompt now defaults to **Yes on Enter**; N preserves the file and X stops.
+
+Version 0.11.3 adds local quality-edition review:
+`clips4sale_downloader.bat --kill-redundant-videos --output "T:\new\p\clips4sale_previews"`.
+The folder is confirmed using the normal destination menu, then scanned recursively.
+Studio/title filenames with different resolution labels are proposed as candidates.
+Each removal needs explicit Y confirmation, and uses the Recycle Bin. Durations,
+dimensions and aspect ratios are checked; different durations or crops are preserved.
+Matching portable history records are redirected to the verified retained file.
+Part/Full and language distinctions remain separate. Companion animation files
+are excluded from this command. Filenames without a recognized resolution or
+the `Studio - Category - Title` structure are left alone.
+
 Version 0.11.0 keeps its version visible in the global progress row. Closed
 browser errors during clip inspection reopen the browser and retry that clip
 (up to two recoveries per clip), instead of marking the rest of the queue failed.

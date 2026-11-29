@@ -1,0 +1,7 @@
+('--status',) detached False exit 0 seconds 0.01 output Stopped
+('--status',) detached True exit 0 seconds 0.02 output 
+('--status',) detached False exit 0 seconds 0.01 output 2030s windowed pattern=18 generation=2 paused=0 fading=1 overlay=0 fps_cap=120 help=0 fps_hud=0 info=0 feedback=1 palette=7 palette_step_ms=30 pattern_hold_s=20
+\\.\DISPLAY2 936x576 at 484,484 HDR10 PQ/BT.2020 target=120Hz presented=121.0fps
+('--status',) detached True exit 0 seconds 0.02 output 
+('--quit',) detached False exit 0 seconds 0.02 output OK
+PASS

@@ -1,0 +1,19 @@
+Distinct monitor patterns and seeds: {'\\\\.\\DISPLAY2': (0, 1, 3163424875), '\\\\.\\DISPLAY3': (5, 1, 2758026629), '\\\\.\\DISPLAY1': (12, 1, 2441472389)}
+Registered tray icon and live menu: ['1990s behavior', '2030s behavior', 'Return to windowed', 'Fullscreen', 'Desktop wallpaper', 'Resume', 'Fade to next pattern', '', 'Palette speed (30 ms/step)', 'Faster\tLeft', 'Slower\tRight', 'Reset speed\t=', '', 'Pattern duration (20 s)', 'Hold longer\tUp', 'Advance sooner\tDown', '', 'Quit']
+Traceback (most recent call last):
+  File "C:\util2\AcidWarp2030\tests\independent_wallpaper.py", line 39, in <module>
+    tray(c,p.pid,"Return to windowed")
+  File "C:\util2\AcidWarp2030\tests\controls.py", line 63, in tray
+    assert user.SetCursorPos(pt.x,pt.y)
+AssertionError
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\util2\AcidWarp2030\tests\independent_wallpaper.py", line 45, in <module>
+    assert p.wait(timeout=10)==0
+  File "C:\ProgramData\anaconda3\lib\subprocess.py", line 1209, in wait
+    return self._wait(timeout=timeout)
+  File "C:\ProgramData\anaconda3\lib\subprocess.py", line 1493, in _wait
+    raise TimeoutExpired(self.args, timeout)
+subprocess.TimeoutExpired: Command '['C:\\util2\\AcidWarp2030\\AcidWarp2030.exe', '--windowed', '--mode', '1990s']' timed out after 10 seconds

@@ -177,12 +177,12 @@ namespace PAFPlayerLockScreen
         private readonly CheckBox enabled = new CheckBox { Text = "Publish lock-screen status", AutoSize = true };
         private readonly Label statusText = new Label { AutoSize = true, MaximumSize = new Size(620, 0) };
         private readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = StatusUpdater.PollMilliseconds };
-        private readonly NotifyIcon tray = new NotifyIcon { Icon = SystemIcons.Information, Text = "PAFPlayer Lock Screen V530", Visible = true };
+        private readonly NotifyIcon tray = new NotifyIcon { Icon = SystemIcons.Information, Text = "PAFPlayer Lock Screen V532", Visible = true };
         private bool refreshing, exiting, disabledCleared;
         private readonly PublicationSession publication = new PublicationSession();
         internal StatusWindow()
         {
-            Text = "PAFPlayer Lock Screen V530";
+            Text = "PAFPlayer Lock Screen V532";
             ClientSize = new Size(660, 300);
             var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
                 WrapContents = false, Padding = new Padding(20), AutoScroll = true };
@@ -194,7 +194,7 @@ namespace PAFPlayerLockScreen
             panel.Controls.Add(new Label { Text = "Official PAFPlayer server (read only)", AutoSize = true });
             panel.Controls.Add(server); panel.Controls.Add(enabled); panel.Controls.Add(save);
             panel.Controls.Add(statusText);
-            panel.Controls.Add(new Label { Text = "In Windows Lock screen Settings, select PAFPlayer Lock Screen V530\nfor BOTH detailed and quick status. Check the version in each picker.\nClosing this window keeps updates running. Exit from the tray stops publishing.", AutoSize = true });
+            panel.Controls.Add(new Label { Text = "In Windows Lock screen Settings, select PAFPlayer Lock Screen V532\nfor BOTH detailed and quick status. Check the version in each picker.\nClosing this window keeps updates running. Exit from the tray stops publishing.", AutoSize = true });
             panel.Controls.Add(close); Controls.Add(panel);
             save.Click += async (s, e) => {
                 Uri endpoint;

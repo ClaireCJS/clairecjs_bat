@@ -23,7 +23,7 @@ rem Work configuration: lyrics & karaoke: which playlist we are working through:
         rem default_playlist_to_work=changerrecent.m3u
         rem default_playlist_to_work=best.m3u
         rem default_playlist_to_work=pretty good.m3u
-        set default_playlist_to_work=changer.m3u
+        set default_playlist_to_work=%MP3OFFICIAL%\lists\changer.m3u
 
 rem Work configuration: lyrics & karaoke: amunts of work to do:
         set default_work_amount=10

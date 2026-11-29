@@ -878,12 +878,15 @@ rem Define Servers:
                                 set            MP3CL=%MP3OFFICIAL%
                                 set              MP3=%MP3OFFICIAL%
                                 
-                        rem music collection's 3 backup locations:
-                                rem MP3BACKUP1DRIVE=%HD4000G2% %+ set MP3BACKUP1=%MP3BACKUP1DRIVE%:\BACKUPS\mp3
-                                rem MP3BACKUP2DRIVE=%HD10000G2 %+ set MP3BACKUP2=%MP3BACKUP2DRIVE%:\BACKUPS\mp3
-                                set MP3BACKUP1DRIVE=%HD18T2%   %+ set MP3BACKUP1=%MP3BACKUP1DRIVE%:\BACKUPS\mp3     %+ rem Wyvern  copy
-                                rem MP3BACKUP2DRIVE=%HD20T1%   %+ set MP3BACKUP2=%MP3BACKUP2DRIVE%:\BACKUPS\mp3     %+ rem Thailog copy - 2015–20261126
-                                set MP3BACKUP2DRIVE=%HD6000G3% %+ set MP3BACKUP2=%MP3BACKUP2DRIVE%:\BACKUPS\mp3     %+ rem Thailog copy - 20261127–Present
+                        rem 🎵🎵🎵🎶🎶🎶 Music collection's ⭐⭐⭐3⭐⭐⭐ backup locations: 🎶🎶🎶🎵🎵🎵
+                                rem MP3BACKUP1DRIVE=%HD4000G2% %+ set MP3BACKUP1=%MP3BACKUP1DRIVE%:\BACKUPS\mp3     %+ rem Thailog copy - 2015××××-202310××
+                                rem MP3BACKUP1DRIVE=%HD18T2%   %+ set MP3BACKUP1=%MP3BACKUP1DRIVE%:\BACKUPS\mp3     %+ rem Wyvern  copy - 202310××-20261127
+                                set MP3BACKUP1DRIVE=%HD18T2%   %+ set MP3BACKUP1=%MP3BACKUP1DRIVE%:\BACKUPS\mp3     %+ rem Wyvern  copy - 20261128-Present
+
+                                rem MP3BACKUP2DRIVE=%HD10000G2 %+ set MP3BACKUP2=%MP3BACKUP2DRIVE%:\BACKUPS\mp3     %+ rem Thailog copy - 2015××××-202310××
+                                rem MP3BACKUP2DRIVE=%HD20T1%   %+ set MP3BACKUP2=%MP3BACKUP2DRIVE%:\BACKUPS\mp3     %+ rem Thailog copy - 2015××××–20261126
+                                set MP3BACKUP2DRIVE=%HD20T2%   %+ set MP3BACKUP2=%MP3BACKUP2DRIVE%:\BACKUPS\mp3     %+ rem Thailog copy - 20261127–Present
+
                                 set MP3BACKUP3DRIVE=%HD18000G% %+ set MP3BACKUP3=%MP3BACKUP3DRIVE%:\mp3             %+ rem Demona  copy
                                 rem Aliases:
                                         set MP3_BACKUP_1_DRIVE=%MP3BACKUP1DRIVE%
@@ -2183,6 +2186,10 @@ return
                     rem PICTURES_BACKUP_DRIVE_2=%HD4000G5% — until 2026/11/20 when we moved it to the new HD22TB1
                     set PICTURES_BACKUP_DRIVE_2=%HD22T1%
                     set PICTURES_BACKUP_2=%PICTURES_BACKUP_DRIVE_2%:\BACKUPS\WWWPICS.bak
+                    set PICTURES_BACKUP_DRIVE_3=%HD4000G%                                    %+ rem As of 20261128 because this drive is mostly empty and I need a backup on another computer
+                    set PICTURES_BACKUP_3=%PICTURES_BACKUP_DRIVE_3%:\BACKUPS\WWWPICS.bak
+                    set PICTURES_BACKUP_DRIVE_4=%HD20T2%                                    %+ rem As of 20261128 because this drive is mostly empty and I need a backup on another computer
+                    set PICTURES_BACKUP_4=%PICTURES_BACKUP_DRIVE_4%:\BACKUPS\WWWPICS.bak
                     rem backup aliases
                         set PICTURES_BACKUP_DRIVE=%PICTURES_BACKUP_DRIVE_1%
                         set PICTURES_BACKUP=%PICTURES_BACKUP_1%
@@ -2229,6 +2236,8 @@ return
                 %gosubValidateFolderExists%       PICTURES_BACKUP_DRIVE       PICTURES_BACKUP
                 %gosubValidateFolderExists%       PICTURES_BACKUP_DRIVE_1     PICTURES_BACKUP_1
                 %gosubValidateFolderExists%       PICTURES_BACKUP_DRIVE_2     PICTURES_BACKUP_2
+                %gosubValidateFolderExists%       PICTURES_BACKUP_DRIVE_3     PICTURES_BACKUP_3
+                %gosubValidateFolderExists%       PICTURES_BACKUP_DRIVE_4     PICTURES_BACKUP_4
                 %gosubValidateFolderExists%       PICTURESDRIVE               PICTURES480X243
                 %gosubValidateFolderExists%       PICTURESDRIVE               PICTURES800x480
                 %gosubValidateFolderExists%       PICTURESDRIVE               PICTURES800x600

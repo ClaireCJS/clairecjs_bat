@@ -1,0 +1,4 @@
+img_continuous.c
+hdr_pixels.cpp
+PASS: fractional generation, FP16 output, split, divider and brightness
+Distinct colors: original 255, enhanced 4069

@@ -2574,7 +2574,7 @@ rem Download the lyrics using the currently-selected provider: BEGIN: ———�
                                                 call advice          "Key to change fetch modes: %ansi_color_bright_green%K%ansi_color_prompt%=LRC only, %ansi_color_bright_green%T%ansi_color_prompt%=TXT only, %ansi_color_bright_green%B%ansi_color_prompt%=both LRC+TXT, %ansi_color_bright_green%A%ansi_color_prompt%ll (LRC+TXT+ELRC)"
                                                 set PROCEED_WAIT_TIME=60
                                                 if "1" == "%QUICK_LRC_MODE%" set PROCEED_WAIT_TIME=20
-                                                call AskYn "Proceed? [Y/N/%ansi_color_bright_green%G%ansi_color_prompt%enius search/%ansi_color_bright_green%U%ansi_color_prompt%nset search history/%ansi_color_bright_green%I%ansi_color_prompt%nstrum/%ansi_color_bright_green%S%ansi_color_prompt%nd clip,%ansi_color_bright_green%F%ansi_color_prompt%ail]"  yes %PROCEED_WAIT_TIME% YNKTBAGUISLF  Y:Yes_proceed_to_fetching,N:No,B:fetch_TXT_lyrics_and_LRC_file,A:fetch_TXT_and_LRC_and_ELRC,K:fetch_LRC_only,T:fetch_TXT_lyrics_only,G:switch_to_LyricsGenius_search,U:unset_search_history,I:mark_it_as_instrumental,S:mark_it_as_sound_clip,L:mark_as_lyricless!!!!!,F:fail_out_of_this_one
+                                                call AskYn "Proceed? [Y/N/%ansi_color_bright_green%$%ansi_color_prompt%=Genius search/%ansi_color_bright_green%U%ansi_color_prompt%nset search history/%ansi_color_bright_green%I%ansi_color_prompt%nstrum/%ansi_color_bright_green%S%ansi_color_prompt%nd clip,%ansi_color_bright_green%F%ansi_color_prompt%ail]"  yes %PROCEED_WAIT_TIME% YNKTBAG$UISLF  Y:Yes_proceed_to_fetching,N:No,B:fetch_TXT_lyrics_and_LRC_file,A:fetch_TXT_and_LRC_and_ELRC,K:fetch_LRC_only,T:fetch_TXT_lyrics_only,G:switch_to_LyricsGenius_search,U:unset_search_history,I:mark_it_as_instrumental,S:mark_it_as_sound_clip,L:mark_as_lyricless!!!!!,F:fail_out_of_this_one,$:Genius_Search_NOW!
                                         else
                                                 set SYNCEDLYRICS_MODE=L 
                                                 set SYNCEDLYRICS_MODE4PRINT=%SYNCEDLYRICS_MODE_L_4PRINT%
@@ -2594,7 +2594,7 @@ rem Download the lyrics using the currently-selected provider: BEGIN: ———�
                                         if "T" == "%ANSWER%" (set SYNCEDLYRICS_MODE=T %+ set SYNCEDLYRICS_MODE4PRINT=%SYNCEDLYRICS_MODE_T_4PRINT% %+ goto :ask_about_mode)
                                         if "B" == "%ANSWER%" (set SYNCEDLYRICS_MODE=B %+ set SYNCEDLYRICS_MODE4PRINT=%SYNCEDLYRICS_MODE_B_4PRINT% %+ goto :ask_about_mode) 
                                         if "U" == "%ANSWER%" (unset /q last* already* %+ set GENIUS_SEARCHED_ALREADY=0                            %+ goto :ask_about_mode)
-                                        iff "G" == "%ANSWER%" then
+                                        iff "G" == "%ANSWER%" .or. "$" == "%ANSWER%" then
                                                 set CURRENT_LYRIC_PROVIDER=LyricsGenius
                                                 gosub refresh_current_lyric_provider_metadatas
                                                 rem “Search using”

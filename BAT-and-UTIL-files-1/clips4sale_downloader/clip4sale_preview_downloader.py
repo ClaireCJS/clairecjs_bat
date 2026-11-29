@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 from contextlib import contextmanager, nullcontext
 import ctypes
+import difflib
 import hashlib
 import html
 import io
@@ -43,7 +44,7 @@ CATEGORY_PREFIXES = {
     "cuckolding": "cuck",
     "chastity": "ch",
 }
-VERSION = "0.11.2"
+VERSION = "0.11.6"
 _ORIGINAL_CONSOLE_TITLE: str | None = None
 
 
@@ -378,7 +379,11 @@ def clean_title(title: str) -> str:
 
 
 def title_key(title: str) -> str:
-    return re.sub(r"\s+", " ", clean_title(title)).casefold()
+    text = unicodedata.normalize('NFKC', html.unescape(title)).casefold()
+    # Quality labels can occur inside a title's parentheses, before language
+    # or category text. Preserve Part/Full, language and other edition details.
+    text = re.sub(rf'(?<!\w){QUALITY_TOKEN}(?!\w)', ' ', text, flags=re.I)
+    return re.sub(r'\s+', ' ', re.sub(r'[\[\]()_–—|,:-]+', ' ', text)).strip()
 
 
 def category_prefix(category: str) -> str:
@@ -4023,6 +4028,155 @@ def print_history(limit: int = 20, database: Path | None = None):
         print(f"   {row.get('destination') or '(no destination recorded)'}")
 
 
+def quality_review_line(label: str, text: str, colour: str, compare: str | None = None,
+                        strike: bool = False) -> str:
+    """Fit a colored review line to the terminal; bold changed filename tokens."""
+    from tqdm.utils import disp_len
+    width = max(12, shutil.get_terminal_size((100, 30)).columns - 2)
+    budget = max(4, width - disp_len(label))
+    def shorten(value):
+        if disp_len(value) <= budget:
+            return value
+        left, right = '', ''
+        half = max(1, (budget - 3) // 2)
+        for char in value:
+            if disp_len(left + char) > half:
+                break
+            left += char
+        for char in reversed(value):
+            if disp_len(char + right) > budget - 3 - disp_len(left):
+                break
+            right = char + right
+        return left + '...' + right
+    text = shorten(text)
+    if compare is not None:
+        first = re.findall(r'\s+|\w+|[^\w\s]', shorten(compare))
+        second = re.findall(r'\s+|\w+|[^\w\s]', text)
+        text = ''.join((''.join(second[j:k]) if tag == 'equal' else
+                        '\x1b[1m' + ''.join(second[j:k]) + '\x1b[22m')
+                       for tag, a, b, j, k in difflib.SequenceMatcher(None, first, second).get_opcodes())
+    if strike:
+        text = '\x1b[9m' + text + '\x1b[29m'
+    return terminal_text(f'{colour}{label}{text}\x1b[0m')
+
+
+def kill_redundant_videos(folder: Path, ffprobe: str, ffmpeg: str, input_fn=input) -> int:
+    """Review filename edition matches; recycle only explicitly approved files."""
+    from send2trash import send2trash
+    from clairecjs_utils.claire_progressbar import RainbowTqdm
+    release_menu_terminal()
+    groups = {}
+    print(quality_review_line('🧹 ', f'v{VERSION}: checking local quality editions', '\x1b[96m'))
+    for path in RainbowTqdm(folder.rglob('*'), desc='Scanning files', unit='file', leave=False):
+        if not path.is_file() or path.suffix.casefold() not in VIDEO_EXTENSIONS:
+            continue
+        if re.search(r'-(?:preview-gif|image|thumbnail)(?:-\d+)?$', path.stem, re.I):
+            continue
+        fields = path.stem.split(' - ', 2)
+        if len(fields) != 3:
+            continue
+        studio, category, title = fields
+        quality = quality_score({'title': title})[0]
+        if not quality:
+            continue
+        key = (studio.casefold(), title_key(title))
+        groups.setdefault(key, []).append((path, quality))
+    candidates = [items for items in groups.values() if len({q for _, q in items}) > 1]
+    print(quality_review_line('🧹 ', f'Found {len(candidates)} possible quality edition groups.', '\x1b[96m'))
+    ledger = None
+    recycled = 0
+    try:
+        for number, items in enumerate(candidates, 1):
+            print()
+            print(quality_review_line('🧹 ', f'Checking group {number}/{len(candidates)}', '\x1b[95m'), flush=True)
+            verified = []
+            for path, advertised in RainbowTqdm(items, desc='Verifying editions', unit='file', leave=False):
+                try:
+                    info = probe_video(path, ffprobe)
+                    if info['width'] <= 0 or info['height'] <= 0:
+                        raise DownloadError('Invalid dimensions')
+                    verified.append((path, advertised, info, path.stat()))
+                except Exception as exc:
+                    print(quality_review_line('⚠️ PRESERVE: ', f'{path.name}: {exc}', '\x1b[93m'))
+            if len(verified) < 2:
+                continue
+            verified.sort(key=lambda item: (item[1], item[2]['width']*item[2]['height']), reverse=True)
+            keep, keep_quality, keep_info, keep_stat = verified[0]
+            studio = keep.stem.split(' - ', 2)[0]
+            categories = {item[0].stem.split(' - ', 2)[1] for item in verified}
+            print(quality_review_line('🎬 STUDIO: ', studio, '\x1b[95m'))
+            if len(categories) == 1:
+                print(quality_review_line('🏷️ CATEGORY: ', next(iter(categories)), '\x1b[96m'))
+            def display_title(path):
+                fields = path.stem.split(' - ', 2)
+                return (' - '.join(fields[1:]) if len(categories) > 1 else fields[2]) + path.suffix
+            def row_prefix(label, quality, info):
+                from tqdm.utils import disp_len
+                padded = label + ' ' * max(0, 12 - disp_len(label))
+                return (f'{padded} {quality:>4}p label | '
+                        f'{info["width"]:>4}x{info["height"]:<4} | {info["duration"]:>7.2f}s | ')
+            print(quality_review_line(row_prefix('✅ KEEP:', keep_quality, keep_info),
+                                      display_title(keep), '\x1b[92m'))
+            eligible = []
+            for path, quality, info, stat in verified[1:]:
+                if quality >= keep_quality:
+                    continue
+                print(quality_review_line(row_prefix('♻️ RECYCLE:', quality, info),
+                                          display_title(path), '\x1b[93m', display_title(keep)))
+                if abs(keep_info['duration']-info['duration']) > max(1, info['duration']*.02):
+                    print(quality_review_line('⚠️ ', 'Duration differs: preserving both editions.', '\x1b[93m'))
+                    continue
+                if abs(keep_info['width']/keep_info['height'] - info['width']/info['height']) > .03:
+                    print(quality_review_line('⚠️ ', 'Aspect ratio differs: preserving both crops.', '\x1b[93m'))
+                    continue
+                if keep_info['width'] < info['width'] or keep_info['height'] < info['height']:
+                    print(quality_review_line('⚠️ ', 'Keeper has smaller actual dimensions: preserving both.', '\x1b[93m'))
+                    continue
+                eligible.append((path, quality, info, stat))
+            if not eligible:
+                continue
+            answer = input_fn(f'\x1b[96mRecycle all {len(eligible)} eligible lower-quality files above? '
+                              '\x1b[92m[Y]es (ENTER=Y)\x1b[96m / \x1b[91m[N]o\x1b[96m / \x1b[93m[X] stop\x1b[0m: ').strip().casefold()
+            if answer in {'x', 'stop'}:
+                return 0
+            if answer not in {'', 'y', 'yes'}:
+                continue
+            keeper_manifest = verify_saved_file(keep, 'preview', ffprobe, ffmpeg)
+            for path, quality, info, stat in eligible:
+                # Recheck after the human review; never remove an entry whose
+                # file or keeper changed while the prompt was waiting.
+                if (path.stat().st_mtime_ns, path.stat().st_size) != (stat.st_mtime_ns, stat.st_size) or (
+                    keep.stat().st_mtime_ns, keep.stat().st_size) != (keep_stat.st_mtime_ns, keep_stat.st_size):
+                    print(quality_review_line('⚠️ ', 'Files changed during review: preserving both.', '\x1b[93m'))
+                    continue
+                if ledger is None and PRIVATE_DATABASE_PATH.is_file():
+                    automatic_database_backup(PRIVATE_DATABASE_PATH)
+                    ledger = DownloadDatabase(PRIVATE_DATABASE_PATH)
+                if ledger is not None:
+                    busy = ledger.connection.execute("SELECT 1 FROM media WHERE path IN (?, ?) AND status='processing'",
+                                                     (str(path), str(keep))).fetchone()
+                    if busy:
+                        print(quality_review_line('⚠️ ', 'A downloader owns one of these paths: preserving both.', '\x1b[93m'))
+                        continue
+                send2trash(str(path))
+                recycled += 1
+                if ledger is not None:
+                    with ledger.connection:
+                        ledger.connection.execute(
+                            'UPDATE media SET path=?, bytes=?, duration=?, width=?, height=?, sha256=?, content_hash=?, '
+                            'mtime_ns=?, verified_at=? WHERE path=?',
+                            (str(keep), keeper_manifest['bytes'], keeper_manifest['duration'], keeper_manifest['width'],
+                             keeper_manifest['height'], keeper_manifest['sha256'], keeper_manifest['content_hash'],
+                             keeper_manifest['mtime_ns'], keeper_manifest['verified_at'], str(path)))
+                print(quality_review_line(row_prefix('♻️ Recycled:', quality, info),
+                                          display_title(path), '\x1b[91m', strike=True))
+    finally:
+        if ledger is not None:
+            ledger.close()
+        print(quality_review_line('✅ ', f'Recycled {recycled} lower-quality file(s).', '\x1b[92m'))
+    return 0
+
+
 def kill_tracked_browsers() -> int:
     if not BROWSER_REGISTRY.is_file():
         print("No downloader-owned browser windows are recorded.")
@@ -4560,6 +4714,7 @@ def run(args, output: Path, ffprobe: str) -> int:
             ledger.close()
             print(f"Run report: {report_path}")
             print(f"Finished: {len(report['clips'])} clips processed; 0 clips with errors.")
+            args._run_completed = True
             return 0
     browser = None
     context = None
@@ -4923,6 +5078,7 @@ def run(args, output: Path, ffprobe: str) -> int:
     failures = sum(bool(c["errors"]) for c in report["clips"])
     print(f"Finished: {len(report['clips'])} clips processed; {failures} clips with errors.")
     try:
+        args._run_completed = bool(report.get('completed'))
         args._completed_studio = report.get("studio", "")
         args._completed_category = report.get("category", "")
         args._completed_processed = len(report.get("clips") or [])
@@ -4963,6 +5119,8 @@ def parser(config: dict | None = None) -> argparse.ArgumentParser:
                    help="Run the portable installation/database health check now and exit")
     p.add_argument("--kill-browsers", action="store_true",
                    help="List and optionally kill only browser processes recorded by this downloader")
+    p.add_argument('--kill-redundant-videos', action='store_true',
+                   help='Review local filename quality editions recursively; confirm each Recycle Bin removal')
     p.add_argument("--history", nargs="?", const=20, type=positive_int, metavar="N",
                    help="Show the most recent N runs and exit (default: 20)")
     p.add_argument("--resume", action="store_true",
@@ -5044,16 +5202,41 @@ def restart_current_process(argv, output: Path) -> int:
 
 
 _MAIN_DEPTH = 0
+_FINISHED_REVIEW_DESTINATIONS = {}
+
+
+def review_finished_destinations() -> int:
+    """Review each actual destination once after the outermost queue finishes."""
+    destinations = list(_FINISHED_REVIEW_DESTINATIONS.items())
+    _FINISHED_REVIEW_DESTINATIONS.clear()
+    for folder, (ffprobe, ffmpeg) in destinations:
+        print(terminal_text(f'\n🧹 v{VERSION}: all jobs finished; reviewing redundant quality editions.'))
+        set_console_title(f'Clips4Sale Downloader v{VERSION} — final quality review')
+        try:
+            kill_redundant_videos(folder, ffprobe, ffmpeg)
+        except (KeyboardInterrupt, EOFError):
+            print('\nQuality review cancelled; completed downloads are preserved.')
+            return 130
+        except Exception as exc:
+            print(terminal_text(f'⚠️ Quality review failed for {folder}: {exc}'), file=sys.stderr)
+            return 1
+    return 0
 
 
 def main(argv=None) -> int:
     global _MAIN_DEPTH
     _MAIN_DEPTH += 1
     try:
-        return _main_impl(argv)
+        status = _main_impl(argv)
+        if _MAIN_DEPTH == 1 and status in (0, 1):
+            review_status = review_finished_destinations()
+            status = max(status, review_status)
+            set_console_title(f'Clips4Sale Downloader v{VERSION} — finished')
+        return status
     finally:
         _MAIN_DEPTH -= 1
         if _MAIN_DEPTH == 0:
+            _FINISHED_REVIEW_DESTINATIONS.clear()
             connection = queue_connection()
             try:
                 with connection:
@@ -5091,6 +5274,12 @@ def _main_impl(argv=None) -> int:
             return 1
     if args.kill_browsers:
         return kill_tracked_browsers()
+    if args.kill_redundant_videos:
+        ffprobe, ffmpeg = shutil.which(args.ffprobe), shutil.which(args.ffmpeg)
+        if not ffprobe or not ffmpeg:
+            p.error('Local redundancy review requires ffprobe and ffmpeg.')
+        folder = select_destination(args.output)
+        return kill_redundant_videos(folder, ffprobe, ffmpeg)
     if args.history is not None:
         try:
             print_history(args.history)
@@ -5166,6 +5355,9 @@ def _main_impl(argv=None) -> int:
         status = run(args, output, ffprobe or args.ffprobe)
         if status == RESTART_EXIT_CODE:
             return restart_current_process(argv, output)
+        if not args.dry_run and getattr(args, '_run_completed', False):
+            _FINISHED_REVIEW_DESTINATIONS[output.resolve()] = (ffprobe or args.ffprobe,
+                                                              shutil.which(args.ffmpeg) or args.ffmpeg)
         print_completion_console(
             output, status, getattr(args, "_completed_studio", ""),
             getattr(args, "_completed_category", ""),

@@ -88,6 +88,8 @@ set BACKING_UP_MULTIPLE_REPOSITORIES=1
 :pictures
 %BACKUPREPOSTARTER% call backup-repository PICTURES                             PICTURES_BACKUP_1
 %BACKUPREPOSTARTER% call backup-repository PICTURES                             PICTURES_BACKUP_2
+%BACKUPREPOSTARTER% call backup-repository PICTURES                             PICTURES_BACKUP_3
+%BACKUPREPOSTARTER% call backup-repository PICTURES                             PICTURES_BACKUP_4
 %BACKUPREPOSTARTER% call backup-repository EMULATION                            EMULATIONBACKUP            %+ REM 2022/02/18 - ~850G, 2024/05/21 - 4.6TB
 %BACKUPREPOSTARTER% call backup-repository INSTALLFILES                      INSTALLFILESBACKUP
 %BACKUPREPOSTARTER% call backup-repository COMICS                                 COMICS_BACKUP

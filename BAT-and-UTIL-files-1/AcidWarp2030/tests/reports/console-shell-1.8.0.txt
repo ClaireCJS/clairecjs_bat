@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "C:\util2\AcidWarp2030\tests\console_shell.py", line 32, in <module>
+    try:probe()
+  File "C:\util2\AcidWarp2030\tests\console_shell.py", line 18, in probe
+    assert shell.poll() is None and not marker.exists(),"The shell continued while help was active"
+AssertionError: The shell continued while help was active

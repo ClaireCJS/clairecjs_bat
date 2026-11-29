@@ -22,6 +22,7 @@ class PlaybackFocus:
         self.restore = False
         self.guarded = guarded
         self.pending_pause = False
+        self.pending_yield = False
         self.pending_resume = False
         self.resume_inflight = False
         self.peers = []
@@ -149,20 +150,41 @@ class PlaybackFocus:
                         self.pending_pause = True
                     else:
                         self.enqueue(self.pause)
+            elif action == 'yield':
+                # Only a preview which currently owns a lease may be asked to
+                # yield. This keeps the authenticated peer protocol scoped to
+                # the clients that actually paused this player.
+                if not self.preview or not any(peer.get('identity') == key for peer in self.peers):
+                    return {'ok': False}
+                self.pending_yield = True
+                if self.starting:
+                    self.held_before_start = True
+                    self.paused[0] = True
             elif action == 'refresh':
                 if key not in self.leases:
                     return {'ok': False}
                 self.leases[key] = time.monotonic() + 12
-            elif action == 'release':
+            elif action in {'release', 'release-hold'}:
                 self.leases.pop(key, None)
-                self.restore_if_free()
+                if action == 'release-hold':
+                    # A main-player manual resume is a new focus decision: keep
+                    # every other preview paused instead of restoring a chain.
+                    self.restore = False
+                    self.pending_resume = False
+                    self.resume_inflight = False
+                    self.held_before_start = False
+                else:
+                    self.restore_if_free()
             else:
                 raise ValueError('Invalid focus action')
-        if action == 'pause':
-            deadline = time.monotonic() + 8
+        if action in {'pause', 'yield'}:
+            deadline = time.monotonic() + 6
             while not self.paused[0] and time.monotonic() < deadline and not self.stopping.is_set():
                 time.sleep(.02)
-            return {'ok': bool(self.paused[0])}
+            acknowledged = bool(self.paused[0])
+            if action == 'yield' and acknowledged:
+                self.release(hold=True)
+            return {'ok': acknowledged}
         return {'ok': True}
 
     def restore_if_free(self):
@@ -190,6 +212,10 @@ class PlaybackFocus:
     def pop_action(self):
         """Resolve preview transport on the audio owner thread against current leases."""
         with self.lock:
+            if self.pending_yield:
+                self.pending_yield = False
+                if not self.paused[0]:
+                    return self.pause
             if self.pending_pause:
                 self.pending_pause = False
                 if self.leases and not self.paused[0]:
@@ -201,6 +227,43 @@ class PlaybackFocus:
                     self.trace('preview.focus.restore-approved')
                     return self.resume
         return None
+
+    def has_leases(self):
+        with self.lock:
+            return bool(self.leases)
+
+    def reclaim_preview_leases(self, timeout=7.0):
+        """On explicit main-player Play, ask active previews to pause and release."""
+        if self.preview:
+            return False
+        with self.lock:
+            owners = list(self.leases)
+        for owner in owners:
+            path = self.root / (str(owner) + '.json')
+            try:
+                peer = json.loads(path.read_text(encoding='utf-8'))
+                if not isinstance(peer, dict) or not peer.get('preview'):
+                    continue
+                if not self.process_alive(peer.get('pid')):
+                    with self.lock:
+                        self.leases.pop(owner, None)
+                        self.restore_if_free()
+                    continue
+                result = self.request(peer, {'owner': self.identity, 'action': 'yield'}, timeout=timeout)
+                if not result.get('ok'):
+                    self.trace('preview.focus.yield-unacknowledged', peer_pid=peer.get('pid'))
+            except (OSError, ValueError, KeyError, TimeoutError) as exc:
+                self.trace('preview.focus.yield-failed', owner=owner, error=str(exc))
+        deadline = time.monotonic() + max(0.1, float(timeout))
+        while time.monotonic() < deadline:
+            with self.lock:
+                now = time.monotonic()
+                self.leases = {key: expiry for key, expiry in self.leases.items() if expiry > now}
+                self.restore_if_free()
+                if not self.leases:
+                    return True
+            time.sleep(.02)
+        return not self.has_leases()
 
     def begin_resume(self):
         """Commit resume intent atomically so a newly arriving preview must pause it."""
@@ -271,12 +334,13 @@ class PlaybackFocus:
             self.claimed = False
             raise
 
-    def release(self):
+    def release(self, *, hold=False):
         with self.lock:
             peers, self.peers = self.peers, []
+        action = 'release-hold' if hold else 'release'
         for peer in peers:
             with contextlib.suppress(OSError, ValueError, KeyError):
-                self.request(peer, {'owner': self.identity, 'action': 'release'}, timeout=.5)
+                self.request(peer, {'owner': self.identity, 'action': action}, timeout=.5)
 
     def maintain(self):
         while not self.stopping.wait(1):

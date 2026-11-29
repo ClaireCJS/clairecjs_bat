@@ -138,7 +138,7 @@ rem Manually-selected copies from locations other than C:\BAT\ ——— Step #1
                 set          AUDIT_MUSIC_BATCH_FOLDER=%BAT%\audit_music_batch
                 set      CLIPS4SALE_DOWNLOADER_FOLDER=%BAT%\clips4sale_downloader
                 set IMAGE_CAPTION_GENDER_FIXER_FOLDER=%BAT%\image_caption_gender_fixer
-
+                set               AcidWarp2030_FOLDER=%UTIL2%\AcidWarp2030
 
 rem Synchronize BAt documentation:
         call sync-bat-documentation.bat
@@ -148,7 +148,7 @@ rem Validate the above (and other) values that we will be using here:
         if 1 eq %DOCS_ONLY (
                 set to_validate=DOCS_FOLDER
         ) else (                
-                set to_validate=BAT UTIL PUBCL NOTES GIRDER_CONFIGURATION AUDIO_PROCESSING_NOTES PERL_SITELIB_CLAIRE_ZIP PERL_SITELIB_FULL_ZIP COLORTOOL_EXE PRIMARY_AUTOEXEC_BAT TCMD_INI TCMD_START_SCRIPT WINAMP_SETUP_NOTES WINDOWS_TERMINAL_SETTINGS DIVIDERS_FOLDER SAMPLES_FOLDER PYTHON_OFFICIAL_SITELIB_CLAIRE DOCS_FOLDER SOUNDS_FOLDER PAFPLAYER_FOLDER AUDIT_MUSIC_BATCH_FOLDER CLIPS4SALE_DOWNLOADER_FOLDER IMAGE_CAPTION_GENDER_FIXER_FOLDER
+                set to_validate=BAT UTIL PUBCL NOTES GIRDER_CONFIGURATION AUDIO_PROCESSING_NOTES PERL_SITELIB_CLAIRE_ZIP PERL_SITELIB_FULL_ZIP COLORTOOL_EXE PRIMARY_AUTOEXEC_BAT TCMD_INI TCMD_START_SCRIPT WINAMP_SETUP_NOTES WINDOWS_TERMINAL_SETTINGS DIVIDERS_FOLDER SAMPLES_FOLDER PYTHON_OFFICIAL_SITELIB_CLAIRE DOCS_FOLDER SOUNDS_FOLDER PAFPLAYER_FOLDER AUDIT_MUSIC_BATCH_FOLDER CLIPS4SALE_DOWNLOADER_FOLDER IMAGE_CAPTION_GENDER_FIXER_FOLDER AcidWarp2030_FOLDER
         )           
         call validate-environment-variables %to_validate%
 
@@ -182,14 +182,17 @@ rem Manually-selected files from locations other than C:\BAT\ ——— Step #3 
                 rem Update perl libraries:
                         %copy%  %PERL_SITELIB_FULL_ZIP%  %TARGET_MAIN%                
         rem Subfolders we want to publich will need to be explicitly added:
-                rem Subfolders that need to be copied once:
-                        %copy_S%  /E %DIVIDERS_FOLDER%                   %TARGET_MAIN%\dividers
-                        %copy_S%  /E %SAMPLES_FOLDER%                    %TARGET_MAIN%\samples
-                        %copy_S%  /E %SOUNDS_FOLDER%                     %TARGET_MAIN%\sounds
-                        %copy_S%  /E %PAFPLAYER_FOLDER%                  %TARGET_MAIN%\PAFPlayer
-                        %copy_S%  /E %AUDIT_MUSIC_BATCH_FOLDER%          %TARGET_MAIN%\audit_music_batch
-                        %copy_S%  /E %CLIPS4SALE_DOWNLOADER_FOLDER%      %TARGET_MAIN%\clips4sale_downloader
-                        %copy_S%  /E %IMAGE_CAPTION_GENDER_FIXER_FOLDER% %TARGET_MAIN%\image_caption_gender_fixer
+                rem Subfolders that need to be copied once: projects:
+                        if isdir "%PAFPLAYER_FOLDER%"                   %copy_S%  /E  %PAFPLAYER_FOLDER%                   %TARGET_MAIN%\PAFPlayer
+                        if isdir "%AcidWarp2030_FOLDER%"                %copy_S%  /E  %AcidWarp2030_FOLDER%                %TARGET_MAIN%\AcidWarp2030
+                        if isdir "%AUDIT_MUSIC_BATCH_FOLDER%"           %copy_S%  /E  %AUDIT_MUSIC_BATCH_FOLDER%           %TARGET_MAIN%\audit_music_batch
+                        if isdir "%CLIPS4SALE_DOWNLOADER_FOLDER%"       %copy_S%  /E  %CLIPS4SALE_DOWNLOADER_FOLDER%       %TARGET_MAIN%\clips4sale_downloader
+                        if isdir "%IMAGE_CAPTION_GENDER_FIXER_FOLDER%"  %copy_S%  /E  %IMAGE_CAPTION_GENDER_FIXER_FOLDER%  %TARGET_MAIN%\image_caption_gender_fixer
+
+                rem Subfolders that need to be copied once: pieces/artifacts:
+                        if isdir "%SOUNDS_FOLDER%"    %copy_S%  /E  %SOUNDS_FOLDER%    %TARGET_MAIN%\sounds
+                        if isdir "%SAMPLES_FOLDER%"   %copy_S%  /E  %SAMPLES_FOLDER%   %TARGET_MAIN%\samples
+                        if isdir "%DIVIDERS_FOLDER%"  %copy_S%  /E  %DIVIDERS_FOLDER%  %TARGET_MAIN%\dividers
 
 
 

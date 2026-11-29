@@ -1,0 +1,10 @@
+AcidWarp2030 1.13.0 paused grayscale verification
+2026-11-28
+Pattern seed: 976378914
+Palette family: upstream W_PAL (ID 1)
+Modern: vivid-gray-1.13.0-modern-off.bmp versus vivid-gray-1.13.0-modern-on.bmp
+Result: central visual field changed with V on; grayscale became chromatic.
+Classic: vivid-gray-1.13.0-classic-off.bmp versus vivid-gray-1.13.0-classic-on.bmp
+Result: central visual field pixels identical in 1990s mode.
+Capture used Windows Graphics Capture and SDR preview of the HDR swap chain.
+This is a rendering regression fixture, not a physical luminance measurement or an old-SDL-executable comparison.

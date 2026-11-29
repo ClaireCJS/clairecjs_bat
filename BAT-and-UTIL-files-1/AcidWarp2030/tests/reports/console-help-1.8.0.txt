@@ -1,0 +1,3 @@
+Animation filled 120 x 30 cells; moving field confirmed
+Help still waiting after 5.4 seconds; readable text confirmed
+PASS: five-second animated screen, key wait, Unicode text and original screen restoration

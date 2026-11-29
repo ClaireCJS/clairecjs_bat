@@ -1,0 +1,10 @@
+img_int.c
+lut.c
+bit_map.c
+palinit.c
+rolnfade.c
+Generating Code...
+timing.cpp
+scene.cpp
+Generating Code...
+PASS: identical palette and interpolation phase after 12 seconds at 30, 60, 120 and 144 fps; 218 updates, original rate 18.2065 Hz

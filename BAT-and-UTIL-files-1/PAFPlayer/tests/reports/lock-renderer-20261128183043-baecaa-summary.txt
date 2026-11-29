@@ -1,0 +1,42 @@
+Files Processed:
+	C:\codex\clairevironment\bat\PAFPlayer\tests\reports\lock-renderer-20261128183043-baecaa.etl
+Total Buffers Processed 27
+Total Events  Processed 615
+Total Events  Lost      0
+Start Time              Saturday, November 28, 2026
+End Time                Saturday, November 28, 2026
+Elapsed Time            90 sec
++-------------------------------------------------------------------------------------------------------------------------+
+|Event Count   Event Name           Task            Opcode          Version         Guid                                  |
++-------------------------------------------------------------------------------------------------------------------------+
+|          1   EventTrace           0               PartitionInfoExtension 2               {68fdd900-4a3e-11d1-84f4-0000f80464e3}|
+|          1   EventTrace           0               Header          2               {68fdd900-4a3e-11d1-84f4-0000f80464e3}|
+|        113   Microsoft-Windows-PushNotifications-Platform  10              Stop            0               {88cd9180-4491-4640-b571-e3bee2527943}|
+|        113   Microsoft-Windows-PushNotifications-Platform  10              Start           0               {88cd9180-4491-4640-b571-e3bee2527943}|
+|        260   Microsoft-Windows-PushNotifications-Platform  0               Info            0               {88cd9180-4491-4640-b571-e3bee2527943}|
+|        113   Microsoft-Windows-PushNotifications-Platform  18              Start           0               {88cd9180-4491-4640-b571-e3bee2527943}|
+|          4   Microsoft-Windows-Apps  5901            Stop            1               {315a8872-923e-4ea2-9889-33cd4754bf64}|
+|          3   Microsoft-Windows-Apps  5978            Start           0               {315a8872-923e-4ea2-9889-33cd4754bf64}|
+|          3   Microsoft-Windows-Apps  5977            Start           0               {315a8872-923e-4ea2-9889-33cd4754bf64}|
+|          4   Microsoft-Windows-Apps  5901            Start           1               {315a8872-923e-4ea2-9889-33cd4754bf64}|
++-------------------------------------------------------------------------------------------------------------------------+
++---------------------------------------------------------------------------------------------------------+
+|Event Count   Event Name           Event ID        Version         Guid                                  |
++---------------------------------------------------------------------------------------------------------+
+|          2   EventTrace           0               2               {68fdd900-4a3e-11d1-84f4-0000f80464e3}|
+|          6   Microsoft-Windows-PushNotifications-Platform  1               0               {88cd9180-4491-4640-b571-e3bee2527943}|
+|        114   Microsoft-Windows-PushNotifications-Platform  26              0               {88cd9180-4491-4640-b571-e3bee2527943}|
+|        114   Microsoft-Windows-PushNotifications-Platform  27              0               {88cd9180-4491-4640-b571-e3bee2527943}|
+|          2   Microsoft-Windows-PushNotifications-Platform  28              0               {88cd9180-4491-4640-b571-e3bee2527943}|
+|        113   Microsoft-Windows-PushNotifications-Platform  2009            0               {88cd9180-4491-4640-b571-e3bee2527943}|
+|         21   Microsoft-Windows-PushNotifications-Platform  2025            0               {88cd9180-4491-4640-b571-e3bee2527943}|
+|          3   Microsoft-Windows-PushNotifications-Platform  2152            0               {88cd9180-4491-4640-b571-e3bee2527943}|
+|          1   Microsoft-Windows-PushNotifications-Platform  3012            0               {88cd9180-4491-4640-b571-e3bee2527943}|
+|        112   Microsoft-Windows-PushNotifications-Platform  3013            0               {88cd9180-4491-4640-b571-e3bee2527943}|
+|          1   Microsoft-Windows-PushNotifications-Platform  3052            0               {88cd9180-4491-4640-b571-e3bee2527943}|
+|        112   Microsoft-Windows-PushNotifications-Platform  3053            0               {88cd9180-4491-4640-b571-e3bee2527943}|
+|          4   Microsoft-Windows-Apps  5901            1               {315a8872-923e-4ea2-9889-33cd4754bf64}|
+|          4   Microsoft-Windows-Apps  5902            1               {315a8872-923e-4ea2-9889-33cd4754bf64}|
+|          3   Microsoft-Windows-Apps  5977            0               {315a8872-923e-4ea2-9889-33cd4754bf64}|
+|          3   Microsoft-Windows-Apps  5978            0               {315a8872-923e-4ea2-9889-33cd4754bf64}|
++---------------------------------------------------------------------------------------------------------+

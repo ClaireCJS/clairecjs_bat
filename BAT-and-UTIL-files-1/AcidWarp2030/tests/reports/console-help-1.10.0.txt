@@ -1,0 +1,3 @@
+Animation filled 120 x 30 cells; moving field confirmed
+Help still waiting after 6.0 seconds; readable text confirmed
+PASS: indefinite intro, separate help key, screenshot modifiers ignored, moving title and restored parent screen

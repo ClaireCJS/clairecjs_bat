@@ -1,2 +1,1 @@
-@Echo OFF
-call PAFPlayer --simple %*
+@call PAFPlayer --simple %*

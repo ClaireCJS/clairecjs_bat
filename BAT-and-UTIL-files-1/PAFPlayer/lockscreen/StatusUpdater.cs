@@ -13,7 +13,18 @@ namespace PAFPlayerLockScreen
     {
         internal const string ServerKey = "PAFPlayerServerUrl";
         internal const int PollMilliseconds = 250;
+        internal const int CounterTickMilliseconds = 80;
         private static readonly HttpClient Client = CreateClient();
+        private static readonly Lazy<TileUpdater> CurrentTile = new Lazy<TileUpdater>(() =>
+        {
+            var updater = TileUpdateManager.CreateTileUpdaterForApplication();
+            // This app publishes a live clock. Windows should use the newest tile
+            // even if a previously registered package left its queue enabled.
+            updater.EnableNotificationQueue(false);
+            return updater;
+        });
+        private static readonly Lazy<BadgeUpdater> CurrentBadge =
+            new Lazy<BadgeUpdater>(() => BadgeUpdateManager.CreateBadgeUpdaterForApplication());
 
         private static HttpClient CreateClient()
         {
@@ -98,10 +109,22 @@ namespace PAFPlayerLockScreen
             bool stopped = state.GetNamedBoolean("transport_stopped", false);
             string playback = stopped ? "Waiting" : state.GetNamedBoolean("paused", false) ? "Paused" :
                               state.GetNamedBoolean("playing", false) ? "Playing" : "Waiting";
+            double? position = Seconds(state, "position_seconds"), duration = Seconds(state, "duration_seconds");
+            double? counterAnchor = null, counterRate = null;
+            IJsonValue counterClock;
+            if (playback == "Playing" && state.TryGetValue("counter_clock", out counterClock) &&
+                counterClock.ValueType == JsonValueType.Object)
+            {
+                var anchor = counterClock.GetObject();
+                counterAnchor = Seconds(anchor, "position_seconds");
+                counterRate = Seconds(anchor, "rate");
+            }
             return new PlayerStatus { Title = Clip(title), Artist = Clip(artist), Album = Clip(album), Year = Clip(year),
                 Version = Clip(Read(root, "version")).ToLowerInvariant(),
                 ShowVersion = state.GetNamedBoolean("lockscreen_show_version", false),
-                Counter = stopped ? "" : PlaybackCounter(state),
+                Counter = stopped ? "" : PlaybackCounter(position, duration),
+                CounterAnchor = counterAnchor, CounterDuration = duration,
+                CounterRate = counterRate > 0 && counterRate <= 16 ? counterRate.Value : 0,
                 Lyric = stopped ? "" : Clip(Read(state, "lyric")), Playback = playback,
                 PreviousLyric = stopped ? "" : Clip(Read(state, "lyric_previous")),
                 HasLyricContext = state.ContainsKey("lyric_previous"),
@@ -116,8 +139,7 @@ namespace PAFPlayerLockScreen
             return item.GetString().Trim();
         }
 
-        // Display actual server playback position, never the lyric's 250 ms lead.
-        // No independent clock: pause, seeks and speed changes follow the player.
+        // Display actual playback position without the lyric's 250 ms lead.
         private static double? Seconds(JsonObject state, string name)
         {
             IJsonValue item;
@@ -137,9 +159,8 @@ namespace PAFPlayerLockScreen
                 String.Format(System.Globalization.CultureInfo.InvariantCulture, "{0}:{1:00}", whole / 60, whole % 60);
         }
 
-        private static string PlaybackCounter(JsonObject state)
+        internal static string PlaybackCounter(double? position, double? duration)
         {
-            double? position = Seconds(state, "position_seconds"), duration = Seconds(state, "duration_seconds");
             if (duration == 0) duration = null; // Unknown/live duration, not a zero-length song.
             if (!position.HasValue && !duration.HasValue) return "";
             if (position.HasValue && duration.HasValue) position = Math.Min(position.Value, duration.Value);
@@ -204,16 +225,16 @@ namespace PAFPlayerLockScreen
             // resets the Windows lock-screen surface. A badge renewal still
             // ALWAYS ends with a text tile, avoiding V517's badge-only text loss.
             if (badgeChanged)
-                BadgeUpdateManager.CreateBadgeUpdaterForApplication().Update(
+                CurrentBadge.Value.Update(
                     new BadgeNotification(BadgeXml(status)) { ExpirationTime = expiration });
             var notification = new TileNotification(TileXml(status)) { ExpirationTime = expiration, Tag = "PAFStatus" };
-            TileUpdateManager.CreateTileUpdaterForApplication().Update(notification);
+            CurrentTile.Value.Update(notification);
         }
 
         internal static void Clear()
         {
-            TileUpdateManager.CreateTileUpdaterForApplication().Clear();
-            BadgeUpdateManager.CreateBadgeUpdaterForApplication().Clear();
+            CurrentTile.Value.Clear();
+            CurrentBadge.Value.Clear();
         }
 
         internal static string Clip(string value, int limit = 120)
@@ -288,6 +309,20 @@ namespace PAFPlayerLockScreen
         internal string Title = "", Artist = "", Lyric = "", Playback = "", Badge = "", Identity = "", Error = "";
         internal bool Verified, HasLyricContext, ShowVersion;
         internal string PreviousLyric = "", Album = "", Year = "", Counter = "", Version = "";
+        internal double? CounterAnchor, CounterDuration;
+        internal double CounterRate;
+        internal PlayerStatus WithProjectedCounter(double elapsed)
+        {
+            if (!CounterAnchor.HasValue || CounterRate <= 0) return this;
+            // Bridge short delays in loopback reads. A failed read still
+            // clears playback state, and a successful read replaces the anchor.
+            double position = CounterAnchor.Value + Math.Max(0, Math.Min(elapsed, 1.5)) * CounterRate;
+            string counter = StatusUpdater.PlaybackCounter(position, CounterDuration);
+            if (counter == Counter) return this;
+            var copy = (PlayerStatus)MemberwiseClone();
+            copy.Counter = counter;
+            return copy;
+        }
         internal PlayerStatus WithPreviousLyric(string lyric)
         {
             var copy = (PlayerStatus)MemberwiseClone();

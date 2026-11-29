@@ -1,0 +1,8 @@
+2010s windowed pattern=18 generation=1 paused=0 fading=0 overlay=0 layout=Different fullscreen_all_monitors=0 center_profile=Warp center_x=0.45 center_y=0.5 scale=0.289664 palette_hz=18.2065 palette_steps=35 scroll_lock_hold=0 fps_cap=60 help=0 fps_hud=0 info=0 feedback=1 palette=2 enhanced=1 gradient=0 nits=1500 swap_bits=8 hdr10plus=0 split=0 divider=0.5 palette_step_ms=55 pattern_hold_s=20 history=0 fade_seconds=3 crossfade_seconds=0 transition_length=3 crossfade_blend=1
+\\.\DISPLAY2 936x576 at 352,352 8-bit SDR target=60Hz field=1280x720 reference_white=129.2nits reported_peak=1499nits canvas=936x576 offset=0,0 presented=40.3fps pattern=18 generation=1 seed=1050419672
+Traceback (most recent call last):
+  File "C:\util2\AcidWarp2030\tests\transitions.py", line 85, in <module>
+    try:test()
+  File "C:\util2\AcidWarp2030\tests\transitions.py", line 48, in test
+    assert value(s,"fade_seconds")=="0.4"
+AssertionError
