@@ -1,0 +1,44 @@
+#include <windows.h>
+1 VERSIONINFO
+FILEVERSION 1,13,0,0
+PRODUCTVERSION 1,13,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "040904b0"
+  BEGIN
+   VALUE "FileDescription", "AcidWarp 2030"
+   VALUE "FileVersion", "1.13.0"
+   VALUE "ProductName", "AcidWarp 2030"
+   VALUE "ProductVersion", "1.13.0"
+   VALUE "OriginalFilename", "AcidWarp2030.exe"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0x409, 1200
+ END
+END
+
+201 DIALOGEX 0, 0, 460, 214
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "AcidWarp2030 - Pattern transition settings"
+FONT 9, "Segoe UI"
+BEGIN
+ LTEXT "Enter seconds (3) or a random range (10-30). Ranges are sampled separately for each pattern transition.", -1, 10, 10, 440, 22
+ LTEXT "Time between patterns", -1, 10, 43, 125, 16
+ EDITTEXT 1001, 135, 40, 65, 16, ES_AUTOHSCROLL | WS_TABSTOP
+ LTEXT "", 1101, 210, 40, 240, 32
+ LTEXT "Fade length", -1, 10, 88, 125, 16
+ EDITTEXT 1002, 135, 85, 65, 16, ES_AUTOHSCROLL | WS_TABSTOP
+ LTEXT "", 1102, 210, 85, 240, 32
+ LTEXT "Crossfade (experimental)", -1, 10, 133, 125, 16
+ EDITTEXT 1003, 135, 130, 65, 16, ES_AUTOHSCROLL | WS_TABSTOP
+ LTEXT "", 1103, 210, 130, 240, 38
+ LTEXT "Fade length is the full fade out + fade in. Crossfade above zero replaces that fade with an overlapping blend.", -1, 10, 174, 440, 18
+ DEFPUSHBUTTON "Apply this run", IDOK, 208, 194, 78, 15, WS_TABSTOP
+ PUSHBUTTON "Save defaults", 1005, 292, 194, 78, 15, WS_TABSTOP
+ PUSHBUTTON "Cancel", IDCANCEL, 376, 194, 74, 15, WS_TABSTOP
+END

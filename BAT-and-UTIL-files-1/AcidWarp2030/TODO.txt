@@ -1,0 +1,42 @@
+AcidWarp 2030 TODO
+==================
+
+Updated 2026-11-28. Findings: docs/HDR-COLOR-RESEARCH.md and
+ docs/COMPARISON-RESEARCH.md. Version 1.12.0 includes the first HDR
+ highlight fix; 1.13.0 adds per-monitor nits feedback and an opt-in
+ experimental vivid tint for grayscale palettes. [OPEN] items still need
+ physical display validation or visual fixture work.
+
+HDR tone mapping and color variety
+----------------------------------
+- [OPEN: physical validation] Investigate the report that the brightest colors look whitewashed at higher
+  nits targets. Compare 600, 1500, and 3000 nits on the actual HDR display,
+  including Windows' reported peak, paper-white setting, and the scRGB/PQ
+  output path. Measure clipping, hue shifts, and lost saturation.
+- [DONE in 1.12.0] Prototype a smooth, hue- and chroma-preserving highlight roll-off and gamut
+  mapping so brighter colors can remain intense without turning pale or white.
+  Check the current shader's highlight curve and Display P3 conversion. Use
+  the original/enhanced split view and representative patterns to compare.
+- [PARTIAL: experimental modern option added, visual evaluation open] Investigate patterns/palettes that appear to contain gradients of only one
+  or two colors. Upstream W_PAL and W_HALF_PAL are intentionally grayscale;
+  1.13.0 adds an opt-in modern tint for these and their lightning variants.
+  Paused capture confirms changed modern output and identical 1990s pixels.
+  Judge its appearance on the actual HDR display before changing the default.
+- [DONE: no metadata path added] Verify whether any HDR10+ dynamic-metadata path is warranted and supported;
+  the current build does not generate HDR10+ metadata. Keep the reported output
+  path distinct from the cable's bit depth and the display's peak capability.
+
+Comparison research
+-------------------
+- [DONE] Survey current AcidWarp ports and forks, especially Boris Gjenero's
+  dreamlayers/acidwarp SDL port and the archived older Windows SDL build.
+  Record project links, active versions, licenses, and which features already
+  exist so AcidWarp 2030 does not duplicate work needlessly.
+- [PARTIAL: source comparison done, pinned visual fixture open] Compare representative patterns and palettes side by side: proportions,
+  palette cadence, transitions, controls, and apparent animation speed.
+  Include the DOS source when judging authentic 1990s behavior.
+- [DONE] Review relevant visualizers and wallpaper tools such as MilkDrop3 and Lively
+  Wallpaper for useful approaches to HDR/color, frame pacing, overlays,
+  multi-monitor wallpaper, tray controls, and command routing.
+- [DONE] Write an evidence-backed comparison in docs/ with sources, dates, captured
+  results where useful, reuse opportunities, and remaining AcidWarp 2030 gaps.

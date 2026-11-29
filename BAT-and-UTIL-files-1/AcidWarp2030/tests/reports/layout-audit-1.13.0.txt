@@ -1,0 +1,2 @@
+Checked 34 local documentation links across 8 current documents.
+PASS folder contract, legacy archives, builder paths, root tidiness and documentation links.

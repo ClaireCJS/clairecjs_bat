@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "C:\util2\AcidWarp2030\tests\controls.py", line 88, in <module>
+    keyboard(w)
+  File "C:\util2\AcidWarp2030\tests\controls.py", line 31, in keyboard
+    assert user.GetForegroundWindow()==w,"Test window needs keyboard focus"
+AssertionError: Test window needs keyboard focus

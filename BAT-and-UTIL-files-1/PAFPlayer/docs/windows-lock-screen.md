@@ -1,5 +1,17 @@
 # Windows 10 lock-screen status — V530 companion, V611 media bridge
 
+## Current detailed status in V780
+
+The signed companion is **PAFPlayer Lock Screen V532**. Update it with
+`pafplayer --install-lockscreen` and restart the player or tray client to load
+the fractional clock sample. The companion advances the time beside the title
+between loopback replies and submits the latest tile with Windows tile rotation
+disabled. Its clock stops projecting a sample after 1.5 seconds. Lyrics still
+follow the timeline supplied by the player or local tray bridge. The operating
+system determines when the resulting text is painted on the lock screen.
+
+The sections below describe earlier releases and the separate media panel.
+
 ## V611 status
 
 The optional Windows media bridge now asks Windows to select PAFPlayer again

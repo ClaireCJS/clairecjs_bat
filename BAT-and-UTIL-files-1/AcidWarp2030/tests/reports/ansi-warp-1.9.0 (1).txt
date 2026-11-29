@@ -1,0 +1,4 @@
+PASS real pattern fills terminal and animates
+PASS palettes, speed, duration, eras, nits cycles, geometry, comparison, FPS and pattern fade
+PASS resize, quit confirmation, original screen and input restoration
+PASS Ctrl+Break and Ctrl+C exit cleanly; no INI changes

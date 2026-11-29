@@ -1,0 +1,15 @@
+2030s windowed pattern=10 generation=1 paused=0 fading=0 overlay=0 scroll_lock_hold=0 fps_cap=120 help=0 fps_hud=0 info=0 feedback=1 palette=5 enhanced=1 gradient=0 nits=3000 swap_bits=16 hdr10plus=0 split=0 divider=0.5 palette_step_ms=30 pattern_hold_s=20
+\\.\DISPLAY2 936x576 at 220,220 HDR scRGB FP16 target=120Hz field=936x576 reference_white=129.2nits reported_peak=1499nits presented=119.0fps
+2030s fullscreen pattern=10 generation=1 paused=0 fading=0 overlay=0 scroll_lock_hold=0 fps_cap=120 help=0 fps_hud=0 info=0 feedback=1 palette=5 enhanced=1 gradient=0 nits=3000 swap_bits=16 hdr10plus=0 split=0 divider=0.333333 palette_step_ms=30 pattern_hold_s=20
+\\.\DISPLAY2 3840x2160 at 0,0 HDR scRGB FP16 target=120Hz field=3840x2160 reference_white=129.2nits reported_peak=1499nits presented=120.0fps
+2000s windowed pattern=10 generation=1 paused=0 fading=0 overlay=1 scroll_lock_hold=0 fps_cap=30 help=0 fps_hud=0 info=0 feedback=1 palette=5 enhanced=1 gradient=0 nits=3000 swap_bits=8 hdr10plus=0 split=0 divider=0.333333 palette_step_ms=30 pattern_hold_s=20
+\\.\DISPLAY2 936x576 at 220,220 8-bit SDR target=30Hz field=1024x760 reference_white=129.2nits reported_peak=1499nits presented=unavailable
+2010s windowed pattern=10 generation=1 paused=0 fading=0 overlay=1 scroll_lock_hold=0 fps_cap=60 help=0 fps_hud=0 info=0 feedback=1 palette=5 enhanced=1 gradient=0 nits=3000 swap_bits=8 hdr10plus=0 split=0 divider=0.333333 palette_step_ms=30 pattern_hold_s=20
+\\.\DISPLAY2 936x576 at 220,220 8-bit SDR target=60Hz field=1280x720 reference_white=129.2nits reported_peak=1499nits presented=unavailable
+2020s windowed pattern=10 generation=1 paused=0 fading=0 overlay=1 scroll_lock_hold=0 fps_cap=60 help=0 fps_hud=0 info=0 feedback=1 palette=5 enhanced=1 gradient=0 nits=3000 swap_bits=10 hdr10plus=0 split=0 divider=0.333333 palette_step_ms=30 pattern_hold_s=20
+\\.\DISPLAY2 936x576 at 220,220 10-bit SDR target=60Hz field=1920x1080 reference_white=129.2nits reported_peak=1499nits presented=unavailable
+2030s wallpaper pattern=38 generation=1 paused=0 fading=0 overlay=0 scroll_lock_hold=0 fps_cap=120 help=0 fps_hud=0 info=0 feedback=0 palette=0 enhanced=1 gradient=0 nits=3000 swap_bits=16 hdr10plus=0 split=0 divider=0.333333 palette_step_ms=30 pattern_hold_s=20
+\\.\DISPLAY2 3840x2160 at 0,0 HDR scRGB FP16 target=120Hz field=3840x2160 reference_white=129.2nits reported_peak=1499nits presented=122.0fps pattern=38 generation=1 seed=812401107
+\\.\DISPLAY3 1920x1080 at 3840,406 scRGB FP16 SDR target=30.0Hz field=1920x1080 reference_white=80.0nits reported_peak=1499.0nits presented=30.2fps pattern=14 generation=1 seed=1998356809
+\\.\DISPLAY1 1920x1080 at -1920,360 scRGB FP16 SDR target=60.0Hz field=1920x1080 reference_white=80.0nits reported_peak=270.0nits presented=60.5fps pattern=32 generation=1 seed=589986535
+PASS: NumPad+, split drag, gradient capture, context menu, profile fields, fullscreen, precision fallback and mixed HDR/SDR wallpaper

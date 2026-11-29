@@ -1,0 +1,1 @@
+PASS: Ctrl+Alt+S, both arrow sets, both +/- sets and Home/keypad5 resets

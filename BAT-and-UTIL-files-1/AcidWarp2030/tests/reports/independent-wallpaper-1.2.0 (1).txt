@@ -1,0 +1,3 @@
+Distinct monitor patterns and seeds: {'\\\\.\\DISPLAY2': (15, 1, 1022311514), '\\\\.\\DISPLAY3': (21, 1, 3289396763), '\\\\.\\DISPLAY1': (35, 1, 3452568133)}
+Registered tray icon and live menu: ['1990s behavior', '2030s behavior', 'Return to windowed', 'Fullscreen', 'Desktop wallpaper', 'Resume', 'Fade to next pattern', '', 'Palette speed (30 ms/step)', 'Faster\tLeft', 'Slower\tRight', 'Reset speed\t=', '', 'Pattern duration (20 s)', 'Hold longer\tUp', 'Advance sooner\tDown', '', 'Quit']
+PASS: per-monitor advance and recovery; tray restored the original window bounds from fullscreen wallpaper

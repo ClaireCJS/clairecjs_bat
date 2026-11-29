@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "C:\util2\AcidWarp2030\tests\transitions.py", line 85, in <module>
+    try:test()
+  File "C:\util2\AcidWarp2030\tests\transitions.py", line 29, in test
+    ctrl,actions=menu_actions(w)
+  File "C:\util2\AcidWarp2030\tests\hdr_integration.py", line 23, in menu_actions
+    assert popup
+AssertionError

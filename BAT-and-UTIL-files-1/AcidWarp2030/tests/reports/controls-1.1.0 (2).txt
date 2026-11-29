@@ -1,0 +1,3 @@
+PASS: arrow controls and all speed resets, including keypad 5 with Num Lock off
+Registered tray icon and live menu: ['1990s behavior', '2030s behavior', 'Windowed', 'Fullscreen', 'Desktop wallpaper', 'Pause', 'Fade to next pattern', '', 'Palette speed (30 ms/step)', 'Faster\tLeft', 'Slower\tRight', 'Reset speed\t=', '', 'Pattern duration (25 s)', 'Hold longer\tUp', 'Advance sooner\tDown', '', 'Quit']
+PASS: selected Slower through the tray menu

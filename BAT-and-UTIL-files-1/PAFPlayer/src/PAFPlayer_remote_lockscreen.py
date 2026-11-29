@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 def status_payload(server, identity, remote_identity, show_version=False, now=None):
     """Publish only a currently verified remote session, with a local lease."""
     from PAFPlayer_remote_tray import synchronized_position
-    from PAFPlayer_lockscreen import lockscreen_counter_position, lockscreen_lyric_context
+    from PAFPlayer_lockscreen import lockscreen_counter_clock, lockscreen_counter_position, lockscreen_lyric_context
     with server._lock:
         if server.connected:
             if not server.owner_identity or server.owner_identity != remote_identity: return None
@@ -42,8 +42,8 @@ def status_payload(server, identity, remote_identity, show_version=False, now=No
         clock_lease = max(30.0, float(duration) + 2.0) if duration is not None else 3600.0
     except (TypeError, ValueError, OverflowError):
         clock_lease = 3600.0
-    position = synchronized_position(state, time.time() if now is None else now, offset,
-                                     max_extrapolation=clock_lease)
+    now = time.time() if now is None else now
+    position = synchronized_position(state, now, offset, max_extrapolation=clock_lease)
     lyric, previous = lockscreen_lyric_context(
         state.get('lyric_timeline'), position, state.get('karaoke_offset_seconds', 0),
         limited(state.get('lyric')), playing=playing, paused=paused, stopped=stopped,
@@ -55,6 +55,9 @@ def status_payload(server, identity, remote_identity, show_version=False, now=No
               'track':{'filename':limited(track.get('filename'))},
               'lyric':limited(lyric), 'lyric_previous':limited(previous),
               'lockscreen_show_version':bool(show_version)}
+    counter_clock = lockscreen_counter_clock(state, position, now, offset, max_age=clock_lease)
+    if counter_clock is not None:
+        output['counter_clock'] = counter_clock
     duration = state.get('duration_seconds')
     if isinstance(duration, (int, float)) and not isinstance(duration, bool):
         output['duration_seconds'] = duration
@@ -254,7 +257,7 @@ def setup_dialog(controller, stop_event):
     text = ('PAFPlayer checks and installs the companion automatically. If Windows asks an administrator to approve the PAFPlayerLocal certificate, approve it to continue. If installation fails, use Install or repair below to retry.\n\n'
             'Keep “Show song status” on and leave this tray running and connected to the player.\n\n'
             '1. Click Open Windows Lock screen settings. Under “Choose one app to show detailed status”, '
-            'choose “PAFPlayer Lock Screen V531”. If Windows offers quick status, choose the same app there for the playback icon.\n\n'
+            'choose “PAFPlayer Lock Screen V532”. If Windows offers quick status, choose the same app there for the playback icon.\n\n'
             '2. Click Test lock screen, or press Windows+L. Unlock normally with your PIN or password. '
             'Windows decides where and when the text appears.\n\n'
             'This companion requires 64-bit Windows 10 build 19041 or later. Windows 11 installation is allowed, but lock-screen display has not yet been verified there. '

@@ -1,5 +1,53 @@
 # PAFPlayer changelog
 
+## V780 — November 28, 2026
+
+Bundle signed Windows companion V532. Advance the elapsed counter locally from fractional playback samples while loopback reads are pending, and explicitly publish to a single current Windows tile. Upgrade the companion and restart the player to load both parts. [Release notes](../releases/PAFPlayer_v780_lockscreen_timer.md).
+
+## V779 — November 28, 2026
+
+Refresh the active SRT or LRC when a recognized external editor is running and the file changes, using a two-second background check. The internal SRT editor sends saved text directly to the playback owner. Updated timelines propagate to artwork, web, and remote tray clients. Leave “writes” and “polish” literal in Emojimaxx. [Release notes](../releases/PAFPlayer_v779_live_lyric_reload.md).
+
+## V778 — November 28, 2026
+
+Add a nonblocking SRT editor with a read-only lyric-reference tab. F6 marks cue starts against the track clock, optional F7 marks ends, and skipped ends are inferred from the next start. Support the requested `#` aliases, editable cues, Ctrl+Tab, safe SRT saving, and verified backups. [Release notes](../releases/PAFPlayer_v778_srt_editor.md).
+
+## V777 — November 28, 2026
+
+Mirror the fractional progress-bar boundary in backwards mode. Its sub-character fill now grows from the right edge along with the full character segments, including the beat-glow and layered-color variants. [Release notes](../releases/PAFPlayer_v777_reverse_subcell_progress.md).
+
+## V776 — November 28, 2026
+
+Sync the remote lock-screen clock lease from its editable source into the single-file player. Client lock screens can now advance locally for the current track's full duration between pushed playback changes, instead of expiring the extrapolated position after 30 seconds. No recurring status polling was added. [Release notes](../releases/PAFPlayer_v776_lockscreen_clock_lease_sync.md).
+
+## V775 — November 28, 2026
+
+Apply the Emojimaxx review list: square now uses `⬜`; rejected mappings and weekday names remain literal; common first names remain literal except clear emoji words such as Rose; feature uses `🌟` and features repeats it twice by default. Set the default plural repetition count to two, while retaining the `--plural-emoji-count` override. `loved` now renders as the love emoji followed by `d`, and `dancing` as the dance emoji followed by `ing`. [Release notes](../releases/PAFPlayer_v775_emojimax_review_list.md).
+
+## V774 — November 28, 2026
+
+Change the Emojimaxx phrase “no one” from `🚫❶` to the requested `🚫①` glyph. The first TODO entry’s removals (`template`, `simple`, `actions`, `objective`, and `refrain`) were already present and are recorded as completed in `todo-emojimaxx.txt`. [Release notes](../releases/PAFPlayer_v774_emojimax_no_one_glyph.md).
+
+## V773 — November 28, 2026
+
+Make J/INS “enqueue” put selected tracks at the head of the manual next queue, preserving the selected order and overriding shuffle. Newly added files use the same play-next priority instead of random queue placement. Capture Shift around the picker key read so Shift+Enter reliably jumps to the selected track. [Release notes](../releases/PAFPlayer_v773_j_enqueue_and_jump.md).
+
+## V772 — November 28, 2026
+
+When a memory-buffered source is active, backwards mode now explicitly bypasses that forward-only source and plays the prepared reversed audio cache. The original source-time playhead continues backward so timed karaoke follows the audio in reverse. Unbind Ctrl+W from STOP; retain Ctrl+C/Ctrl+Break/Alt+F4 stop handling and document Ctrl+W as ignored. [Release notes](../releases/PAFPlayer_v772_backwards_audio_ctrlw_release_notes.md).
+
+## V771 — November 28, 2026
+
+Preserve original whitespace-only chunks verbatim during Emojimax rendering instead of sending them through karaoke styling. This keeps distinct word replacements visibly separated, including radioactive + spider, in terminal and other lyric rendering paths. [Release notes](../releases/PAFPlayer_v771_emojimax_word_spacing_release_notes.md).
+
+## V770 — November 28, 2026
+
+When the main player receives explicit Space or Play while preview leases are active, request each `--simple` client to pause and release its leases before resuming. Remove expired leases from exited preview processes and log acknowledged/failed manual reclaim attempts, avoiding a focus deadlock that could leave the main player stuck paused. [Release notes](../releases/PAFPlayer_v770_simple_focus_manual_reclaim_release_notes.md).
+
+## V769 — November 28, 2026
+
+Decode standard ANSI/VT arrow sequences in the playback key reader as well as legacy Windows console scan codes. This restores Up/Down volume control in `--simple` terminals that deliver ANSI input, while a lone Escape still dismisses overlays normally. [Release notes](../releases/PAFPlayer_v769_simple_ansi_arrow_volume_release_notes.md).
+
 ## V768 — November 27, 2026
 
 Replace recurring remote-tray status polling with master-pushed playback-change events. The master notifies one root client, clients relay changes through a binary phone tree, and every client fetches the full current-track and lyric payload once per change before advancing its own lock-screen clock locally. Persist callback registrations so active clients can be re-anchored after a master restart; remove failed branches and rebalance the tree when a later event exposes a client that went offline. [Release notes](../releases/PAFPlayer_v768_event_driven_phone_tree_release_notes.md).

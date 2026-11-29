@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "C:\util2\AcidWarp2030\tests\controls.py", line 80, in <module>
+    keyboard(w)
+  File "C:\util2\AcidWarp2030\tests\controls.py", line 35, in keyboard
+    assert state()==(30,25),(code,alt,ctrl,state())
+AssertionError: (112, 0, 1, (25, 25))

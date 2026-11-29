@@ -1,0 +1,12 @@
+AcidWarp 2030 1.0.0
+Windowed 2030s windowed pattern=19 generation=1 paused=0 fading=0 overlay=0
+\\.\DISPLAY2 936x576 at 220,220 HDR10 PQ/BT.2020 target=120Hz presented=unavailable
+Alt+Enter 2030s fullscreen pattern=19 generation=1 paused=0 fading=0 overlay=0
+\\.\DISPLAY2 3840x2160 at 0,0 HDR10 PQ/BT.2020 target=120Hz presented=120.0fps
+Fullscreen desktop pixels: distinct 27 changed 0
+Traceback (most recent call last):
+  File "C:\util2\AcidWarp2030\tests\smoke.py", line 122, in <module>
+    test()
+  File "C:\util2\AcidWarp2030\tests\smoke.py", line 62, in test
+    assert len(set(first))>3 and first!=second
+AssertionError

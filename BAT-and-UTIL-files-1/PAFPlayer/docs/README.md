@@ -1,7 +1,7 @@
 # PAFPlayer documentation
 
-Current release: **V768** — push playback changes from the master through a client phone tree; clients cache full track and lyric payloads and advance lock-screen clocks locally without recurring status polls.
-[Release notes](../releases/PAFPlayer_v768_event_driven_phone_tree_release_notes.md).
+Current release: **V780** with the signed Windows Lock Screen companion **V532**.
+[Release notes](../releases/PAFPlayer_v780_lockscreen_timer.md).
 
 ## Unique PAFPlayer features
 
@@ -11,13 +11,60 @@ press Enter. `#commands` points to the complete command list. For example,
 toggles back to forward playback when already reversed. `#forward` always selects
 forward playback. The reversed audio is prepared losslessly with FFmpeg and cached
 under `runtime\cache\reversed-audio`; karaoke follows the reversed source-time
-position and the progress bar fills from the opposite side. The `Ctrl+Alt+B`
+position and the progress bar fills from the opposite side, including its
+one-eighth-character fractional edge. The `Ctrl+Alt+B`
 shortcut remains assigned to its existing visualizer action.
 
 A paused `--simple` preview also takes audio focus when resumed from the keyboard,
 pausing other registered PAFPlayer instances immediately before its audio resumes.
 
 [Full `#` command list](PAFPlayer_hash_commands.md).
+
+The SRT editor lets you retime lyrics while listening: press `#edit srt` to open
+the two-tab editor, use **F6** for each line's start and optional **F7** for its
+end, and switch to the read-only lyric reference with **Ctrl+Tab**. The editor
+uses the playing track's clock and keeps the music running.
+
+## SRT timing editor
+
+During a track, enter `#edit srt`, `#editsrt`, `#srtedit`, `#srt edit`,
+`#esrt`, `#srte`, `#edsrt`, `#srted`, or `#e srt`. The editor looks for an
+exact-stem `.srt` sidecar, asks you to choose when multiple matches are found,
+and offers to create one if none exists. It reads UTF-8 SRTs, including a BOM,
+and reports malformed input without changing the original.
+
+Select a cue and edit its start, end, and multiline text. **Add cue** and
+**Delete cue** change the list; **Add reference lines** copies the read-only
+reference into new untimed cues. F6 marks the selected cue's start and advances
+the selection. F7 marks the end of the most recently started cue. If F7 is
+skipped, the next F6 sets the prior end to the next start; the provisional end
+for the last cue is the track duration (or one millisecond after the start if
+duration is unavailable). Inferred and provisional ends are labeled and can be
+edited. Times are saved to millisecond precision. Use Ctrl+Tab and
+Ctrl+Shift+Tab to switch tabs; timing keys work in either tab.
+
+**Save** writes the selected SRT; **Save As** chooses another `.srt` path.
+Replacing an existing file requires a verified, collision-safe sibling backup,
+and an externally changed source must be saved under another name. Closing with
+unsaved edits asks whether to save. If the track ends or changes, timing is
+disabled and the open editor retains its work for saving.
+
+### Live lyric updates
+
+When a recognized text editor is running, PAFPlayer checks the current track's
+selected SRT or LRC for saved changes about every two seconds in a background
+thread. Examples include EditPlus, Windows Notepad, Notepad++, Notepad3,
+Notepad Next, Sublime Text, VS Code, VSCodium, TextPad, EmEditor, UltraEdit,
+Vim, Neovim, WordPad, Kate, and AkelPad. Detection is by process name; PAFPlayer
+does not claim that the current lyric file is open in that editor. SRT keeps its
+normal precedence over LRC, and `--use_srt`/`--use_lrc` overrides are respected.
+
+After **Save** in the internal SRT editor, the editor sends the saved text to
+playback directly; it does not make the player poll the file merely because the
+internal editor is open. Reloaded cues update karaoke, artwork and web lyrics;
+connected tray clients receive a change event and retrieve the updated timeline.
+If an external editor is in the middle of writing or produces unreadable lyrics,
+PAFPlayer keeps the last good cues and retries. No unsaved editor buffer is read.
 
 ## Console granularity safety
 
@@ -87,14 +134,14 @@ On the computer whose lock screen you want to update:
 
 1. Start the main PAFPlayer on the music computer and leave it running with its web server reachable. Start `python PAFPlayer.py --tray-only MUSIC-COMPUTER:666` on this computer, replacing `MUSIC-COMPUTER` with the name or address shown by your player. You can omit the address to search the local network.
 2. When the setup window appears, follow its instructions. If Windows asks an administrator to approve trusting the bundled **PAFPlayerLocal** certificate, approve the Windows prompt to continue. If the correct companion and certificate are already installed, PAFPlayer verifies them and does not reinstall.
-3. Click **Open Windows settings** in the setup window. Under **Choose one app to show detailed status**, choose **PAFPlayer Lock Screen V530**. If your Windows settings also offer quick status, choose the same app there for the playing/paused icon. Return to the setup window and click **I selected PAFPlayer in Windows**. Windows controls this selection; PAFPlayer does not claim it can verify the selected slot.
+3. Click **Open Windows settings** in the setup window. Under **Choose one app to show detailed status**, choose **PAFPlayer Lock Screen V532**. If Windows offers quick status, choose the same app there for the playback icon. Return to the setup window and click **I selected PAFPlayer in Windows**.
 4. Leave the tray connected. Click **Test lock screen** or press **Windows+L**. Unlock with your normal PIN or password. Windows controls how quickly and where status appears; a successful installation alone does not prove it is visible.
 
-The existing V530 companion requires **64-bit Windows 10 build 19041 or later**. Windows 11 is now allowed to attempt installation, but its lock-screen display has not yet been verified; Windows may not offer the same status selection or show the companion’s text. If Windows reports User Account Control is disabled, open Start and search for **Change User Account Control settings**, move the slider above **Never notify**, click OK, restart Windows, and start the tray again. If installation fails or Windows approval is declined, the setup window explains the failure and offers **Install or repair** to retry. It also opens if the publisher cannot start. To reopen it later, find the PAFPlayer icon near the Windows clock (click the small up arrow if hidden), right-click it, and choose **Lock screen setup on this computer…**.
+The companion requires **64-bit Windows 10 build 19041 or later** and UAC enabled at the OS level. The **Never notify** slider setting controls elevation prompts and can coexist with enabled UAC. If Windows 11 offers the detailed-status slot, select the companion there. If setup fails, use **Install or repair** to retry. You can reopen setup from the tray icon under **Lock screen setup on this computer…**.
 
 If the remote player disconnects, the local bridge stops supplying its previous song and resumes when the verified player reconnects. The setting is local to this computer and remote server; it does not change the music computer. If a full PAFPlayer is also running on this same computer, enable lock-screen publication in only one of the two clients.
 
-Remote tray clients receive playback-change callbacks instead of polling the master. The master sends each change to one root client; registered clients relay the small event through a binary phone tree. Each client then fetches the full current-track payload, including the timestamped lyric timeline, and advances its own lock-screen clock and lyrics locally. The master sends no per-second or periodic status requests to clients. Track, artist, pause/stop, speed, and seek changes trigger a fresh payload. The decorative elapsed-time counter is rounded down to five-second steps before it reaches the V530 Windows companion, while lyric timing remains full resolution.
+Remote tray clients receive playback-change callbacks. The master sends each change to one root client, and registered clients relay the event through a binary phone tree. Each client fetches the full track payload, including the timestamped lyric timeline, and advances its clock locally. Track, artist, pause/stop, speed, and seek changes trigger a fresh payload. The companion displays elapsed time in whole seconds and uses the fractional clock sample to hold its cadence during brief local read delays.
 
 ## HUD messages and warning history
 
@@ -153,6 +200,10 @@ The web player displays the song title over a rainbow backdrop. The **Title back
 ## Emojimax text files
 
 Run `pafplayer --emojimax "C:\path\file.txt"` to create `file - Emojimax.txt` beside a UTF-8 or BOM-marked UTF-16 text file. The original is preserved; existing output names receive a numbered suffix. Line endings and surrounding whitespace are retained. `--emojimax-file` requires a file, while `--emojimax "a phrase"` continues to preview a phrase.
+
+## Emojimax substitutions
+
+Emojimaxx keeps clear object and emoji words such as **Rose** meaningful, while a curated set of common first names stays literal so a person's name is not replaced by an unrelated picture. The review list also removes several misleading word mappings and leaves weekday names literal. **Square** uses `⬜`. **Feature** uses `🌟`, and **features** renders as two stars by default; other recognized plurals use two repeated emoji by default as well. Set `--plural-emoji-count=N` to choose another count from 1 through 12 for the current run.
 
 ## Experimental remote mouse
 
@@ -400,23 +451,20 @@ At startup PAFPlayer moves root `claire_*.py` files into
 the legacy copy goes under `runtime/clairecjs_utils/legacy/` with numbered
 collision suffixes as needed. The runtime helper folder is in the import lookup.
 
-## Native lock-screen publisher V531
+## Native lock-screen publisher V532
 
-V748 bundles and requires the signed V531 companion. Earlier Python clock fixes
-could still use V530, which resubmitted an unchanged badge with every timer tick.
-V531 sends changing text tiles every second and renews the badge only when its
-glyph changes or its 30-second lease needs renewal. A badge update is always
-followed by a text tile so detailed status stays populated. The tray bridge uses
-cached timestamped lyrics during a transient network timeout for up to 15 seconds;
-it expires that lease and rejects different player owners. It does not request
-lyrics from the master per timer tick.
+V780 bundles signed companion V532. The publisher advances the counter from a
+recent fractional position while a loopback request is in flight. Pause, seek,
+speed, and track changes replace that sample on the next successful read. The
+publisher uses a single current Windows tile and renews the badge on a glyph
+change or after 30 seconds. Each badge update is followed by the current text.
 
-Restart or reload the updated tray on each client. Its existing setup flow detects
-V530 and upgrades the signed package to V531 using the same certificate. Accept
-an existing Windows install prompt if one appears. When choosing the detailed
-status app in Windows, select PAFPlayer Lock Screen V531. Native tests verify
-one-second submissions; Windows still controls when the physical lock screen
-paints, which must be observed on the locked client.
+Install the companion from the Windows Lock Screen section or run
+`pafplayer --install-lockscreen`. Restart the main player with `pafplayer resume`
+and restart tray-only clients on the other computers to load their updated
+clock feeds. The package keeps the same Windows app identity. If the slot needs
+to be selected again, choose **PAFPlayer Lock Screen V532** in Windows Lock
+screen settings. Windows controls the visible paint cadence.
 
 ## Inline interruption and startup status
 
@@ -451,7 +499,7 @@ rejected. Backspace edits, `=` resets to 1× and Esc cancels.
 Custom speed follows playback, pause/resume, seeking and subsequent tracks in the
 same session. A fresh process starts at 1×. Selecting a dropdown preset replaces
 the custom multiplier; speed-up/down keys move to the next preset in that direction.
-X no longer stops playback; Ctrl+W, Ctrl+C and Alt+F4 remain available for stopping.
+X opens the playback-speed multiplier menu. Ctrl+C and Alt+F4 stop playback; Ctrl+W is ignored.
 
 ## Seeking and local HTTP diagnostics
 
@@ -474,7 +522,7 @@ content and does not clear the screen to reset row sizes.
 
 ### V755: preview audio focus and console space
 
-`--simple` pauses the main player and other simple previews immediately before starting its first decoder. A local authenticated loopback listener coordinates players even when their web servers are disabled. Closing a preview releases its pause requests; players that were already paused stay paused. Nested previews resume the preceding preview first and keep the main player paused until all preview requests have ended. Crash recovery expires abandoned requests after approximately 12 seconds. Restart running players once to enable this coordination. The console visualizer now reserves one bottom safety row instead of two.
+`--simple` pauses the main player and other simple previews immediately before starting its first decoder. A local authenticated loopback listener coordinates players even when their web servers are disabled. Closing a preview releases its pause requests; players that were already paused stay paused. Nested previews resume the preceding preview first and keep the main player paused until all preview requests have ended. If you explicitly press Space or Play on the paused main player, it asks active `--simple` previews to pause and release their leases, keeping the rest of the preview chain paused so the main track can resume. Crash recovery expires abandoned requests after approximately 12 seconds. Restart running players once to enable this coordination. The console visualizer now reserves one bottom safety row instead of two.
 
 
 ### V756: exact speed confirmation and minor credit warnings

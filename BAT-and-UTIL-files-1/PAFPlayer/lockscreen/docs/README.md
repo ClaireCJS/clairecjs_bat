@@ -1,4 +1,13 @@
-# PAFPlayer Lock Screen V531
+# PAFPlayer Lock Screen V532
+
+V532 reads fractional playback positions from PAFPlayer V780. It can tick the
+elapsed counter while waiting for a loopback reply, with a 1.5-second limit on
+projection. It submits the current tile with the Windows notification queue
+disabled. The package retains the Recovery family and PAFPlayerLocal signer.
+Install it with the bundled installer and restart the player or tray client.
+Windows controls when new text becomes visible on the locked screen.
+
+## V531 history
 
 V531 replaces the unchanged-badge burst on every tick with a text-tile update.
 The badge updates on glyph changes and at 30-second renewal, always followed by

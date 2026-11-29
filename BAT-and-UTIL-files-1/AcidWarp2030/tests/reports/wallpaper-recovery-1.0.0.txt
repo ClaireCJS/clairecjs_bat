@@ -1,0 +1,5 @@
+Recovered 3 visible wallpaper windows after losing one
+Recovered wallpaper 2030s wallpaper pattern=30 generation=1 paused=0 fading=0 overlay=0
+\\.\DISPLAY2 3840x2160 at 0,0 HDR10 PQ/BT.2020 target=120Hz presented=121.0fps
+\\.\DISPLAY3 1920x1080 at 3840,406 SDR target=30.0Hz presented=30.0fps
+\\.\DISPLAY1 1920x1080 at -1920,360 SDR target=60.0Hz presented=59.5fps

@@ -136,6 +136,26 @@ namespace PAFPlayerLockScreen
                 session.Update(status,0);Check(!session.Update(status,29));Check(session.Update(status,30));
                 Check(status.Badge=="paused");
             });
+            Test("fractional sample ticks with a read in flight", () => {
+                var root = JsonObject.Parse(TimedFixture(61, 180));
+                var state = root.GetNamedObject("state");
+                state["counter_clock"] = JsonObject.Parse("{\"position_seconds\":61.82,\"rate\":1.25}");
+                var status = Parse(root.Stringify());
+                Check(status.WithProjectedCounter(0.1).Counter == "1:01/3:00");
+                Check(status.WithProjectedCounter(0.2).Counter == "1:02/3:00");
+                Check(status.WithProjectedCounter(1.0).Counter == "1:03/3:00");
+                Check(status.WithProjectedCounter(10).Counter == "1:03/3:00");
+                state["paused"] = JsonValue.CreateBooleanValue(true);
+                Check(Parse(root.Stringify()).WithProjectedCounter(1.0).Counter == "1:01/3:00");
+            });
+            Test("projection respects duration and invalid optional data", () => {
+                var root = JsonObject.Parse(TimedFixture(119, 120));
+                var state = root.GetNamedObject("state");
+                state["counter_clock"] = JsonObject.Parse("{\"position_seconds\":119.95,\"rate\":2}");
+                Check(Parse(root.Stringify()).WithProjectedCounter(1.0).Counter == "2:00/2:00");
+                state["counter_clock"] = JsonValue.CreateStringValue("invalid");
+                Check(Parse(root.Stringify()).WithProjectedCounter(1.0).Counter == "1:59/2:00");
+            });
             Test("stopped discards elapsed counter", () => {
                 var root=JsonObject.Parse(TimedFixture(61,120));root.GetNamedObject("state")["transport_stopped"]=JsonValue.CreateBooleanValue(true);
                 var status=Parse(root.Stringify());Check(status.Counter=="" && status.Lyric=="" && status.Album=="Album & <one>");

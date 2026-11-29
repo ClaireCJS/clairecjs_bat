@@ -64,6 +64,7 @@ class ManagedPublisherTests(unittest.TestCase):
 
     def make(self, enabled=True, official=True):
         runtime = SimpleNamespace(settings={bridge.KEY: enabled}, lock=threading.RLock(),
+                                  root=ROOT / 'tests/runs' / ('lockscreen-server-' + str(time.time_ns())),
                                   save_settings=Mock(), instance=SimpleNamespace(owns=lambda: official, identity='session-1'))
         owner = SimpleNamespace(workflows=runtime, port=1777)
         child = SimpleNamespace(close=Mock(), poll=Mock(return_value=None))
@@ -292,6 +293,7 @@ class ManagedPublisherTests(unittest.TestCase):
             bridge.handle(handler, owner, '/api/remote-tray/hello')
         state = handler._json.call_args.args[1]['state']
         self.assertEqual(state['position_seconds'], 16.0)
+        self.assertEqual(state['counter_clock'], {'position_seconds': 16.25, 'rate': 1.0})
         self.assertEqual(state['lyric'], 'Next')
         self.assertEqual(owner._state['position_seconds'], 10.0)
 
@@ -314,6 +316,14 @@ class ManagedPublisherTests(unittest.TestCase):
         self.assertEqual(bridge.lockscreen_lyric_context(
             cues, 24.6, 0, 'First', playing=True, paused=False, stopped=False),
             ('Second', 'First'))
+
+    def test_fractional_counter_sample_requires_live_transport(self):
+        state = {'playing': True, 'lyric_clock_epoch': 100, 'speed': 1.25}
+        self.assertEqual(bridge.lockscreen_counter_clock(state, 12.8, 102),
+                         {'position_seconds': 12.8, 'rate': 1.25})
+        self.assertIsNone(bridge.lockscreen_counter_clock(dict(state, paused=True), 12.8, 102))
+        self.assertIsNone(bridge.lockscreen_counter_clock(dict(state, transport_stopped=True), 12.8, 102))
+        self.assertIsNone(bridge.lockscreen_counter_clock(state, 12.8, 131))
 
     def test_regular_tray_request_keeps_existing_handler(self):
         owner, handler = self.lyric_owner(), self.lyric_handler()
@@ -391,7 +401,7 @@ class ManagedPublisherTests(unittest.TestCase):
             def installed_version(self):
                 return '528.0.0.0'
         fake_installer = SimpleNamespace(WindowsBackend=Backend)
-        local = Path(os.environ['LOCALAPPDATA']) / ('auto-install-' + str(time.time_ns()))
+        local = ROOT / 'tests/runs' / ('lockscreen-auto-install-' + str(time.time_ns()))
         with patch.dict(sys.modules, {'PAFPlayer_lockscreen_installer': fake_installer}), \
              patch.dict(os.environ, {'LOCALAPPDATA': str(local)}), \
              patch.object(bridge, 'install_embedded_lockscreen', return_value=7) as install, \

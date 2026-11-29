@@ -1,0 +1,7 @@
+('--status',) exit 0 seconds 0.02 output Stopped
+Traceback (most recent call last):
+  File "<stdin>", line 10, in <module>
+  File "<stdin>", line 5, in call
+  File "C:\ProgramData\anaconda3\lib\subprocess.py", line 498, in run
+    raise ValueError('stdout and stderr arguments may not be used '
+ValueError: stdout and stderr arguments may not be used with capture_output.

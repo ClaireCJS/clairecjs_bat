@@ -335,5 +335,7 @@ When neither `--missing-only` nor `--no-missing-only` is supplied, interactive r
 
 When interactive release candidates are shown, choose a number for one release, `A` for all available artwork from the first candidate, or `AR` for all artwork and remember that choice for the rest of the run. The prompt times out after 60 seconds and defaults to `A`. This affects artwork selection only; existing files remain protected by the default collision policy.
 
+Press `G` when the normal candidates are not useful. The downloader opens three direct Google Images tabs in any-size, medium, then large order, leaving large focused. Save the chosen image as `C:\new\a.jpg`; the appearance of that file is the trigger that lets the run continue. The saved image still goes through validation, visual review, collision checks, and the normal artwork write path.
+
 For non-album folders in sidecar mode, the downloader checks same-stem image files before searching the network. If every audio file already has its own sidecar, the folder is skipped. If even one individual file lacks a sidecar, it remains eligible. Numbered albums are handled as album artwork and are not suppressed by individual track sidecars.
 

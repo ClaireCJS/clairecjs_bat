@@ -1,0 +1,20 @@
+Animation filled 120 x 30 cells; moving field confirmed
+Traceback (most recent call last):
+  File "C:\util2\AcidWarp2030\tests\console_help.py", line 49, in probe
+    send(18,"",2);send(44,"",2)
+  File "C:\util2\AcidWarp2030\tests\console_help.py", line 47, in send
+    event=Input();event.type=1;event.event.key=Key(True,1,key,0,char,state);written=W.DWORD()
+TypeError: one character unicode string expected
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\util2\AcidWarp2030\tests\console_help.py", line 78, in <module>
+    try:probe()
+  File "C:\util2\AcidWarp2030\tests\console_help.py", line 72, in probe
+    process.wait(timeout=5)
+  File "C:\ProgramData\anaconda3\lib\subprocess.py", line 1209, in wait
+    return self._wait(timeout=timeout)
+  File "C:\ProgramData\anaconda3\lib\subprocess.py", line 1493, in _wait
+    raise TimeoutExpired(self.args, timeout)
+subprocess.TimeoutExpired: Command '['C:\\util2\\AcidWarp2030\\AcidWarp2030.exe', '--help']' timed out after 5 seconds

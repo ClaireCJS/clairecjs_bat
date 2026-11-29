@@ -31,6 +31,7 @@ rem Delete files in specific places:
         gosub CreateIfGone c:\recycled
         gosub DelIfExists  c:\recycled\*.*
         gosub DelIfExists  C:\logs\dumps.%MACHINENAME%
+        gosub DelIfExists  wget-log.*
 
         gosub DelIfExists  C:\users\clioc\appdata\local\crashdumps\*.dmp
 

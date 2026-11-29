@@ -2351,6 +2351,7 @@ rem Full-endeavor success message:
                                 rem “I”:
                                         set ANSWER=%HELD_ANSWER_1922%
                                         gosub check_for_answer_of_I "%@UNQUOTE["%INPUT_FILE%"]"
+                                        if "I" == "%HELD_ANSWER_1922%" goto :final_edit_karaoke_askyn
                                 rem “S”:
                                         set ANSWER=%HELD_ANSWER_1922%
                                         rem   check_for_answer_of_S "%@UNQUOTE["%INPUT_FILE%"]" and answer=%ANSWER%

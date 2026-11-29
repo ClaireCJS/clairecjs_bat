@@ -42,17 +42,33 @@ namespace PAFPlayerLockScreen
                 if (settings.Server != server || !settings.Enabled || !settings.Managed)
                     new Settings { Server = server, Enabled = true, Managed = true }.Save();
                 await BackgroundRegistration.EnsureAsync(true);
-                var status = initial;
                 var publication = new PublicationSession();
+                var clock = Stopwatch.StartNew();
+                var status = initial;
+                double sampledAt = 0;
+                double nextRead = 0;
+                Task<PlayerStatus> pendingRead = null;
                 while (!owner.HasExited && !stop.WaitOne(0) && !DesktopHost.StopPublisher.WaitOne(0))
                 {
-                    if (status.Verified && !Matches(status, identity)) return 4;
-                    // A lost server clears track information. A different official
-                    // session never inherits this process's publishing lease.
-                    publication.Update(status);
-                    await Task.Delay(status.Verified ? StatusUpdater.PollMilliseconds : 3000);
-                    if (owner.HasExited || stop.WaitOne(0) || DesktopHost.StopPublisher.WaitOne(0)) break;
-                    status = await StatusUpdater.FetchAsync(server);
+                    if (pendingRead != null && pendingRead.IsCompleted)
+                    {
+                        status = await pendingRead;
+                        pendingRead = null;
+                        if (status.Verified && !Matches(status, identity)) return 4;
+                        sampledAt = clock.Elapsed.TotalSeconds;
+                        nextRead = sampledAt + (status.Verified ? StatusUpdater.PollMilliseconds : 3000) / 1000.0;
+                    }
+                    double now = clock.Elapsed.TotalSeconds;
+                    if (pendingRead == null && now >= nextRead)
+                        pendingRead = StatusUpdater.FetchAsync(server);
+
+                    // The local timer advances from the latest playback sample
+                    // while a loopback read is still in flight. There is at most
+                    // one outstanding request.
+                    publication.Update(status.WithProjectedCounter(now - sampledAt), now);
+                    var tick = Task.Delay(StatusUpdater.CounterTickMilliseconds);
+                    if (pendingRead == null) await tick;
+                    else await Task.WhenAny(pendingRead, tick);
                 }
                 return 0;
             }

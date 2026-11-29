@@ -1,0 +1,1 @@
+PASS: arrows and resets are temporary; explicit menu save persists across restart; duration does not save speed

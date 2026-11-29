@@ -54,7 +54,8 @@ class RuntimeAndLockScreenTests(unittest.TestCase):
         for file in extracted.rglob('*'):
             if file.name in payload.PAYLOAD_SHA256:
                 self.assertEqual(hashlib.sha256(file.read_bytes()).hexdigest(),payload.PAYLOAD_SHA256[file.name])
-        self.assertTrue((extracted/'dist/v531/PAFPlayerLockScreen_v531_x64.msix').is_file())
+        from PAFPlayer_lockscreen_installer import artifacts
+        self.assertTrue(artifacts(extracted)[0].is_file())
 
     def test_default_download_locations_stay_in_runtime(self):
         self.assertTrue(ffmpeg.support_root().is_relative_to(paths.runtime_root()))
@@ -77,8 +78,10 @@ class RuntimeAndLockScreenTests(unittest.TestCase):
             self.assertIsNone(remote.status_payload(server,'lease','different',now=110))
 
     def test_new_companion_is_required_for_upgrade(self):
-        self.assertEqual(lock.EMBEDDED_INSTALL_VERSION,'531.0.0.0')
-        self.assertIn('PAFPlayerLockScreen_v531_x64.msix',payload.PAYLOAD_SHA256)
+        from PAFPlayer_lockscreen_installer import PACKAGE_FILE, PACKAGE_VERSION
+        self.assertEqual(lock.EMBEDDED_INSTALL_VERSION, PACKAGE_VERSION)
+        self.assertGreater(tuple(map(int, PACKAGE_VERSION.split('.'))), (530, 0, 0, 0))
+        self.assertIn(PACKAGE_FILE, payload.PAYLOAD_SHA256)
 
     def test_optional_loopback_installer_targets_runtime(self):
         directory=self.stage();backend=object()
