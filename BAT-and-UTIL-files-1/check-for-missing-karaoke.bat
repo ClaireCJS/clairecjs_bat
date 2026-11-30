@@ -28,8 +28,8 @@ set DEFAULT_ANSWER_TIMEOUT_FORCED=5                                      %+ rem 
 
 set LOCKFILE_EXPIRATION_TIME=604800                                      %+ rem How old should the lockfile be to where we just ignore it? In seconds. We’re going to go with one week, which is 60 sec * 60 min * 24 hrs * 7 days = 604,800 seconds
 
-set DEFAULT_FILEMASK=%FILEMASK_AUDIO%                                    %+ rem list of extensions that can be audio files THAT HAVE VOCALS, e.g. “*.mp3;*.wav;*.rm;*.flac”
-if defined FILEMASK_VOCAL set DEFAULT_FILEMASK=%FILEMASK_VOCAL%          %+ rem A new environment variable FILEMASK_VOCAL was introduced which is a subset of FILEMASK_AUDIO that only has extensions that can have *vocals*.  That way we don’t end up running up against MIDI files, or oldschool tracker files like MOD/CMF/STM/S3M
+if not defined FILEMASK_VOCAL set FILEMASK_VOCAL=*.mp3;*.wav;*.rm;*.voc;*.au;*.vqf;*.ogg;*.mpc;*.wma;*.mp4;*.flac;*.snd;*.aac;*.opus;*.ac3;*.ra;*.dtshd;*.m4a;*.aif
+set DEFAULT_FILEMASK=%FILEMASK_VOCAL%                                    %+ rem Only extensions that can contain vocals; excludes .mid/.midi and tracker formats
 
 rem ===== CONFIG: DEBUG: ==============================================================================================================================
                                       

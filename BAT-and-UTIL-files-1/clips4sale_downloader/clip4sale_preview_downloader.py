@@ -44,7 +44,7 @@ CATEGORY_PREFIXES = {
     "cuckolding": "cuck",
     "chastity": "ch",
 }
-VERSION = "0.11.6"
+VERSION = "0.12.5"
 _ORIGINAL_CONSOLE_TITLE: str | None = None
 
 
@@ -98,6 +98,7 @@ BROWSER_REGISTRY = HISTORY_ROOT / "downloader-browser-processes.json"
 ACTIVE_RUN_REGISTRY = HISTORY_ROOT / "active-runs.json"
 _QUEUE_LEASES = {}
 _QUEUE_TOKEN = uuid.uuid4().hex
+_QUEUE_CLAIMED = False
 
 
 def queue_connection():
@@ -122,6 +123,7 @@ def queue_transferred_elsewhere(scope):
 
 
 def claim_queue_job(scope, takeover=False):
+    global _QUEUE_CLAIMED
     connection = queue_connection()
     try:
         with connection:
@@ -132,6 +134,7 @@ def claim_queue_job(scope, takeover=False):
                 return False
             connection.execute('INSERT OR REPLACE INTO owners VALUES (?, ?, ?, ?)',
                                (scope, os.getpid(), _QUEUE_TOKEN, 'reserved'))
+            _QUEUE_CLAIMED = True
         return True
     finally:
         connection.close()
@@ -646,6 +649,8 @@ class ListingScope:
 
     @property
     def description(self) -> str:
+        if self.kind == "clip":
+            return f"clip {self.category_id} from studio {self.studio_id}"
         if self.kind == "studio":
             return f"whole studio {self.studio_id}"
         name = self.category_slug.replace("-", " ").strip() or self.category_id or "unknown"
@@ -653,8 +658,12 @@ class ListingScope:
 
 
 def listing_scope(url: str) -> ListingScope:
-    """Return a stable history identity independent of page/sort/limit options."""
+    """Return a stable history identity for a studio, category, or one clip."""
     path = unquote(urlsplit(url).path)
+    clip_match = CLIP_PATH.search(path)
+    if clip_match:
+        return ListingScope(f"clip:{clip_match[1]}:{clip_match[2]}", "clip",
+                            clip_match[1], clip_match[2])
     studio_match = re.search(r"/(?:[a-z]{2}/)?studio/(\d+)(?:/|$)", path, re.I)
     if not studio_match:
         raise DownloadError(f"Could not identify a studio in listing URL: {url}")
@@ -2378,16 +2387,16 @@ class ProgressPanel:
             print(self._colour_line(safe, plain), file=self.stream, flush=True)
             self._draw_locked((cols, rows))
 
-    def wait(self, seconds: float, pump=None):
+    def wait(self, seconds: float, pump=None, label="next clip", title=None):
         start = time.monotonic()
         try:
             while True:
                 elapsed = min(seconds, time.monotonic() - start)
                 with self._lock:
                     remaining = max(0, math.ceil(seconds - elapsed))
-                    self.transient = (f"⏳⌛ Waiting for next clip: {remaining}s", elapsed, seconds)
+                    self.transient = (f"⏳⌛ Waiting for {label}: {remaining}s", elapsed, seconds)
                     self.draw()
-                set_console_title(f"Clips4Sale Downloader v{VERSION} — waiting {remaining}s")
+                set_console_title(f"{title or 'Clips4Sale Downloader'} v{VERSION} — waiting {remaining}s")
                 if elapsed >= seconds:
                     break
                 pause = min(0.2, seconds - elapsed)
@@ -2396,7 +2405,7 @@ class ProgressPanel:
             with self._lock:
                 self.transient = None
                 self.draw()
-            set_console_title(f"Clips4Sale Downloader v{VERSION} — downloading")
+            set_console_title(f"{title or 'Clips4Sale Downloader'} v{VERSION} — downloading")
 
     def close(self):
         self._stop_resize.set()
@@ -2672,6 +2681,40 @@ def inspect_clip(page, clip: Clip, args, pacer: DownloadPacer | None = None) -> 
     if not media:
         raise DownloadError(f"No public preview or images exposed for clip {clip.id}.")
     return merged, media
+
+
+def discover_single_clip(page, url: str, args, panel: ProgressPanel,
+                         pacer: DownloadPacer | None = None) -> tuple[list[Clip], str, str]:
+    """Seed the normal clip pipeline from one detail page without a listing scan."""
+    match = CLIP_PATH.search(urlsplit(url).path)
+    if not match:
+        raise DownloadError(f"Not a Clips4Sale clip URL: {url}")
+    studio_id, clip_id = match.groups()
+    goto(page, url, args.headless,
+         pause=getattr(args, "pause_before_scrape", False), pacer=pacer)
+    raw = detail_data(page.evaluate("window.__remixContext || {}"), clip_id)
+    if not raw:
+        raw = detail_data(hydration_from_html(page.content()), clip_id)
+    if not raw:
+        raise DownloadError(f"Clip {clip_id}: detail data is unavailable; check login or site prompts.")
+    raw = {**raw, "link": url}
+    clip = Clip.from_raw(raw, url)
+    if clip is None or clip.id != clip_id or clip.studio_id != studio_id:
+        raise DownloadError(f"Clip {clip_id}: could not read its title and identity.")
+    studio_data = raw.get("studio") if isinstance(raw.get("studio"), dict) else {}
+    studio = (args.studio_name or raw.get("studioName") or raw.get("studio_name")
+              or raw.get("studioTitle") or studio_data.get("name") or studio_data.get("title")
+              or (raw.get("studio") if isinstance(raw.get("studio"), str) else ""))
+    if not studio:
+        studio = page.evaluate("""studioId => {
+            const anchors = [...document.querySelectorAll('a[href]')];
+            const link = anchors.find(a => new RegExp('/studio/' + studioId + '/(?![0-9]+(?:/|$))').test(a.pathname));
+            return link?.textContent?.trim() || '';
+        }""", studio_id)
+    studio = str(studio or f"Studio {studio_id}").strip()
+    category = args.category_name or "All Categories"
+    panel.log(f"🎬 Selected one clip: {clip.title} (studio {studio_id}, clip {clip_id}).")
+    return [clip], studio, category
 
 
 def probe_video(path: Path, ffprobe: str) -> dict:
@@ -4626,7 +4669,7 @@ def run(args, output: Path, ffprobe: str) -> int:
         cache_is_complete = bool(complete_scope_clips) and all(
             completed_media(clip) for clip in complete_scope_clips
         )
-        if cache_is_complete and not args.refresh_listing:
+        if cache_is_complete and not args.refresh_listing and scope.kind != "clip":
             completion = ledger.completed_scope_activity(scope) or prior_scope or cache_info or {}
             completed_at = completion.get("finished_at") or completion.get("completed_at") \
                 or completion.get("started_at") or "an earlier date"
@@ -4757,20 +4800,25 @@ def run(args, output: Path, ffprobe: str) -> int:
                     report["discovery_source"] = "database-cache"
                     panel.log(f"🗃️ Reusing {len(clips)} clips from the completed listing cache; no listing rescan.")
                 else:
-                    if not args.headless:
+                    if not args.headless and scope.kind != "clip":
                         startup_status("🌐 Opening the requested listing in the browser")
                         goto(page, args.url, args.headless, pacer=pacer)
                         last_browser_url = page.url
-                    clips, studio, category = discover(
-                        page, args.url, args, panel, pacer=pacer,
-                        previous_clips=rescan_previous,
-                        previous_scroll_steps=(cache_info or {}).get("scroll_steps"),
-                    )
+                    if scope.kind == "clip":
+                        startup_status("🌐 Opening the requested clip in the browser")
+                        clips, studio, category = discover_single_clip(
+                            page, args.url, args, panel, pacer=pacer)
+                    else:
+                        clips, studio, category = discover(
+                            page, args.url, args, panel, pacer=pacer,
+                            previous_clips=rescan_previous,
+                            previous_scroll_steps=(cache_info or {}).get("scroll_steps"),
+                        )
                     ledger.store_discovery(
                         args.url, clips, studio, category,
                         scroll_steps=getattr(args, "_last_discovery_scroll_steps", None),
                     )
-                    if rescan_previous:
+                    if rescan_previous and scope.kind != "clip":
                         new_count = getattr(args, "_last_discovery_new_clips", 0)
                         report.update(discovery_source="incremental-rescan", new_clips=new_count,
                                       rescan_stop_reason=getattr(args, "_last_discovery_stop_reason", ""),
@@ -4778,8 +4826,11 @@ def run(args, output: Path, ffprobe: str) -> int:
                         panel.log(f"💾 New-clip scan found {new_count} new clips; merged them with "
                                   f"the {len(rescan_previous)} cached clips.")
                     else:
-                        report["discovery_source"] = "browser-scrape"
-                        panel.log(f"💾 Stored the complete {len(clips)}-clip listing for future resume attempts.")
+                        report["discovery_source"] = "single-clip-page" if scope.kind == "clip" else "browser-scrape"
+                        if scope.kind == "clip":
+                            panel.log("💾 Stored this clip for future resume attempts.")
+                        else:
+                            panel.log(f"💾 Stored the complete {len(clips)}-clip listing for future resume attempts.")
                 selected, duplicates, failed_ids = prepare_selection(ledger, args, clips)
                 report.update(studio=studio, category=category, discovered=len(clips),
                               studio_id=(selected[0].studio_id if selected else (clips[0].studio_id if clips else "")),
@@ -5125,7 +5176,7 @@ def parser(config: dict | None = None) -> argparse.ArgumentParser:
                    help="Show the most recent N runs and exit (default: 20)")
     p.add_argument("--resume", action="store_true",
                    help="Choose an incomplete job from portable history and resume it")
-    p.add_argument("url", nargs="?", help="Clips4Sale studio/category listing URL (read from retry report when omitted)")
+    p.add_argument("url", nargs="?", help="Clips4Sale listing/clip or FetLife member/gallery/item URL")
     p.add_argument("--output", type=Path, help="Add this destination to the mandatory numbered menu")
     p.add_argument("--retry-failures", "--rerun-failures", type=Path, metavar="REPORT_OR_DB",
                    help="Re-run only clips recorded as failed in a prior JSON report or clips4sale.db")
@@ -5224,25 +5275,29 @@ def review_finished_destinations() -> int:
 
 
 def main(argv=None) -> int:
-    global _MAIN_DEPTH
+    global _MAIN_DEPTH, _QUEUE_CLAIMED
     _MAIN_DEPTH += 1
     try:
         status = _main_impl(argv)
         if _MAIN_DEPTH == 1 and status in (0, 1):
+            had_review = bool(_FINISHED_REVIEW_DESTINATIONS)
             review_status = review_finished_destinations()
             status = max(status, review_status)
-            set_console_title(f'Clips4Sale Downloader v{VERSION} — finished')
+            if had_review:
+                set_console_title(f'Clips4Sale Downloader v{VERSION} — finished')
         return status
     finally:
         _MAIN_DEPTH -= 1
         if _MAIN_DEPTH == 0:
             _FINISHED_REVIEW_DESTINATIONS.clear()
-            connection = queue_connection()
-            try:
-                with connection:
-                    connection.execute("UPDATE owners SET state='released' WHERE token=?", (_QUEUE_TOKEN,))
-            finally:
-                connection.close()
+            if _QUEUE_CLAIMED:
+                connection = queue_connection()
+                try:
+                    with connection:
+                        connection.execute("UPDATE owners SET state='released' WHERE token=?", (_QUEUE_TOKEN,))
+                finally:
+                    connection.close()
+                _QUEUE_CLAIMED = False
             for lease in list(_QUEUE_LEASES.values()):
                 release_profile_lease(lease)
             _QUEUE_LEASES.clear()
@@ -5286,6 +5341,19 @@ def _main_impl(argv=None) -> int:
             return 0
         except Exception as exc:
             print(f"Error reading history: {exc}", file=sys.stderr)
+            return 1
+    if args.url and urlsplit(args.url).hostname in {"fetlife.com", "www.fetlife.com"}:
+        from modes import fetlife
+        try:
+            set_console_title(f"FetLife Downloader v{VERSION} — starting")
+            result = fetlife.run(args, sys.modules[__name__])
+            set_console_title(f"FetLife Downloader v{VERSION} — finished")
+            return result
+        except (KeyboardInterrupt, EOFError):
+            print("\nFetLife run interrupted; verified downloads remain saved.", file=sys.stderr)
+            return 130
+        except Exception as exc:
+            print(f"FetLife run stopped: {exc}", file=sys.stderr)
             return 1
     if args.resume or not args.url:
         selected_runs = choose_resumable_run()
@@ -5333,8 +5401,8 @@ def _main_impl(argv=None) -> int:
         p.error("Provide a listing URL, or use --resume / --retry-failures to recover a previous job.")
     parsed = urlsplit(args.url)
     if (parsed.scheme != "https" or parsed.hostname not in ("clips4sale.com", "www.clips4sale.com")
-            or not re.search(r"/studio/\d+", parsed.path) or CLIP_PATH.search(parsed.path)):
-        p.error("Provide an HTTPS Clips4Sale studio/category LISTING URL.")
+            or not re.search(r"/studio/\d+", parsed.path)):
+        p.error("Provide an HTTPS Clips4Sale studio/category listing or individual clip URL.")
     try:
         if args.shared_pacing_max < args.shared_pacing_min:
             raise DownloadError("--shared-pacing-max must be greater than or equal to --shared-pacing-min")

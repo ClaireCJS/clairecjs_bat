@@ -87,19 +87,33 @@ def tokenize(text):
     return tokens
 
 
-def anchored_opcodes(left, right):
-    """Protect matching edges before aligning a repeated or missing passage."""
+def anchored_opcodes(left, right, key=None):
+    """Anchor by identity keys, but retain exact text changes in the result."""
+    left_keys=[key(value) for value in left] if key else left
+    right_keys=[key(value) for value in right] if key else right
     prefix=0
-    while prefix<min(len(left),len(right)) and left[prefix]==right[prefix]:prefix+=1
+    while prefix<min(len(left),len(right)) and left_keys[prefix]==right_keys[prefix]:prefix+=1
     end_left,end_right=len(left),len(right)
-    while end_left>prefix and end_right>prefix and left[end_left-1]==right[end_right-1]:
+    while end_left>prefix and end_right>prefix and left_keys[end_left-1]==right_keys[end_right-1]:
         end_left-=1;end_right-=1
     result=[]
     if prefix:result.append(('equal',0,prefix,0,prefix))
-    matcher=difflib.SequenceMatcher(None,left[prefix:end_left],right[prefix:end_right],autojunk=False)
+    matcher=difflib.SequenceMatcher(None,left_keys[prefix:end_left],right_keys[prefix:end_right],autojunk=False)
     result.extend((tag,a+prefix,b+prefix,c+prefix,d+prefix) for tag,a,b,c,d in matcher.get_opcodes())
     if end_left<len(left):result.append(('equal',end_left,len(left),end_right,len(right)))
-    return result
+    if not key:return result
+    exact=[]
+    for tag,a,b,c,d in result:
+        if tag!='equal':
+            exact.append((tag,a,b,c,d));continue
+        start=0
+        while start<b-a:
+            same=left[a+start]==right[c+start]
+            stop=start+1
+            while stop<b-a and (left[a+stop]==right[c+stop])==same:stop+=1
+            exact.append(('equal' if same else 'replace',a+start,a+stop,c+start,c+stop))
+            start=stop
+    return exact
 
 
 def align_files(contents):
@@ -108,7 +122,7 @@ def align_files(contents):
     for file_index, tokens in enumerate(contents[1:], 1):
         reference = [next(cell.text for cell in row if cell is not None) for row in rows]
         merged = []
-        for tag, a_start, a_end, b_start, b_end in anchored_opcodes(reference, [token.text for token in tokens]):
+        for tag, a_start, a_end, b_start, b_end in anchored_opcodes(reference, [token.text for token in tokens], key=str.casefold):
             if tag == 'equal':
                 merged.extend(row + [token] for row, token in zip(rows[a_start:a_end], tokens[b_start:b_end]))
             elif tag == 'delete':
@@ -240,7 +254,15 @@ def comparison_blocks(rows, texts, blinking, spans, reference, highlight_differe
     return blocks
 
 
+def texts_differ(texts):
+    sequences=[[token.text for token in tokenize(text)] for text in texts]
+    return any(sequence!=sequences[0] for sequence in sequences[1:])
+
+
 def display_comparison(texts, files, plain, hide_identical, blink_all_differences=False):
+    if not texts_differ(texts):
+        print('No word or punctuation differences found.')
+        return
     from txt_comparator_dividers import print_divider
     print_divider()
     rows = align_files([tokenize(text) for text in texts])
@@ -309,6 +331,9 @@ def main():
         except (OSError, UnicodeError) as error:
             print(f'Error reading {path}: {error}', file=sys.stderr)
             return 1
+    if not texts_differ(texts):
+        print('No word or punctuation differences found.')
+        return 0
     reference = next((i for i,path in enumerate(files) if Path(path).suffix.lower() not in ('.srt','.vtt')),0)
     if show_filenames:
         from txt_comparator_dividers import print_divider
@@ -328,8 +353,9 @@ def main():
                 text = Path(path).read_bytes().decode('utf-8-sig')
                 extension = Path(path).suffix.lower()
                 refreshed.append(subtitle_text(text, extension) if extension in ('.srt', '.vtt') else text)
-            print('\nComparison after reconciliation:')
-            display_comparison(refreshed, files, plain, hide_identical=False, blink_all_differences=True)
+            if texts_differ(refreshed):
+                print('\nComparison after reconciliation:')
+            display_comparison(refreshed, files, plain, hide_identical=True, blink_all_differences=True)
         except (OSError, UnicodeError) as error:
             print(f'Error saving correction: {error}', file=sys.stderr)
             return 1

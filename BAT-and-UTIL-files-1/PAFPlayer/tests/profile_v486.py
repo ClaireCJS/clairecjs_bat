@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest import mock
 sys.dont_write_bytecode=True
 ROOT=Path(__file__).resolve().parents[1]
-CACHE=ROOT/'tests'/'v486-temp';CACHE.mkdir(exist_ok=True);tempfile.tempdir=str(CACHE)
+CACHE=ROOT/'tests'/'runs'/'v486-temp';CACHE.mkdir(parents=True, exist_ok=True);tempfile.tempdir=str(CACHE)
 import probe_v482_track_renderer as probe
 
 def fixture():

@@ -132,7 +132,11 @@ class Instance:
                     if not 0<length<=8*1024*1024: raise ValueError('Invalid handoff size')
                     data=json.loads(self.rfile.read(length))
                     if not isinstance(data,dict): raise ValueError('Invalid handoff request')
-                    if 'dj_test_snapshot' in data:
+                    if 'matter' in data:
+                        if set(data)!={'matter'} or not isinstance(data['matter'],dict): raise ValueError('Invalid Matter request')
+                        from PAFPlayer_matter import get_manager
+                        value={'ok':True,**get_manager(owner.runtime).configure(data['matter'])};status=200
+                    elif 'dj_test_snapshot' in data:
                         if data != {'dj_test_snapshot':True}: raise ValueError('Invalid DJ test playlist request')
                         from PAFPlayer_web_workflows import queue_snapshot
                         snapshot=queue_snapshot(owner.runtime)

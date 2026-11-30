@@ -1,0 +1,10 @@
+{
+  "name": "pafplayer-matter",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Optional experimental Matter endpoints for PAFPlayer",
+  "license": "UNLICENSED",
+  "engines": { "node": ">=22.13.0 <23" },
+  "dependencies": { "@matter/main": "0.18.1" }
+}

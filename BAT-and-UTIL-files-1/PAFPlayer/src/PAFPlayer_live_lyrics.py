@@ -97,7 +97,7 @@ class LiveLyricsMonitor:
             return
         entries = self.parse(text, selected[1])
         if entries:
-            self.results.put((path, entries))
+            self.results.put((path, entries, text))
 
     def _scan(self):
         if not self.running():
@@ -117,7 +117,7 @@ class LiveLyricsMonitor:
             entries = self.parse(text, format_hint)
             if entries:
                 self._revision = after
-                self.results.put((path, entries))
+                self.results.put((path, entries, text))
         except (OSError, UnicodeError, ValueError):
             return  # Keep the last good timeline and retry on the next pass.
 
