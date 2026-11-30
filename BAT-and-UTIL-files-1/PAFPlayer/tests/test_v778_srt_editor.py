@@ -13,6 +13,12 @@ import PAFPlayer_srt_editor as editor
 RUNS = Path(__file__).resolve().parent / 'runs'
 
 
+def descendants(widget):
+    for child in widget.winfo_children():
+        yield child
+        yield from descendants(child)
+
+
 class SrtEditorTests(unittest.TestCase):
     def stage(self):
         path = RUNS / ('v778-srt-' + uuid.uuid4().hex)
@@ -38,6 +44,22 @@ class SrtEditorTests(unittest.TestCase):
         with self.assertRaises(ValueError): editor.parse_srt('1\n00:00:02,000 --> 00:00:01,000\nhello')
         with self.assertRaises(ValueError): editor.serialize_srt([editor.Cue(1, 1.0001, 'hello')])
         self.assertEqual('01:01:01,235', editor.format_stamp(3661.2346))
+
+    def test_repair_load_preserves_equal_and_reversed_timestamps(self):
+        source = ('1\n00:00:01,125 --> 00:00:02,750\nFirst\n\n'
+                  '2\n00:00:03,001 --> 00:00:03,001\nSecond\ncontinued\n\n'
+                  '3\n00:00:06,500 --> 00:00:05,000\nThird\n')
+        cues = editor.parse_srt(source, allow_invalid_timing=True)
+        self.assertEqual([False, True, True], [cue.invalid_interval for cue in cues])
+        self.assertEqual((3.001, 3.001, 'Second\ncontinued'), (cues[1].start, cues[1].end, cues[1].text))
+        self.assertEqual((6.5, 5.0), (cues[2].start, cues[2].end))
+        with self.assertRaisesRegex(ValueError, 'Cue 2'):
+            editor.parse_srt(source)
+        with self.assertRaisesRegex(editor.CueValidationError, 'Cue 2') as error:
+            editor.serialize_srt(cues)
+        self.assertEqual(1, error.exception.index)
+        with self.assertRaisesRegex(ValueError, 'malformed'):
+            editor.parse_srt('1\nnot a timestamp\nhello', allow_invalid_timing=True)
 
     def test_f6_f7_inferred_and_final_end(self):
         cues = [editor.Cue(None, None, 'One'), editor.Cue(None, None, 'Two'), editor.Cue(None, None, 'Three')]
@@ -87,6 +109,75 @@ class SrtEditorTests(unittest.TestCase):
             self.assertTrue(thread.is_alive())
             release.set(); thread.join(2)
 
+    def test_window_opens_invalid_cues_and_preserves_original_until_valid_save(self):
+        import tkinter as tk
+        from tkinter import filedialog, messagebox
+
+        srt = self.stage() / 'repair.srt'
+        original = (b'1\n00:00:01,000 --> 00:00:02,000\nFirst\n\n'
+                    b'2\n00:00:03,000 --> 00:00:03,000\nSecond\n\n'
+                    b'3\n00:00:04,000 --> 00:00:03,500\nThird\n')
+        srt.write_bytes(original)
+        on_saved = mock.Mock()
+        original_tk = tk.Tk
+        errors = []
+
+        def factory():
+            root = original_tk()
+
+            def scenario():
+                try:
+                    widgets = list(descendants(root))
+                    table = next(w for w in widgets if w.winfo_class() == 'Treeview')
+                    start, end = [w for w in widgets if w.winfo_class() == 'TEntry']
+                    buttons = [w for w in widgets if w.winfo_class() == 'TButton']
+                    save = next(w for w in buttons if w.cget('text') == 'Save')
+                    save_as = next(w for w in buttons if w.cget('text').startswith('Save As'))
+                    self.assertEqual(('1',), table.selection())
+                    self.assertEqual('00:00:03,000', end.get())
+                    self.assertEqual('2', str(table.item('1', 'values')[3]))
+                    for cue in ('1', '2'):
+                        self.assertIn('invalid-timing', table.item(cue, 'tags'))
+                    cannot_save.assert_not_called()
+
+                    table.selection_set('0'); root.update()
+                    self.assertEqual('00:00:01,000', start.get())
+                    save_as.invoke()
+                    choose_path.assert_not_called()
+                    self.assertIn('Cue 2', cannot_save.call_args.args[1])
+                    self.assertEqual(('1',), table.selection())
+                    self.assertEqual(original, srt.read_bytes())
+                    self.assertEqual([], list(srt.parent.glob('*.bak')))
+
+                    end.delete(0, 'end'); end.insert(0, '00:00:03,400')
+                    save.invoke()
+                    self.assertEqual(('2',), table.selection())
+                    self.assertIn('Cue 3', cannot_save.call_args.args[1])
+                    self.assertEqual(original, srt.read_bytes())
+
+                    end.delete(0, 'end'); end.insert(0, '00:00:04,050')
+                    save.invoke()
+                    repaired = editor.parse_srt(srt.read_text(encoding='utf-8'))
+                    self.assertEqual([2.0, 3.4, 4.05], [cue.end for cue in repaired])
+                    backup, = srt.parent.glob('*.bak')
+                    self.assertEqual(original, backup.read_bytes())
+                    on_saved.assert_called_once_with(srt, srt.read_text(encoding='utf-8'))
+                except Exception as exc:
+                    errors.append(repr(exc))
+                finally:
+                    root.destroy()
+
+            root.deiconify = lambda: root.after(0, scenario)
+            root.after(5000, lambda: (errors.append('Window repair test timed out'), root.destroy()))
+            return root
+
+        with mock.patch.object(tk, 'Tk', factory), \
+                mock.patch.object(messagebox, 'showerror') as cannot_save, \
+                mock.patch.object(filedialog, 'asksaveasfilename') as choose_path:
+            editor._window(srt.with_suffix('.mp3'), lambda: 3.125, lambda path: [], 10, on_saved)
+        self.assertEqual([], errors)
+        on_saved.assert_called_once()
+
     def test_window_shortcuts_from_both_tabs(self):
         import tkinter as tk
         folder = self.stage(); audio = folder / 'demo.mp3'; srt = audio.with_suffix('.srt')
@@ -96,12 +187,7 @@ class SrtEditorTests(unittest.TestCase):
             root = original_tk(); show = root.deiconify
             def scenario():
                 try:
-                    def descendants(widget):
-                        result = []
-                        for child in widget.winfo_children():
-                            result.append(child); result.extend(descendants(child))
-                        return result
-                    widgets = descendants(root)
+                    widgets = list(descendants(root))
                     tabs = next(w for w in widgets if w.winfo_class() == 'TNotebook')
                     table = next(w for w in widgets if w.winfo_class() == 'Treeview')
                     edit, reference = [w for w in widgets if w.winfo_class() == 'Text']

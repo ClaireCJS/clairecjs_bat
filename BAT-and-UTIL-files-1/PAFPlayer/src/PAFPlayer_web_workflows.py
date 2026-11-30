@@ -321,6 +321,10 @@ def handle(handler,owner,path):
                 from PAFPlayer_dj import get_controller
                 from PAFPlayer_dj import dj_profiles_status
                 data=dict(get_controller(runtime).status(),**dj_profiles_status(runtime),local=local,token=runtime.token if local else None)
+            elif operation=='matter':
+                if not local: raise PermissionError('Matter configuration and pairing are local only')
+                from PAFPlayer_matter import get_manager
+                data=dict(get_manager(runtime).status(),local=True,token=runtime.token)
             elif operation=='steam':
                 from PAFPlayer_steam import get_monitor
                 data=dict(get_monitor(runtime.app).status(),local=local,token=runtime.token if local else None)
@@ -469,6 +473,10 @@ def handle(handler,owner,path):
             controller=getattr(runtime,'monkeymote',None)
             if controller is None: raise ValueError('MonkeyMote controller is not initialized')
             data=controller.configure(payload)
+        elif operation=='matter':
+            if not local: raise PermissionError('Matter configuration and pairing are local only')
+            from PAFPlayer_matter import get_manager
+            data=get_manager(runtime).configure(payload)
         elif operation=='discord':
             if not local: raise PermissionError('Discord configuration is local only')
             from PAFPlayer_discord import configure

@@ -143,4 +143,6 @@ SCRIPT = r'''
 def augment(page):
     from PAFPlayer_windows_ui import augment as windows_ui
     page=windows_ui(page)
+    from PAFPlayer_matter_ui import augment as matter_ui
+    page=matter_ui(page)
     return page.replace('<div class="group section-global-config" id="globalConfigSection">',HTML+'<div class="group section-global-config" id="globalConfigSection">',1).replace('</body>',SCRIPT+'</body>',1)

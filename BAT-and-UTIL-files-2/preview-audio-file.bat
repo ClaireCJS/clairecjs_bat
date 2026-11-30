@@ -7,34 +7,37 @@ rem CONFIG:
 
 
         rem ❶ The default player we use to preview audio files:
-                rem DEFAULT_PAF_PLAYER=call mpc32 
-                rem DEFAULT_PAF_PLAYER=call vlc
-                rem DEFAULT_PAF_PLAYER=vlc.exe --volume 200
-                rem DEFAULT_PAF_PLAYER=play_audio_file.py 
-                rem DEFAULT_PAF_PLAYER=play_audio_file.py --no-album-art --no-external-album-art  --no-web-server --no-now-playing-sidecar --no-visualizers --no-chafa-album-art-in-console
-                set PAFPLAYER_SIMPLE=1
-                set DEFAULT_PAF_PLAYER=call PAFPlayer.bat --simple 
+                rem DEFAULT_AUDIO_PLAYER=call mpc32 
+                rem DEFAULT_AUDIO_PLAYER=call vlc
+                rem DEFAULT_AUDIO_PLAYER=vlc.exe --volume 200
+                rem DEFAULT_AUDIO_PLAYER=play_audio_file.py 
+                rem DEFAULT_AUDIO_PLAYER=play_audio_file.py --no-album-art --no-external-album-art  --no-web-server --no-now-playing-sidecar --no-visualizers --no-chafa-album-art-in-console
+                set DEFAULT_AUDIO_PLAYER=call PAFPlayer.bat --simple  --raw-srt-highlighting
                 rem --no-visualizers --no-album-art --no-external-album-art --no-web-server are be implied
 
-        rem ❶ Whether we announce our previews or not (we set this to 0 because PAFPlayer/play_audio_file.py has it’s own announce):
+        rem ❷ Set this to 1 if we are using PAFPlayer and not winamp:
+                set PAFPLAYER_INTEGRATION=1 
+
+        rem ❸ Whether we announce our previews or not (we set this to 0 because PAFPlayer/play_audio_file.py has it’s own announce):
                 set PREVIEW_AUDIO_FILE_ANNOUNCE=0
 
-        rem ❷ Whether WinAmp/PAFPlayer integration is active or not:
-        rem     You can pre-set PAF_WINAMP_INTEGRATION=1 or 0 to control WinAmp integration prior to invocation
-        rem             ...which is whether WinAmp will be paused/unpaused before/after previewing
-        rem     Or you can let it use the defualt value here:
-                set DEFAULT_PAF_WINAMP_INTEGRATION=1                            %+ rem 1=pause WinAmp while previewing, 0=don’t
+        rem ❹ Whether WinAmp will be paused before playback is active or not:
+        rem     You can pre-set PAUSE_WINAMP_WHILE_PREVIEWING=1 or 0 to control WinAmp integration prior to invocation
+                set DEFAULT_PAUSE_WINAMP_WHILE_PREVIEWING=1                                                                     %+ rem 1=pause WinAmp while previewing
+                if "1" == "%PAFPLAYER_INTEGRATION%" set DEFAULT_PAUSE_WINAMP_WHILE_PREVIEWING=0                                 %+ rem PAFPlayer handles its own pausing with multiple instances
 
 
-        rem ❸ The “start” command that we use to launch our preview:
+        rem ❺ The “start” command that we use to launch our preview:
         rem             You can pre-set PAF_START to control how our file-previewer is launched
         rem             Typically, this would only mean setting it to “start /min” or to nothing
         rem             For VLC player, setting it to nothing makes the script pause until VLC player is closed
                 set DEFAULT_PAF_START=
 
 
-        rem ❹ The “show_karaoke” and “do_not_show_karaoke” flags only ever override this default behavior:
+        rem ❻ The “show_karaoke” and “do_not_show_karaoke” flags only ever override this default behavior:
                 set DEFAULT_SHOW_KARAOKE=1                                      %+ rem 1=show any existing LRC/SRT karaoke sidecars prior to preview
+
+
 
 
                                            
@@ -42,12 +45,12 @@ rem CONFIG:
 rem USAGE:
         iff "%1" == "" then
                 echo.
-                echo %ansi_color_advice%* USAGE: optional:   set     PAF_WINAMP_INTEGRATION=%DEFAULT_PAF_WINAMP_INTEGRATION%               [defines whether we pause WinAmp: 1=yes,2=no]   [default value=“%DEFAULT_PAF_WINAMP_INTEGRATION%”]%ansi_color_normal%
-                echo %ansi_color_advice%* USAGE: optional:   set PAUSE_AFTER_RUNNING_PLAYER=1               %zzzzzzzzzzzzzzzzzzzzzzzzzzzzz%[pauses for any key to be pressed after we play, 1=yes,2=no]
-                echo %ansi_color_advice%* USAGE: optional:   set                  PAF_START=start /min      %zzzzzzzzzzzzzzzzzzzzzzzzzzzzz%[defines how we start our previewer]            [default value=“%DEFAULT_PAF_START%”]%ansi_color_normal%
-                echo %ansi_color_advice%* USAGE: optional:   set                 PAF_PLAYER={command}       %zzzzzzzzzzzzzzzzzzzzzzzzzzzzz%[to set command to use as player]               [default value=“%DEFAULT_PAF_PLAYER%”]
-                echo %ansi_color_advice%* USAGE: optional:   set               PAF_LRC_FILE=whatever.lrc    %zzzzzzzzzzzzzzzzzzzzzzzzzzzzz%[“show_karaoke” parameter uses this LRC instead of searching for a sidecar LRC]
-                echo %ansi_color_advice%* USAGE: optional:   set               PAF_SRT_FILE=whatever.srt    %zzzzzzzzzzzzzzzzzzzzzzzzzzzzz%[“show_karaoke” parameter uses this SRT instead of searching for a sidecar SRT]
+                echo %ansi_color_advice%* USAGE: optional:   set PAUSE_WINAMP_WHILE_PREVIEWING=%DEFAULT_PAUSE_WINAMP_WHILE_PREVIEWING%               [defines whether we pause WinAmp: 1=yes,2=no]   [default value=“%DEFAULT_PAUSE_WINAMP_WHILE_PREVIEWING%”]%ansi_color_normal%
+                echo %ansi_color_advice%* USAGE: optional:   set    PAUSE_AFTER_RUNNING_PLAYER=1               %zzzzzzzzzzzzzzzzzzzzzzzzzzzzz%[pauses for any key to be pressed after we play, 1=yes,2=no]
+                echo %ansi_color_advice%* USAGE: optional:   set                     PAF_START=start /min      %zzzzzzzzzzzzzzzzzzzzzzzzzzzzz%[defines how we start our previewer]            [default value=“%DEFAULT_PAF_START%”]%ansi_color_normal%
+                echo %ansi_color_advice%* USAGE: optional:   set                    PAF_PLAYER={command}       %zzzzzzzzzzzzzzzzzzzzzzzzzzzzz%[to set command to use as player]               [default value=“%DEFAULT_AUDIO_PLAYER%”]
+                echo %ansi_color_advice%* USAGE: optional:   set                  PAF_LRC_FILE=whatever.lrc    %zzzzzzzzzzzzzzzzzzzzzzzzzzzzz%[“show_karaoke” parameter uses this LRC instead of searching for a sidecar LRC]
+                echo %ansi_color_advice%* USAGE: optional:   set                  PAF_SRT_FILE=whatever.srt    %zzzzzzzzzzzzzzzzzzzzzzzzzzzzz%[“show_karaoke” parameter uses this SRT instead of searching for a sidecar SRT]
 
                 echo.
                 echo %ansi_color_advice%* USAGE: call preview-audio-file {filename} {parameters}
@@ -73,14 +76,14 @@ rem Capture parameters:
         rem Process  environment variable parameters:
                 rem ❶ If settings are not ‘passed’ via environment variable, use the defaults we define in our ‘config’ section above:
                         if not defined PAF_START              set  PAF_START=%DEFAULT_PAF_START%
-                        if not defined PAF_WINAMP_INTEGRATION set  PAF_WINAMP_INTEGRATION=%PAF_WINAMP_INTEGRATION%
-                        if not defined PAF_PLAYER             set  PAF_PLAYER=%DEFAULT_PAF_PLAYER%
+                        if not defined PAUSE_WINAMP_WHILE_PREVIEWING set  PAUSE_WINAMP_WHILE_PREVIEWING=%DEFAULT_PAUSE_WINAMP_WHILE_PREVIEWING%
+                        if not defined PAF_PLAYER             set  PAF_PLAYER=%DEFAULT_AUDIO_PLAYER%
                         if not defined PAF_LRC_FILE           echo Don’t worry about it, PAF_LRC_FILE is dealt with below 😊 >nul
                         if not defined PAF_SRT_FILE           echo Don’t worry about it, PAF_SRT_FILE is dealt with below 😊 >nul
 
                 rem ❷ Override settings if we inherit any other WinAmp integration flags from other systems:
-                        if "1" == "%WINAMP_INTEGRATION_GETLYRICS%" set PAF_WINAMP_INTEGRATION=1 %+ rem WINAMP_INTEGRATION_GETLYRICS is used by our AI-music-transcription system’s   lyric  component
-                        if "1" == "%WINAMP_INTEGRATION_GENERAL%"   set PAF_WINAMP_INTEGRATION=1 %+ rem WINAMP_INTEGRATION_GENERAL   is used by our AI-music-transcription system’s subtitle component
+                        if "1" == "%WINAMP_INTEGRATION_GETLYRICS%" set PAUSE_WINAMP_WHILE_PREVIEWING=1 %+ rem WINAMP_INTEGRATION_GETLYRICS is used by our AI-music-transcription system’s   lyric  component
+                        if "1" == "%WINAMP_INTEGRATION_GENERAL%"   set PAUSE_WINAMP_WHILE_PREVIEWING=1 %+ rem WINAMP_INTEGRATION_GENERAL   is used by our AI-music-transcription system’s subtitle component
 
         rem Capture filename parameter:
                 unset /q audio_file_to_preview
@@ -112,7 +115,7 @@ rem Capture parameters:
 
 
 rem Actions to take BEFORE preview (pausing music):
-        iff "1" == "%PAF_WINAMP_INTEGRATION%" then
+        iff "1" == "%PAUSE_WINAMP_WHILE_PREVIEWING%" then
                 echos %italics_off%%emoji_pause_button%%emoji_llama%   Pausing ⚡WinAmp⚡%ANSI_EOL%%@ANSI_MOVE_TO_COL[1]
                 ((call winamp-pause quick)>&>nul) >&>nul
         endiff
@@ -160,7 +163,7 @@ rem If we have an environment option to pause, do so:
         if "1" == "%PAUSE_AFTER_RUNNING_PLAYER%" pause
 
 rem Actions to take AFTER preview (unpausing music):
-        iff "1" == "%PAF_WINAMP_INTEGRATION%" then
+        iff "1" == "%PAUSE_WINAMP_WHILE_PREVIEWING%" .and. "1" != "%PAFPLAYER_INTEGRATION%" then
                 echos %italics_off%%emoji_pause_button%%emoji_llama% Unpausing ⚡WinAmp⚡%ANSI_EOL%%@ANSI_MOVE_TO_COL[1]
                 ((call winamp-unpause quick)>&>nul) >&>nul
         endiff
@@ -168,7 +171,7 @@ rem Actions to take AFTER preview (unpausing music):
 rem Cleanup:
         :END
         if defined CREATE_PENTAGRAM echos %CREATE_PENTAGRAM%                                          %+ rem A very Claire-specific holistic fix Becuase previewing audio files with PAFPlayer can sometimes reset our custom ansi pentgram (and trumpet) chracters which we create with the ansi sequence defined by this environment variable
-        unset /q PAF_COMMAND PAF_START PAF_WINAMP_INTEGRATION PAF_PLAYER PAF_LRC_FILE PAF_SRT_FILE PAFPLAYER_SIMPLE    %+ rem Because this can be an env-var parameter, unset it so internally-set values don’t become env-var-parameters of future invocations
+        unset /q PAF_COMMAND PAF_START PAUSE_WINAMP_WHILE_PREVIEWING PAF_PLAYER PAF_LRC_FILE PAF_SRT_FILE PAFPLAYER_INTEGRATION    %+ rem Because this can be an env-var parameter, unset it so internally-set values don’t become env-var-parameters of future invocations
 
 
 

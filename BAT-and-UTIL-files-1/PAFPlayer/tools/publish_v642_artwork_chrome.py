@@ -15,7 +15,7 @@ source=ROOT/'PAFPlayer.py'
 assert checks['source_sha256']==sha(source)
 assert checks['tests']==25 and not checks['failures'] and not checks['errors']
 assert checks['bundles']==len(checks['parity'])==27 and checks['javascript_blocks']==8
-assert sha(ROOT/'tests/runs/artwork-v642-20261104-084825/PAFPlayer.py')==sha(source)
+assert sha(ROOT/'archive/tests/runs/artwork-v642-20261104-084825/PAFPlayer.py')==sha(source)
 name='PAFPlayer_v642_artwork_popup_chrome'
 for suffix in ('.py','_release_notes.md'):
     assert not (ROOT/'releases'/(name+suffix)).exists(),'Never overwrite an existing release'

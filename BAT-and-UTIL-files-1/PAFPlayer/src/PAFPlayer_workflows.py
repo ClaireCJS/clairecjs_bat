@@ -638,6 +638,8 @@ class Runtime:
         instance=getattr(self,'instance',None)
         if instance is None or instance.owns(): self.ensure_master_playlist()
         self.windows_media.start()
+        from PAFPlayer_matter import get_manager
+        get_manager(self).activate()
         if self.settings.get("discord_enabled"):
             from PAFPlayer_discord import Publisher
             self.discord=Publisher(self);self.discord.start()
@@ -655,6 +657,7 @@ class Runtime:
 
     def close(self):
         self.stop_event.set()
+        if getattr(self,'matter',None): self.matter.close()
         if getattr(self,'ai_dj_controller',None): self.ai_dj_controller.close()
         if getattr(self,'discord',None): self.discord.close()
         self.windows_media.close()

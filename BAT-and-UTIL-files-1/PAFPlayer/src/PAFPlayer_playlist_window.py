@@ -242,6 +242,21 @@ class PlaylistWindow:
             self.thread = threading.Thread(target=self._run, daemon=True, name='playlist-window')
             self.thread.start()
 
+    def show(self):
+        """Open the window without turning an already-open window into a close request."""
+        with self.lock:
+            if self.opening:
+                return
+            self.opening = True
+            self.trace('playlist-window.show', target='open')
+            self.thread = threading.Thread(target=self._run, daemon=True, name='playlist-window')
+            self.thread.start()
+
+    def edit_track_tags(self, path):
+        """Use the playlist window's one canonical tag editor for any current track."""
+        self.show()
+        self.commands.put(('edit-tags', str(Path(path))))
+
     def close(self):
         with self.lock:
             if self.opening:
@@ -392,11 +407,11 @@ class PlaylistWindow:
                 tk.Button(footer, text=label, command=command, bg='#3b4655', fg='white', activebackground='#597189').pack(side='left', padx=(0, 4))
             tk.Label(footer, textvariable=status, bg='#222a35', fg='#b8edb4').pack(side='right')
             tag_setup = {'busy': False}
-            def edit_tags(event=None):
-                indexes=rows.curselection()
-                if len(indexes)!=1:
-                    status.set('Select exactly one song to edit tags');return 'break'
-                path=Path(state['paths'][indexes[0]])
+            def edit_tags_path(path):
+                path=Path(path)
+                if not path.is_file():
+                    status.set('The selected song is no longer available')
+                    return 'break'
                 if tag_setup['busy']:
                     status.set('Tag-editor support is still loading…');return 'break'
                 tag_setup['busy'] = True
@@ -421,6 +436,12 @@ class PlaylistWindow:
                     show_tag_editor(path)
                 root.after(50, finish)
                 return 'break'
+            def edit_tags(event=None):
+                indexes=rows.curselection()
+                if len(indexes)!=1:
+                    status.set('Select exactly one song to edit tags');return 'break'
+                path=Path(state['paths'][indexes[0]])
+                return edit_tags_path(path)
             def show_tag_editor(path):
                 try:
                     mutagen = load_mutagen()
@@ -643,6 +664,8 @@ class PlaylistWindow:
                 except queue.Empty: command = None
                 if command in ('close', 'shutdown'):
                     close('toggle' if command == 'close' else 'player-shutdown'); return
+                if isinstance(command, tuple) and len(command) == 2 and command[0] == 'edit-tags':
+                    edit_tags_path(command[1])
                 try:
                     paths, current = self.snapshot()
                     paths = tuple(str(p) for p in paths)

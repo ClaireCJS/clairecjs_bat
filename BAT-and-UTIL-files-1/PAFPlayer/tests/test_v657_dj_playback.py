@@ -14,6 +14,8 @@ class Process:
  def wait(self,timeout=None):self.running=False;return 0
 class FakeDJ:
  def __init__(self):self.lock=threading.RLock();self.error='';self.notice='';self.stage='';self.forced=False;self.play_done=False;self.prepared=True;self.played=False;self.cancelled=False
+ def validate_upcoming(self, _path):
+  return True
  def due(self):return self.prepared
  def take(self):self.prepared=False;self.forced=False;return ['test.wav']
  def play(self,files,exe):self.played=True;return True
@@ -37,7 +39,7 @@ class PlaybackTests(unittest.TestCase):
    if ((manual_pause or initial) and once[0]) or len(commands)>=2:return p.STOP
    return None
   coordinator=p.PAFExternalPlaybackCoordinator(Monitor());coordinator.filter_action(None,False,0)
-  fixture=root/'tests/runs/dj-v657-stage/test-tone.wav'
+  fixture=root/'tests/fixtures/test-tone.wav'
   with contextlib.ExitStack() as stack:
    stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
    stack.enter_context(mock.patch.object(PAFPlayer_dj,'get_controller',return_value=dj))

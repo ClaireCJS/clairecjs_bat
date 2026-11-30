@@ -43,6 +43,10 @@ mode, so the value is entered using the same editor as the `V` key.
 | `#urls` | Browse available URLs. |
 | `#url` | Open the primary URL. |
 | `#visualizernext`, `#visualizerprevious` | Change visualizer mode. |
+| `#high`, `#vhigh`, `#hi`, `#vhi` | Enable the web configuration's Auto-set to tallest console visualizer setting. |
+| `#restore` | Open the persistent restore prompt. Grey prefix completion, Tab to complete, Enter to apply, and Esc to cancel. `p` suggests `palette`. |
+| `#restore palette` | Restore the current default console visualizer palette. Alt+F1 undoes the restore. |
+| `#restore NAME` | Restore visualizer, treatment, processing, granularity, karaoke, karaoke treatment, emojimax, persistence, frequency, or all mode defaults. |
 | `#karaokenext`, `#karaokeprevious` | Change karaoke style. |
 | `#treatmentnext`, `#treatmentprevious` | Change karaoke treatment. |
 | `#emoji` | Toggle karaoke emoji treatment. |

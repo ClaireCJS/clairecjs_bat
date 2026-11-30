@@ -10,10 +10,12 @@ from pathlib import Path
 import sys
 import uuid
 
+from PAFPlayer_runtime_paths import runtime_cache_root
+
 
 class AnalysisCache:
     def __init__(self, root):
-        self.root = Path(root)
+        self.root = Path(root) if root is not None else None
 
     def key(self, path, parameters):
         try:
@@ -24,7 +26,7 @@ class AnalysisCache:
             return None
 
     def read(self, kind, key):
-        if key is None: return None
+        if self.root is None or key is None: return None
         try:
             for entry in (self.root / kind / key).glob('*.json'):
                 try:
@@ -35,7 +37,7 @@ class AnalysisCache:
         return None
 
     def write(self, kind, key, value):
-        if key is None: return
+        if self.root is None or key is None: return
         try:
             directory = self.root / kind / key
             directory.mkdir(parents=True, exist_ok=True)
@@ -59,7 +61,7 @@ def audio_worker_command(script, executable=None):
     try:
         source = script.read_bytes()
         key = hashlib.sha256(importlib.util.MAGIC_NUMBER + source).hexdigest()
-        directory = script.parent / 'runtime/cache/worker-code' / key
+        directory = runtime_cache_root(script.parent) / 'worker-code' / key
         candidate = None
         for entry in directory.glob('*.pyc'):
             with entry.open('rb') as stream:

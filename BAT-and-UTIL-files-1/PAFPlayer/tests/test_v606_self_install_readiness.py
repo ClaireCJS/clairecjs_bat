@@ -65,7 +65,9 @@ class SelfInstallTests(unittest.TestCase):
 
     def test_failed_readiness_never_launches_and_keeps_installed_copy(self):
         source, base = self.fixture("failed-check")
+        readiness = app.subprocess.CompletedProcess([], 2, stdout="", stderr="")
         with mock.patch.object(app, "run_paf_readiness_check", return_value=2), \
+             mock.patch.object(app.subprocess, "run", return_value=readiness), \
              mock.patch.object(app.subprocess, "Popen") as launch, redirect_stdout(io.StringIO()):
             self.assertEqual(2, app.run_paf_self_install([], source=source, base=base))
         launch.assert_not_called()
@@ -73,7 +75,9 @@ class SelfInstallTests(unittest.TestCase):
 
     def test_success_launches_exact_installed_copy_with_original_arguments(self):
         source, base = self.fixture("launch")
+        readiness = app.subprocess.CompletedProcess([], 0, stdout="", stderr="")
         with mock.patch.object(app, "run_paf_readiness_check", return_value=0), \
+             mock.patch.object(app.subprocess, "run", return_value=readiness), \
              mock.patch.object(app.subprocess, "Popen") as launch, redirect_stdout(io.StringIO()):
             self.assertEqual(0, app.run_paf_self_install(["--tray-only", "music:666"], source=source, base=base))
         command = launch.call_args.args[0]

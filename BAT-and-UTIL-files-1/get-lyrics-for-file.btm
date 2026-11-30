@@ -1106,7 +1106,9 @@ rem Check if lyriclessness is already approved
                         set did_not_go_to_end_169=1
                         unset /q ANSWER hold_answer
                         rem TODO maybe should not be 0 unless thorough mode
-                        call AskYN "Unmark them as lyric%underline_on%%italics_on%less%italics_off%%underline_off% %faint_on%(so that we can download lyrics afterall)%faint_off%" yes 10
+                        set USE_PROMPT_TIME=10
+                        if "1" == "%LYRIC_KARAOKE_ALIGNMENT_THOROUGH_MODE%" set USE_PROMPT_TIME=0
+                        call AskYN "Unmark them as lyric%underline_on%%italics_on%less%italics_off%%underline_off% %faint_on%(so that we can download lyrics afterall)%faint_off%" yes %USE_PROMPT_TIME%
                                 iff "Y" == "%ANSWER%" then
                                         call unapprove-lyriclessness "%AUDIO_FILE%"
                                         set LYRICLESSNESS_STATUS=NOT_APPROVED
@@ -2237,7 +2239,7 @@ rem Now we have gotten past the “Select from existing filelist” part
                                                         goto /i :if_2180
                                                 endiff
                                 else
-                                        call warning "Coudln’t find copied repo lyrics via %italics_on%COPIED_REPO_LYRIC%italics_off% variable"
+                                        call warning "Couldn’t find copied repo lyrics via %italics_on%COPIED_REPO_LYRIC%italics_off% variable"
                                 endiff
                                 iff "1" == "%file_count%" then
                                         rem Don’t try it again. But also don’t mark it 0.n
@@ -4951,7 +4953,7 @@ rem ━━━━━━━━━━━━━━━━━━━━━━━━━�
                         set EDIT_CALL=%EDITOR% "%LYRIC_FILE%"
                         rem DEBUG: echo %star2% DEBUG: editing lyric file because answer=“%answer%”  ... google_now=“%google_now%”.... call = “%blink_on%%edit_call%%blink_off%” 💩 FILE_SONG_TO_USE=“%FILE_SONG_TO_USE” 
                         %EDIT_CALL%
-                        pause "%blink_on%Press any key when done editing%blink_off%"
+                        pause "%blink_on%Press any key when you are done editing%blink_off%"
                         set   ALREADY_HAND_EDITED=1                                                                                                                                                                                                     %+ rem echo checking[bb] if filesize["%LYRIC_FILE%"] of “%@FILESIZE["%LYRIC_FILE%"]” lt 5 then 
                         if %@FILESIZE["%LYRIC_FILE%"] gt 5 goto /i endiff_filesize_is_fine
                                 set LYRICS_ACCEPTABLE=0

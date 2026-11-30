@@ -1,7 +1,7 @@
 # PAFPlayer documentation
 
-Current release: **V780** with the signed Windows Lock Screen companion **V532**.
-[Release notes](../releases/PAFPlayer_v780_lockscreen_timer.md).
+Current release: **V790** with the signed Windows Lock Screen companion **V532**.
+[Release notes](../releases/PAFPlayer_v790_optional_portable_matter.md).
 
 ## Unique PAFPlayer features
 
@@ -10,7 +10,7 @@ press Enter. `#commands` points to the complete command list. For example,
 `#backwards` or `#backward` plays the current track backward; either command
 toggles back to forward playback when already reversed. `#forward` always selects
 forward playback. The reversed audio is prepared losslessly with FFmpeg and cached
-under `runtime\cache\reversed-audio`; karaoke follows the reversed source-time
+under `%TEMP%\PAFPlayer\runtime-cache\<installation-id>\reversed-audio`. Karaoke follows the reversed source-time
 position and the progress bar fills from the opposite side, including its
 one-eighth-character fractional edge. The `Ctrl+Alt+B`
 shortcut remains assigned to its existing visualizer action.
@@ -25,6 +25,227 @@ the two-tab editor, use **F6** for each line's start and optional **F7** for its
 end, and switch to the read-only lyric reference with **Ctrl+Tab**. The editor
 uses the playing track's clock and keeps the music running.
 
+Optional experimental Matter integration exposes player controls to compatible
+smart-home controllers. PAFPlayer provisions its own portable runtime when you
+enable it. Google Home currently requires development setup for this uncertified
+software device. See [Matter smart home integration](#matter-smart-home-integration).
+
+## Matter smart home integration
+
+Matter is **disabled by default**. Open the official main player's web configuration
+on the player computer, select **🏠 Matter**, and click **Enable / install**.
+Installation runs in the background with progress. Playback remains available if
+installation or the bridge fails. A running V789 or earlier player must be restarted
+to load this feature. Enabling in a fresh command-line process saves the choice
+for the next official player session.
+
+The integration uses Matter.js directly, without Matterbridge, Home Assistant,
+Docker, WSL, MQTT, or a cloud relay. It adds one Node child process while enabled.
+Its command messages and acknowledgements use private parent/child pipes and the
+player's existing command queue. There is no additional HTTP control listener.
+Node closes when its owning player exits, and the player can restart it once after
+an unexpected failure. Only the official main instance manages Matter. An OS file
+lock prevents two bridges from owning the same identity. Previews do not start it.
+
+### Google Home development requirement
+
+PAFPlayer is **not Matter-certified**. This release uses test vendor ID **0xFFF1**
+and product ID **0x8000**, plus development attestation provided by Matter.js.
+It does not use another manufacturer's identity or certificates.
+
+Google requires a developer integration with matching IDs for development or
+field-trial commissioning; the commissioning account must be a project member or
+field-trial user. Ordinary consumer distribution requires certification. Therefore
+the requested universal “enable, scan, pair” onboarding cannot currently be offered
+to ordinary Google Home users. See Google's [pairing restrictions](https://developers.home.google.com/matter/integration/pair)
+and [integration setup](https://developers.home.google.com/matter/integration/create).
+
+Apple Home, Alexa, and other Matter controllers are possible consumers of the
+same endpoints. Their commissioning and voice behavior have not been verified.
+No arbitrary artist name, song title, or spoken text is forwarded to PAFPlayer.
+
+### Pairing and a first real-controller test
+
+1. Use a Windows 10 or Windows 11 player computer on the same local network as
+   your phone and a compatible Google Matter hub. Keep IPv6 and multicast/mDNS
+   available between them. A Thread border router is not needed for this IP bridge.
+2. In [Google Home Developer Console](https://console.home.google.com/), create a
+   project and a Matter integration using test VID **0xFFF1**, PID **0x8000**.
+   Use the same Google account in the Google Home app. Follow Google's current
+   developer onboarding if the app requests additional setup.
+3. Restart PAFPlayer into V790 or newer. Open its web configuration on this
+   computer and select **Matter → Enable / install**. Wait for **Matter running**.
+4. Select **Show pairing code locally**. Enter the numerical code in Google Home's
+   Add / Set up device / Matter flow. The QR payload is also shown locally; no
+   external QR-code website receives it. If discovery has expired, select
+   **Open pairing window** and retry. The exact app labels may vary by release.
+5. Confirm that the bridge's endpoints appear. Try turning **PAF Playback** off
+   and on, triggering **PAF Next** twice, and setting **PAF Volume** to 35 percent.
+   Verify playback, not just the Home app's displayed state.
+6. Pause or change volume directly in PAFPlayer and check that the Home app
+   follows. Momentary endpoints should return to off and should advance only once
+   per trigger. A short state-reporting delay is normal.
+7. Restart PAFPlayer. Verify the existing paired endpoints still work without
+   pairing again. Disable Matter and verify the child process stops while music
+   keeps playing. Enable it again and check that pairing is retained.
+
+The software/network tests in this release do **not** establish successful Google
+Home commissioning or voice operation. A real controller/account test remains required.
+Google lists [supported devices and Matter hubs](https://developers.home.google.com/matter/supported-devices).
+
+### Available controls
+
+| Endpoint | Matter representation | Operation |
+| --- | --- | --- |
+| PAF Playback | Virtual on/off outlet | On plays/resumes; Off pauses |
+| PAF Volume | Native Matter Speaker | Level sets 0–100%; Off mutes; On restores the previous volume |
+| PAF Next / PAF Previous | Momentary virtual outlets | On advances or goes back one track |
+| PAF Stop | Momentary virtual outlet | On stops/resets playback without exiting the player |
+| PAF Toggle | Momentary virtual outlet | On toggles play/pause |
+| PAF Shuffle | Stateful virtual outlet | On selects shuffle by history; Off selects sequential playback |
+| PAF Mute | Stateful virtual outlet | On mutes; Off restores the previous volume |
+| PAF Louder / PAF Quieter | Momentary virtual outlets | On adjusts volume by five percentage points |
+| PAF Favorite | Stateful virtual outlet | On/Off saves or clears a private per-song favorite |
+| PAF Rating | Virtual dimmable outlet | Level maps 0–100% to 0–5 stars; On sets five stars; Off clears the rating |
+
+The Speaker endpoint supplies volume and mute, not native media transport or
+casting. Other controls use virtual outlets because Google Home's supported
+Matter clusters do not provide this application's transport-command interface.
+Suggested voice tests include “turn on PAF Playback,” “turn off PAF Playback,”
+“turn on PAF Next,” and “set PAF Volume to 35 percent.” Recognition depends on
+the controller, room, and naming; these phrases have not been tested with hardware.
+For custom phrases, create a Google Home personal/household automation with a
+voice starter and an action that turns the appropriate endpoint on. PAFPlayer
+does not receive the spoken phrase itself. Numeric controls use levels rather
+than separate endpoints for every number.
+
+Favorite and rating records are new private PAFPlayer preferences keyed by audio
+path. They do not rewrite embedded tags, change existing style favorites, or
+publish song information to a cloud service. The volume endpoint reports at most
+100%; mute/unmute preserves an existing amplified player volume up to 400%.
+
+### Runtime, data, and privacy
+
+- Source assets and BAT launchers are in `integrations/matter/`.
+- The private portable **Node.js 22.23.5** ZIP comes from `nodejs.org`. Its SHA-256
+  must match the official release's `SHASUMS256.txt` before extraction.
+- Node lives in `runtime/node/`. It is not an MSI, global npm installation, or
+  permanent PATH change. The ZIP includes npm and its own license notices.
+- **@matter/main 0.18.1** and ten transitive packages install under
+  `runtime/matter/` with the checked-in lockfile using `npm ci --omit=dev`.
+  Install scripts are disabled. There is no native compiler/toolchain dependency.
+- The tested x64 Node ZIP was **35,630,346 bytes**. Its extracted runtime was
+  about **94.6 MiB**, and the active Matter dependencies about **66.4 MiB**.
+  Download cache, staging, and retained replacement versions add temporary space.
+  An isolated 12-endpoint bridge initially used about **132 MiB RSS**; use varies.
+- Every production identity, passcode, fabric, private key, configuration override,
+  and per-song preference is under **`integrations/matter/data/private/`**.
+  Matter.js receives this storage location before its platform bootstrap.
+- Pairing codes appear only through an explicit local action. The bridge's
+  ordinary output and exception messages do not expose them. Private directories
+  at any depth, Node binaries, and generated dependencies are ignored by Git.
+- Installed dependencies are reused. Failed installations remain recoverable and
+  do not replace a working runtime before the new one passes its import check.
+  Runtime updates leave private storage and stable endpoint IDs in place.
+- The single-file player embeds the integration source, defaults, lockfile, and
+  notices. It materializes those assets on installation, so a standalone
+  `PAFPlayer.py` can provision the optional feature too.
+
+The software has been exercised on **Windows 10 x64**. Windows 11 and ARM64
+provisioning are supported by the selected runtime paths but have not been
+tested here. Normal operation does not require administrator privileges.
+
+### Commands, disable, uninstall, and reset
+
+`pafplayer --matter status` reports the feature's state. The following operations
+also work through `--matter`: `install`, `enable`, `disable`, `restart`, `pairing`,
+`commission`, `uninstall`, and `reset-pairing`. `start` and `stop` alias enable and
+disable. With an official player running, lifecycle commands are handed to it
+through its authenticated local instance API. `install` can prepare dependencies
+without enabling or starting the bridge. Pairing requires the running main player.
+
+The web API is `GET /api/workflows/matter` for status and
+`POST /api/workflows/matter` with `{"op":"enable"}` or another operation listed
+above. Requests use the existing same-origin workflow authorization and
+`X-PAF-Workflow-Token` header, and this API accepts only local clients. Ordinary
+status omits pairing codes; an explicit local `{"op":"pairing"}` request reveals
+them. The authenticated instance handoff accepts `{"matter":{"op":"status"}}`
+and the same lifecycle operations. Neither API accepts shell text or new external
+command definitions.
+
+The optional `install-matter.bat`, `start-matter.bat`, and `stop-matter.bat` in
+`integrations/matter/` resolve paths relative to themselves and call the existing
+PAFPlayer launcher. They work from another current directory and do not require TCC.
+
+**Disable** stops the bridge and retains the runtime and pairing. **Uninstall
+Matter runtime** requires typing `UNINSTALL MATTER`, recycles downloaded Matter
+dependencies/cache, and retains the shared Node runtime and private pairing data.
+**Reset pairing** requires typing `RESET PAIRING`, disables Matter, and recycles
+fabric storage and device identity. Private backups are not restored automatically.
+Remove the old bridge from your controller, enable again, and pair again. If the
+Recycle Bin is unavailable, the operation fails without permanent deletion.
+
+### Custom commands
+
+Copy the shipped `integrations/matter/commands.json` to
+`integrations/matter/data/private/commands.json` and extend its endpoint list.
+Do not change existing endpoint IDs after pairing. Restart Matter after editing.
+Each endpoint has a stable `id`, a `name`, and kind `momentary`, `switch`, or
+`level`. `on`, `off`, and `command` name built-in or locally allowlisted actions;
+`state` can be `playing`, `volume`, `muted`, `shuffle`, `favorite`, or `rating`.
+Use `"device":"speaker"` with a level control for a native Speaker endpoint.
+
+For example, add this fixed command to `external_commands` and explicitly set
+`external_commands_enabled` to `true` in that **private local file**:
+
+```json
+"my_numeric_script": {
+  "argv": ["runtime/python.exe", "tools/my-smart-home-script.py", "{value}"]
+}
+```
+
+Then add a level endpoint such as:
+
+```json
+{"id":"my-control","name":"My Control","kind":"level",
+ "command":"my_numeric_script","on":"play","off":"pause"}
+```
+
+The example's On/Off still controls playback; change those to other allowlisted
+actions if desired. Fixed EXE, BAT, or explicit Python/Perl interpreter argument
+lists are supported. Executable paths are absolute or relative to PAFPlayer's
+directory, and scripts must already exist. Only numeric values from 0 to 100 may
+replace `{value}`. There is no arbitrary text substitution or remote shell.
+Commands time out after ten seconds. BAT definitions reject shell metacharacters;
+ordinary paths with spaces and Unicode work. Nothing external executes by default,
+and no network operation can add a new allowlisted executable.
+
+### Troubleshooting and implementation choice
+
+If a bridge cannot start, check that its UDP port (default 5540) is free, IPv6 is
+enabled, and the devices share a network without client isolation. mDNS uses UDP
+5353. Review Windows Firewall prompts for the private `node.exe` on your trusted
+network. PAFPlayer does not change firewall rules or weaken security settings;
+changing such rules may require administrator rights. A VPN or isolated guest
+network can prevent discovery even when ordinary web access works.
+
+If download/install fails, check HTTPS access to `nodejs.org` and
+`registry.npmjs.org`, then retry Enable or Install. If another player owns Matter,
+use that official player's configuration. For pairing rejection, verify the Google
+account, developer project, VID/PID, compatible hub, and certification restrictions
+before resetting anything. A repeated bridge failure stops automatic retries;
+correct the problem and use Restart. Moving the entire PAFPlayer folder on the
+same machine preserves relative runtime paths and identity.
+
+Matter.js directly supplies protocol, attestation defaults, networking, secure
+fabrics, and endpoint persistence. Its [upstream bridge example](https://github.com/matter-js/matter.js/blob/main/examples/device-bridge-onoff/src/BridgedDevicesNode.ts)
+provided the API reference. Matterbridge was considered; its plugin manager and
+additional framework were unnecessary for the tested endpoints. The pinned Node
+release's [platform requirements](https://github.com/nodejs/node/blob/v22.23.5/BUILDING.md)
+include Windows 10. Complete installed dependency notices are retained, and
+[`THIRD-PARTY-NOTICES.txt`](../integrations/matter/THIRD-PARTY-NOTICES.txt) covers
+the optional Matter packages.
+
 ## SRT timing editor
 
 During a track, enter `#edit srt`, `#editsrt`, `#srtedit`, `#srt edit`,
@@ -32,6 +253,12 @@ During a track, enter `#edit srt`, `#editsrt`, `#srtedit`, `#srt edit`,
 exact-stem `.srt` sidecar, asks you to choose when multiple matches are found,
 and offers to create one if none exists. It reads UTF-8 SRTs, including a BOM,
 and reports malformed input without changing the original.
+
+An SRT with readable timestamps and zero-length or reversed cues opens for
+repair. The cue list marks each invalid end and selects the first affected cue.
+Edit or retime those cues. Both **Save** and **Save As** require every end to
+be later than its start at millisecond precision. A blocked save selects the
+first cue that needs attention.
 
 Select a cue and edit its start, end, and multiline text. **Add cue** and
 **Delete cue** change the list; **Add reference lines** copies the read-only
@@ -61,7 +288,8 @@ normal precedence over LRC, and `--use_srt`/`--use_lrc` overrides are respected.
 
 After **Save** in the internal SRT editor, the editor sends the saved text to
 playback directly; it does not make the player poll the file merely because the
-internal editor is open. Reloaded cues update karaoke, artwork and web lyrics;
+internal editor is open. Reloaded cues update the inline raw-SRT preview as well
+as karaoke, artwork and web lyrics;
 connected tray clients receive a change event and retrieve the updated timeline.
 If an external editor is in the middle of writing or produces unreadable lyrics,
 PAFPlayer keeps the last good cues and retries. No unsaved editor buffer is read.
@@ -76,6 +304,39 @@ Playback continues while the confirmation is displayed. Web settings remain sepa
 Closing the playlist editor shows a notice for about 30 seconds.
 
 ## Inline lyric preview
+
+### Raw SRT highlighting
+
+Use `PAFPlayer.py --raw-srt-highlighting AUDIO` to give an inline preview a
+`print_with_columns`-style raw subtitle panel above the ordinary compact player.
+The option implies `--simple`. PAFPlayer uses the exact-stem `.srt` sidecar, or
+an explicit `--use_srt FILE`. Source `#` comments are hidden from the preview;
+the SRT file itself is left unchanged.
+
+Each complete cue is an indivisible layout block. Its number, timestamp, and
+lyric appear on one row when they fit. Longer lyrics wrap inside their cue's
+column. Columns use at most 96 terminal cells. The panel reserves at most 12
+rows and shrinks to its content, packing cues across the available width.
+It starts below the calling script's output and preserves earlier console output.
+
+Each cue heading uses a format such as `🕒  1: 01 ➜ 03:`. Numbers are right
+aligned to the widest cue number in the file and displayed faintly. The preview
+removes leading `00:` segments and trailing fractional zeros only when *every*
+timestamp permits the same removal. It uses decimal points rather than commas.
+The SRT file retains its original timestamps. Start times use subdued green and
+end times use subdued orange. A microphone marker precedes displayed lyrics. Empty
+timed cues retain their heading.
+PAFPlayer adds columns only when a complete block fits; if the whole subtitle
+cannot fit at once, it changes pages at cue boundaries. A cue too tall for the
+available panel is never split into the player rows—the raw panel is disabled
+with a message asking for a wider or taller terminal.
+
+During playback, the active cue changes from muted grey to bright color from
+left to right using green, including the fractional leading character. Completed
+cues repaint fully when playback moves on. This uses the same
+millisecond-quantized playback timestamp as console karaoke and the progress
+bar; it does not run a second lyric clock. `--use_lrc` and `--use_txt` are
+rejected when raw-SRT highlighting is requested.
 
 Use `PAFPlayer.py --simple --use_lrc FILE AUDIO`, `--use_srt FILE AUDIO`, or
 `--use_txt FILE AUDIO` to preview a supplied lyric file without changing the
@@ -92,6 +353,9 @@ return to normal lyric lookup.
 console history, does not clear the screen, does not replace the console title,
 does not render the startup title splash or normal PAFPlayer playback title/header, and disables the
 heavier art, web, now-playing, and visualizer surfaces.
+The HUD begins at the rows reserved from the live cursor after launcher output.
+On Windows it uses the current console viewport, so an inherited `LINES`
+setting cannot move the preview into earlier script output.
 It also bypasses the loose-script self-install screen, so launching a loose
 copy with `--simple` does not print an installer title or clear the console.
 Batch launchers may set `PAFPLAYER_SIMPLE=1` when command-line expansion could
@@ -101,6 +365,29 @@ surface, regardless of saved artwork/visualizer settings, including the
 pre-play opening-art render.
 The normal `PAFplayer V… • filename` playback HUD title/control line is also
 hidden in simple mode.
+
+The Q menu heading pulses every half second, including during inline previews.
+Use Q to enqueue, H to search history, ! to quit, and Esc to cancel. When playback
+ends or is quit, the final Done line replaces the reserved playback area and
+erases the remaining screen below it.
+
+### Visualizer commands and restoring defaults
+
+`#high`, `#vhigh`, `#hi`, and `#vhi` enable **Auto-set to tallest**, using the same
+saved setting as the web configuration checkbox. The console visualizer then
+uses the available height and adapts when the terminal changes size.
+
+Enter `#restore` to choose a default to restore. The prompt stays open until you
+submit or cancel. Type a prefix to see its completion in dark grey. For example,
+type `p` for `palette`, press Tab to complete the word, and press Enter to restore
+the current default console palette. Enter also accepts the suggested completion
+directly. Esc cancels. Direct commands such as `#restore palette` also work.
+
+Choices include palette, visualizer style, visualizer treatment, processing,
+granularity, karaoke style, karaoke treatment, Emojimaxx, persistence, frequency
+warp, and all mode defaults. These use the existing default and undo controls.
+Alt+F1 undoes the last restore. Restoring granularity or all modes retains the
+existing confirmation for that change.
 
 ## Private Python runtime
 
@@ -437,6 +724,13 @@ completed V746 cache can still be loaded offline for compatibility.
 
 ## Download storage and legacy helper cleanup
 
+Disposable playback caches live under `%TEMP%\PAFPlayer\runtime-cache\<installation-id>`.
+The first playback with V781 looks for `runtime/cache` beside the active player
+and moves its contents automatically. If a cache already exists at the new
+location, migration preserves both copies of any file with a conflicting name.
+Windows can clear these cached files as part of temp cleanup. PAFPlayer
+regenerates them as needed.
+
 Automatic application-support downloads now live under `PAFPlayer/runtime/`:
 Claire helpers in `runtime/clairecjs_utils/`, FFmpeg in `runtime/support/ffmpeg/`,
 lock-screen installation payloads in `runtime/downloads/LockScreenInstaller/`,
@@ -471,7 +765,9 @@ screen settings. Windows controls the visible paint cadence.
 Ctrl+C and Ctrl+Break in `--simple` (or `--light`) stop playback without homing or
 clearing the screen, resetting the cursor color, or replacing the inline display
 with a full-screen reset. The cursor and current text rendition are restored for
-the shell. Simple-mode interruption unwinds through cleanup.
+the shell. Simple-mode interruption unwinds through cleanup, releases its audio
+focus leases, and resumes a main player that the preview had paused. A main
+player that was already paused stays paused.
 
 Startup status rows share a colon column directly after the web-server port
 label (for example `666:`). MonkeyMote and playlist-resume rows use that same
@@ -560,9 +856,9 @@ After printing `Playback stopped.`, the Ctrl+C handler emits ANSI erase-to-end-o
 
 ### V761: faster preview startup
 
-Metadata and edge-silence analysis now survive process restarts in `runtime/cache/track-analysis`, keyed by the audio file identity, size, timestamps, analysis parameters and tool version. Unchanged preview files can reuse analysis while changes invalidate it. Failed scans are not persisted. Original files and trim/gain settings are unchanged.
+Metadata and edge-silence analysis survive process restarts in the runtime cache's `track-analysis` directory, keyed by the audio file identity, size, timestamps, analysis parameters and tool version. Unchanged preview files can reuse analysis while changes invalidate it. Failed scans are not persisted.
 
-Isolated audio workers reuse compiled player code under `runtime/cache/worker-code`, keyed by source contents and Python bytecode version. Workers retain the real script path, isolated process and normal command/status protocol. Missing/unreadable caches fall back to source startup. Entries are immutable; no existing cache files are replaced or deleted. Cold first-use analysis still takes time.
+Isolated audio workers reuse compiled player code in the runtime cache's `worker-code` directory, keyed by source contents and Python bytecode version. Workers retain the real script path, isolated process and normal command/status protocol. Missing or unreadable caches fall back to source startup. The cache builds new entries only. Cold first-use analysis still takes time.
 
 
 ### V764: keep one visible gap after circled lyric numbers

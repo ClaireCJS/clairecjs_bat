@@ -133,6 +133,9 @@ rem Set filemask to match audio files:
         iff not defined filemask_audio then
                 set FILEMASK_AUDIO=*.mp3;*.wav;*.rm;*.voc;*.au;*.mid;*.stm;*.mod;*.vqf;*.ogg;*.mpc;*.wma;*.mp4;*.flac;*.snd;*.aac;*.opus;*.ac3
         endiff
+iff not defined filemask_vocal then
+                set FILEMASK_VOCAL=*.mp3;*.wav;*.rm;*.voc;*.au;*.vqf;*.ogg;*.mpc;*.wma;*.mp4;*.flac;*.snd;*.aac;*.opus;*.ac3;*.ra;*.dtshd;*.m4a;*.aif
+        endiff
 
 
 rem Delete previous dumps, which in certain edge cases can get as large as 300GB in 12 hours of WhisperFasterXXL runtime:
@@ -696,7 +699,7 @@ REM if our input MP3/FLAC/audio file doesn’t exist, we have problems:
 
 REM We also need to validate the extension of our input file, which can’t just be anything, but must be a transcribeable extension. Otherwise, we try to transcribe MIDI files.
 rem GOATGOATGOAT not sure which approach to use:
-        call validate-file-extension "%INPUT_FILE%" %FILEMASK_AUDIO% 
+        call validate-file-extension "%INPUT_FILE%" %FILEMASK_VOCAL% 
         rem  validate-file-extension "%INPUT_FILE%" %TRANSCRIBER_VALID_EXTENSIONS%
         rem  for %%TmpExt in (%TRANSCRIBER_VALID_EXTENSIONS%) echo Checking to see if "%INPUT_FILE%" extension of %@EXT["%INPUT_FILE%"] is "%tmpExt"
 
@@ -1346,7 +1349,7 @@ REM Backup any existing SRT file, and ask if we are sure we want to generate AI 
                 unset /q ADDITIONAL_OPTIONS_MEANINGS
                                                                                                                         
                 iff "%LYRICLESSNESS_STATUS%" != "APPROVED" then
-                        set ADDITIONAL_OPTIONS_TEXT= [%ansi_color_bright_green%P%ansi_color_prompt%=Play,%ansi_color_bright_green%L%ansi_color_prompt%=mark lyricless%underline_on%ness%underline_off%,%ansi_color_bright_green%I%ansi_color_prompt%=Instr,%ansi_color_bright_green%K%ansi_color_prompt%=skip,%ansi_color_bright_green%$%ansi_color_prompt%=get lyrics,%ansi_color_bright_green%U%ansi_color_prompt%=mark as Untranscribeable/failed]
+                        set ADDITIONAL_OPTIONS_TEXT= [%ansi_color_bright_green%P%ansi_color_prompt%lay,%ansi_color_bright_green%L%ansi_color_prompt%yricless%underline_on%ness%underline_off%,%ansi_color_bright_green%I%ansi_color_prompt%nstr,s%ansi_color_bright_green%K%ansi_color_prompt%ip,%ansi_color_bright_green%$%ansi_color_prompt%=lyrics,%ansi_color_bright_green%U%ansi_color_prompt%ntranscribeable]
                         set ADDITIONAL_OPTIONS_LETTERS=E$IKLPSUT1
                         set ADDITIONAL_OPTIONS_MEANINGS=G:re-probe,L:Mark_as_lyricless!,Q:enQueue_in_winamp,P:play_the_file,I:mark_as_instrumental,U:mark_as_untranscribeable,S:mark_as_sound_effect,K:skip,E:edit_lyrics,T:delete_file(s),1:start_from_the_top,$:get_lyrics
                 else
@@ -2343,10 +2346,10 @@ rem Full-endeavor success message:
                                                 call review-file -stU -wh -ins "%SRT_FILE%"              
 
                                                 unset /q HELD_ANSWER_1922
+                                                rem but THIS spawned madness but then i decided a second time this is what i wanted 🤷‍♀️:
+                                                goto /i final_edit_karaoke_askyn
                                                 rem this didn’t seem to do what we wanted:
                                                 goto /i ask_about_karaoke_edit                                                
-                                                rem but THIS spawned madness:
-                                                goto /i final_edit_karaoke_askyn
                                         endiff
                                 rem “I”:
                                         set ANSWER=%HELD_ANSWER_1922%

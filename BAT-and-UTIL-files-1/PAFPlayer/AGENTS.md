@@ -66,6 +66,14 @@ existing tests, syntax checks, and single-file bundle/source parity checks.
 Do not declare a release complete until its source, documentation, and release
 copy agree.
 
+Before each release, review `tests/runs/` and move completed, disposable runs
+and staging output to `archive/tests/runs/`. Preserve both entries on a name
+collision. Leave in-progress runs in place until they finish.
+Keep current test code under `tests/`, reusable inputs under
+`tests/fixtures/`, and reports worth keeping under `tests/reports/`.
+If a test reads an artifact from a completed run, first preserve it as a fixture
+and update the test to use it.
+
 ## Single-file distribution goal
 
 Keep the runnable Windows player self-contained in `PAFPlayer.py` as far as
@@ -101,7 +109,7 @@ them; its source and builder belong in subfolders.
 
 ## Runtime download storage
 
-The user's November 24 instruction supersedes the older autodownloaded-folder
+Since V781, disposable playback caches live under the system temp directory at`PAFPlayer/runtime-cache/<installation-id>`. Detect and migrate the former`runtime/cache` directory without overwriting collisions. The app-privatePython distribution and application-support downloads use the rules below.The user's November 24 instruction supersedes the older autodownloaded-folder
 rule for PAFPlayer: put all automatic application-support downloads under
 `PAFPlayer/runtime/`. Claire helper copies live in `runtime/clairecjs_utils/`;
 other support files, installer payloads, and default model downloads belong in

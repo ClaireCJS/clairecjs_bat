@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest import mock
 sys.dont_write_bytecode=True
 ROOT=Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(ROOT));cache=ROOT/'tests/v486-temp';cache.mkdir(exist_ok=True);tempfile.tempdir=str(cache)
+sys.path.insert(0,str(ROOT));cache=ROOT/'tests/runs/v486-temp';cache.mkdir(parents=True, exist_ok=True);tempfile.tempdir=str(cache)
 import PAFPlayer as p
 BASE=ROOT/'releases/PAFPlayer_v485_artwork_fps_and_responsive_bass.py'
 tree=ast.parse(BASE.read_text(encoding='utf-8-sig'))

@@ -1,5 +1,89 @@
 # Clips4Sale preview downloader
 
+Version 0.12.5 fixes picture pages that previously saved FetLife's generic logo
+under every photo name. Picture selection now uses images on the item page,
+rejects the known logo, and rechecks the affected cached entries on the next
+run. After a correct replacement is saved, its old logo copy is sent to the
+Recycle Bin. Videos are always muted while the browser seeks and plays short
+segments totaling about 4–11% of each video's measured duration, with occasional
+smaller or larger totals. The wait remains visible in the progress panel.
+
+Version 0.12.4 lets a FetLife profile URL run both media galleries. A Pictures
+gallery URL downloads pictures only, then asks whether to run Videos; a Videos
+gallery URL downloads videos only, then asks whether to run Pictures. The
+follow-up defaults to No, and its prompt appears after the progress panel is
+released. Video discovery now checks player network responses and already-loaded
+page/player JSON as well as page elements. It can briefly play a video muted to
+reveal its source, then pauses it, and saves direct files or
+ordinary HLS/DASH streams with FFmpeg. Saved videos are checked with ffprobe.
+Unavailable or protected streams remain errors. Audio support is tracked in
+`docs/TODO.md`.
+
+Version 0.12.2 accepts an individual Clips4Sale clip page URL. It opens only
+that clip, saves its preview and companion media with the usual studio and
+primary-category filename, and gives the clip its own resume/history scope.
+It does not scan the studio listing. For example:
+
+```text
+C:\BAT\clips4sale_downloader.bat https://www.clips4sale.com/studio/123456/789012/clip-title
+```
+
+FetLife vanity profile URLs such as `https://fetlife.com/Pineapple_June` also
+work: the browser opens that profile, then its pictures and videos galleries.
+Vanity gallery and individual item URLs are accepted as well.
+
+Version 0.12.3 removes the member-ID prerequisite for vanity profiles. The
+downloader now uses the supplied username to open its pictures and videos
+galleries and accepts item links under that username. A numeric member ID is
+used only if the gallery itself exposes one. An empty scan is reported as an
+error instead of silently claiming a completed download.
+
+## FetLife account mode (v0.12.0)
+
+Version 0.12.1 also accepts an individual video link such as
+`https://fetlife.com/users/123456/videos/789012`. It downloads only that video,
+skipping both gallery scans. An individual picture link similarly selects only
+that picture. The same destination confirmation, filename rules, and verified
+history still apply.
+
+Pass an HTTPS member profile to download both pictures and videos visible to
+your logged-in account. A pictures or videos gallery URL selects just that
+gallery, followed by an optional prompt for the other:
+
+```text
+C:\BAT\clips4sale_downloader.bat https://fetlife.com/users/123456/pictures
+```
+
+The first run opens a dedicated, reusable FetLife browser profile under
+`%APPDATA%\Clips4SaleDownloader\fetlife-browser-profile`. Log in there once if
+prompted. This does not attach to or close an unrelated existing browser.
+Only media accessible in that session is included. The downloader scrolls each
+gallery to a stable bottom, visits items in shuffled batches with up to 15
+successive Next links. It spaces picture visits by 1.2–4 seconds and video
+visits by 1.2–4 seconds, with occasional extra 1–5 second pauses. The waits
+have a visible countdown. It stops on a rate-limit response. The browser also
+seeks through each successfully downloaded video and plays a muted random share
+of its duration, usually 4–11%.
+
+When `PRN1\accounts` exists, its `username@fetlife` subfolder is the first
+destination choice. Otherwise `M:\p\accounts\username@fetlife` is first when
+`M:\p\accounts` exists. Both existing roots are offered, followed by a current
+folder choice and an option to enter another path. You must confirm a numbered
+choice. Saved names use `username@fetlife_YYYYMMDDHHMM_id_title.ext` for
+pictures and `username@fetlife_video_YYYYMMDDHHMM_id_title.ext` for videos.
+The page's posted time is used when available; otherwise the save time is used.
+Extensions follow the actual media response. Separate rainbow progress bars
+track pictures and videos. An append-only, portable ledger at
+`private\history\fetlife-downloads.jsonl` records each verified item and lets
+interrupted runs skip intact downloads. FetLife mode saves direct images and
+videos exposed by the page and ordinary HLS/DASH video streams. FFmpeg and
+ffprobe are required for streamed videos. Inaccessible or protected sources are
+reported as errors.
+
+`--max-clips N` limits the number of items per gallery for a small trial run.
+`--profile-dir` selects an alternate reusable browser profile for a separate
+FetLife login. The FetLife mode uses `--output` as another destination choice.
+
 Version 0.11.6 automatically runs the redundant-video quality review after the
 entire selected download queue finishes, before returning to the command line.
 Each destination actually used by a completed job is scanned once, even when

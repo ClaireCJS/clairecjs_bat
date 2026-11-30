@@ -1,1 +1,11 @@
-All checklist entries completed in V775. See releases/PAFPlayer_v775_emojimax_review_list.md.
+--one more
+
+--hi
+--bud
+
+change walking emojimaxx to have ’ing’ after it.  For all emojimaxx where an emojimax for X and Xing exists, X should be the emoji, and Xing should be the emoji plus ’ing’ after. Same with past tense but ’ed’.
+
+--distributed
+
+
+--screaming

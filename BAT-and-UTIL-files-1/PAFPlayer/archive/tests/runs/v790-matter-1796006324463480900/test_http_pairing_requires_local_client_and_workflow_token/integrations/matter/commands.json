@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "external_commands_enabled": false,
+  "endpoints": [
+    {"id":"playback","name":"PAF Playback","kind":"switch","on":"play","off":"pause","state":"playing"},
+    {"id":"volume","name":"PAF Volume","kind":"level","device":"speaker","command":"volume","on":"unmute","off":"mute","state":"volume"},
+    {"id":"next","name":"PAF Next","kind":"momentary","on":"next"},
+    {"id":"previous","name":"PAF Previous","kind":"momentary","on":"previous"},
+    {"id":"stop","name":"PAF Stop","kind":"momentary","on":"stop"},
+    {"id":"toggle","name":"PAF Toggle","kind":"momentary","on":"toggle"},
+    {"id":"shuffle","name":"PAF Shuffle","kind":"switch","on":"shuffle_on","off":"shuffle_off","state":"shuffle"},
+    {"id":"mute","name":"PAF Mute","kind":"switch","on":"mute","off":"unmute","state":"muted"},
+    {"id":"louder","name":"PAF Louder","kind":"momentary","on":"volume_up"},
+    {"id":"quieter","name":"PAF Quieter","kind":"momentary","on":"volume_down"},
+    {"id":"favorite","name":"PAF Favorite","kind":"switch","on":"favorite_on","off":"favorite_off","state":"favorite"},
+    {"id":"rating","name":"PAF Rating","kind":"level","command":"rating","on":"rating_full","off":"rating_clear","state":"rating"}
+  ],
+  "external_commands": {}
+}

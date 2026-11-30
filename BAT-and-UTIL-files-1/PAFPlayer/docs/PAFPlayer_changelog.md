@@ -1,5 +1,69 @@
 # PAFPlayer changelog
 
+## V791 — November 30, 2026
+
+When the background lyrics monitor detects a changed SRT on disk, carry the
+new SRT text with the parsed cues. The playback owner now rebuilds the inline
+raw-SRT preview from that same text, reflows the compact panel when needed,
+and force-renders it immediately alongside the existing karaoke/artwork/web
+timeline refresh.
+[Release notes](../releases/PAFPlayer_v791_live_srt_preview_refresh.md).
+
+## V790 — November 29, 2026
+
+Add optional experimental Matter smart-home integration using pinned Matter.js
+and a checksum-verified portable Node runtime. Add a local Matter configuration
+tab, private commissioning/storage, native Speaker volume/mute, virtual playback
+and song-preference endpoints, authenticated CLI handoff, lifecycle management,
+allowlisted custom commands, and BAT helpers. Document Google's development and
+certification restrictions and the remaining real-controller testing.
+[Release notes](../releases/PAFPlayer_v790_optional_portable_matter.md).
+
+## V789 — November 29, 2026
+
+Align raw SRT cue numbers, display them with ANSI faint, use the `➜` arrow,
+and shorten timestamps consistently across the entire file without changing the
+SRT. Let a Ctrl+Break-stopped `--simple` preview finish releasing its pause
+leases so the previously playing main instance resumes. [Release notes](../releases/PAFPlayer_v789_aligned_compact_timestamps_and_preview_exit.md).
+
+## V788 — November 29, 2026
+
+Hide `#` source comments in the raw SRT preview. Put each cue's timestamp and
+lyric on the same row when they fit, and distribute short cues across columns
+so the simple-mode panel reserves less height. [Release notes](../releases/PAFPlayer_v788_one_line_subtitle_columns.md).
+
+## V787 — November 29, 2026
+
+Keep raw subtitles in compact inline columns with at most 12 panel rows,
+preserving the calling script output above playback. Combine each cue number
+and timestamps into one heading with a single clock and a trailing colon.
+Retain headings for empty timed cues. [Release notes](../releases/PAFPlayer_v787_compact_inline_subtitle_columns.md).
+
+## V786 — November 29, 2026
+
+Pulse the Q menu heading and erase the remaining playback area below the final
+Done line on quit. Cap raw SRT columns at 48 cells, distinguish start and end
+timestamps, add clock and microphone markers, and finish lyric highlighting in
+green. Add `#high`, `#vhigh`, `#hi`, and `#vhi` for automatic tallest visualizer
+height. Add persistent `#restore` prefix completion with Tab and Enter, using
+the existing saved defaults and undo. [Release notes](../releases/PAFPlayer_v786_console_prompts_and_columns.md).
+
+## V784 — November 29, 2026
+
+Add `--raw-srt-highlighting`, an inline `--simple` raw-subtitle panel that packs complete number/timestamp/content cue blocks into columns without orphans. Highlight the active cue from left to right using the same timestamp as playback, and page only at complete cue boundaries when needed. [Release notes](../releases/PAFPlayer_v784_raw_srt_highlighting_release_notes.md).
+
+## V783 — November 29, 2026
+
+Open SRT files with zero-length or reversed cues for repair. Flag the invalid ends, show cue numbers, and select the first affected cue. Save validates every cue before writing or choosing a destination. [Release notes](../releases/PAFPlayer_v783_srt_cue_repair.md).
+
+## V782 — November 29, 2026
+
+Anchor the `--simple` and `--light` HUD to the rows actually reserved below the calling script. Use the live Windows cursor and viewport for positioning. After a resize, reserve fresh space before painting again. [Release notes](../releases/PAFPlayer_v782_inline_preview_anchor.md).
+
+## V781 — November 28, 2026
+
+Store generated track analysis, reversed audio, and compiled playback workers under the system temp directory. Migrate each installation's existing `runtime/cache` on first use, preserving any filename collisions. [Release notes](../releases/PAFPlayer_v781_temp_runtime_cache.md).
+
 ## V780 — November 28, 2026
 
 Bundle signed Windows companion V532. Advance the elapsed counter locally from fractional playback samples while loopback reads are pending, and explicitly publish to a single current Windows tile. Upgrade the companion and restart the player to load both parts. [Release notes](../releases/PAFPlayer_v780_lockscreen_timer.md).
