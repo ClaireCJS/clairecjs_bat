@@ -256,6 +256,14 @@ class LogicTests(unittest.TestCase):
         self.assertEqual([c.id for c in selected], ["2", "3", "4"])
         self.assertEqual(len(skipped), 1)
         self.assertEqual(d.clean_title("Example (1080p) - MP4"), "Example")
+        self.assertEqual(d.clean_title("Example - SD Version"), "Example")
+        self.assertEqual(d.title_key("Example - SD Version"), d.title_key("Example"))
+        self.assertEqual(d.title_key("Example - HD Version"), d.title_key("Example"))
+        self.assertEqual(d.title_key("Example [MOV Format]"), d.title_key("Example"))
+        self.assertEqual(d.title_key("Example [MP4 Format]"), d.title_key("Example"))
+        self.assertEqual(d.title_key("Example - Mobile Version"), d.title_key("Example"))
+        self.assertLess(d.quality_score({"title": "Example Mobile Version"}),
+                        d.quality_score({"title": "Example HD Version"}))
         self.assertEqual(d.quality_score({"screen_size": "1920x1080", "title": "Incorrect 4K"})[0], 1080)
 
     def test_category_prefix_table_and_full_studio_category_names(self):

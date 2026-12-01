@@ -130,15 +130,18 @@ rem Manually-selected copies from locations other than C:\BAT\ ——— Step #1
                 set PRIMARY_AUTOEXEC_BAT=%BAT%\%MACHINENAME_SCRIPT_AND_DROPBOX_AUTHORITY%\autoexec.btm
                 set        COLORTOOL_EXE=%UTIL%\ColorTool\ColorTool.exe
                 set        SOUNDS_FOLDER=%BAT%\sounds
-        rem Set vars for files & folders in subfolders that we want to publish of stuff I crated myself:               
-                set                   DIVIDERS_FOLDER=%BAT%\dividers
-                set                    SAMPLES_FOLDER=%BAT%\samples
+        rem Set vars for files & folders in subfolders that we want to publish of stuff I created myself: documentation / sample folders:
                 set                       DOCS_FOLDER=%BAT%\docs
+                set                    SAMPLES_FOLDER=%BAT%\samples
+
+        rem Set vars for files & folders in subfolders that we want to publish of stuff I crated myself: Individual projects’ folders:
+                set                   DIVIDERS_FOLDER=%BAT%\dividers
                 set                  PAFPLAYER_FOLDER=%UTIL%\PAFPlayer
                 set          AUDIT_MUSIC_BATCH_FOLDER=%BAT%\audit_music_batch
                 set      CLIPS4SALE_DOWNLOADER_FOLDER=%BAT%\clips4sale_downloader
                 set IMAGE_CAPTION_GENDER_FIXER_FOLDER=%BAT%\image_caption_gender_fixer
                 set               AcidWarp2030_FOLDER=%UTIL2%\AcidWarp2030
+                set               FL_INBOX_MON_FOLDER=%UTIL2%\fetlife_inbox_monitor
 
 rem Synchronize BAt documentation:
         call sync-bat-documentation.bat
@@ -188,6 +191,8 @@ rem Manually-selected files from locations other than C:\BAT\ ——— Step #3 
                         if isdir "%AUDIT_MUSIC_BATCH_FOLDER%"           %copy_S%  /E  %AUDIT_MUSIC_BATCH_FOLDER%           %TARGET_MAIN%\audit_music_batch
                         if isdir "%CLIPS4SALE_DOWNLOADER_FOLDER%"       %copy_S%  /E  %CLIPS4SALE_DOWNLOADER_FOLDER%       %TARGET_MAIN%\clips4sale_downloader
                         if isdir "%IMAGE_CAPTION_GENDER_FIXER_FOLDER%"  %copy_S%  /E  %IMAGE_CAPTION_GENDER_FIXER_FOLDER%  %TARGET_MAIN%\image_caption_gender_fixer
+                        if isdir "%FL_INBOX_MON_FOLDER%"                %copy_S%  /E  %FL_INBOX_MON_FOLDER%                %TARGET_MAIN%\fetlife_inbox_monitor
+
 
                 rem Subfolders that need to be copied once: pieces/artifacts:
                         if isdir "%SOUNDS_FOLDER%"    %copy_S%  /E  %SOUNDS_FOLDER%    %TARGET_MAIN%\sounds

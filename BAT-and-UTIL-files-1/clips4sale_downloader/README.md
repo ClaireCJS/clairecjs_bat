@@ -1,5 +1,33 @@
 # Clips4Sale preview downloader
 
+The project root also contains [fetlife_inbox_monitor.py](fetlife_inbox_monitor.py).
+It performs read-only checks of the logged-in FetLife inbox, remembers seen
+conversation links in AppData, and reports new items. Run it once with
+`fetlife_inbox_monitor.py --once` or poll every five minutes with
+`fetlife_inbox_monitor.py --interval 300`. It never sends, deletes, marks, or
+replies to messages.
+
+Version 0.13.3 adds quality-edition patterns found in the existing target
+store: `[MOV Format]`, `[MP4 Format]`, and `Mobile Version`. These now group
+with plain-title copies; the actual quality ranking chooses the better file.
+Content-changing labels such as `Full Length Version`, `Non Racial Version`,
+and named editions remain distinct.
+
+Version 0.13.2 treats suffixes such as `SD Version`, `HD Version`, and
+`1080p Version` as quality labels. They now group with both each other and a
+plain-title higher-quality edition during listing selection and local redundant
+video review; the highest quality is preferred.
+
+Version 0.13.1 adds a compact ETA to the fixed progress row, shortens the
+displayed version prefix, removes doubled spaces, and labels the total as
+Studio or Category instead of the ambiguous Global label. FetLife title
+delimiters now consistently use ` - ` before the actual title text.
+
+Version 0.13.0 preserves entered requeue order (`8,4` runs 8 before 4) and
+asks for one confirmed destination before starting a multi-job resume. That
+folder is passed to every child job, including FetLife, so no later job waits
+for an unattended folder prompt.
+
 Version 0.12.9 distinguishes jobs added with `--enqueue` as “queued for later”
 from jobs actively reserved by another downloader instance. Resuming a queued
 FetLife URL now routes back into FetLife mode instead of the Clips4Sale parser.

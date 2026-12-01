@@ -83,7 +83,7 @@ void ansiLogo(Screen &s,int x,int y,int scale,WORD color){
     }
 }
 }
-int runAnsiWarp(int decade,int nits,double interval,int hold){
+int runAnsiWarp(int decade,int nits,double interval,int hold,bool tryFullscreen){
     HANDLE out=GetStdHandle(STD_OUTPUT_HANDLE),in=GetStdHandle(STD_INPUT_HANDLE);
     DWORD mode=0;
     if(!GetConsoleMode(out,&mode)||!GetConsoleMode(in,&mode)){
@@ -92,6 +92,11 @@ int runAnsiWarp(int decade,int nits,double interval,int hold){
     }
     Screen screen(out,in);
     if(screen.buffer==INVALID_HANDLE_VALUE){writePlain(out,L"Could not create ANSiWarp console screen.\r\n");return 2;}
+    if(tryFullscreen){
+        if(!SetConsoleDisplayMode(screen.buffer,CONSOLE_FULLSCREEN_MODE,nullptr))
+            if(HWND window=GetConsoleWindow())ShowWindow(window,SW_SHOWMAXIMIZED);
+        screen.resize();
+    }
     SetConsoleMode(in,(screen.inputMode|ENABLE_WINDOW_INPUT|ENABLE_MOUSE_INPUT|ENABLE_EXTENDED_FLAGS|ENABLE_PROCESSED_INPUT)&
                         ~(ENABLE_QUICK_EDIT_MODE|ENABLE_VIRTUAL_TERMINAL_INPUT));
     AnsiSignals signals;

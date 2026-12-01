@@ -1,5 +1,9 @@
 # AcidWarp 2030 changelog
 
+## 1.14.0
+
+The tray and surface menus can launch a separate ANSiWarp session in a new fullscreen Windows Terminal window. When Terminal is unavailable, ANSiWarp opens in a maximized console and requests fullscreen where supported. The current graphical decade carries over. [Release notes](../releases/AcidWarp2030_v1.14.0_notes.md).
+
 ## 1.13.0
 
 Nits changes now show the Windows-reported maximum on each monitor's own view; the Output information menu also lists it. Adds an opt-in experimental vivid treatment for grayscale palettes in modern decades, toggled by V or the tray/surface menu. The 1990s path stays original. [Release notes](../releases/AcidWarp2030_v1.13.0_notes.md).

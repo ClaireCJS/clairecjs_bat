@@ -48,7 +48,7 @@ enum Action
     ShorterHold, CycleDecade, ToggleTen, CompareTen, KeyHelp, PatternInfo, FpsHud, LowerCap, RaiseCap, ForwardPalette, BackPalette, Favorite, SaveFavorite, ToggleEnhanced, CompareEnhanced, Gradient,
     DifferentScreens, SameScreens, SpanScreens, WarpLeft, WarpRight, WarpUp, WarpDown, WarpGrow, WarpShrink, WarpReset, SavePaletteSpeed, SavePatternDuration, SaveSpanCenter, ToggleMultiFullscreen, PreviousPattern, TransitionSettings,
     Nits600, Nits1500, Nits3000, Cap30, Cap60, Cap120, Cap144, Cap165, Cap240, Cap360, Cap500,
-    Era1990, Era2000, Era2010, Era2020, Era2030, ToggleVivid
+    Era1990, Era2000, Era2010, Era2020, Era2030, ToggleVivid, LaunchAnsi
 };
 struct View
 {
@@ -60,18 +60,19 @@ struct View
 struct Request
 {
     int era = -1, place = -1, defaultEra = -1, defaultFull = -1, action = 0, nits = -1, defaultNits = -1;
-    bool status = false, help = false, ansi = false;
+    bool status = false, help = false, ansi = false, ansiFullscreen = false;
     std::wstring readyEvent;
     bool defaultsOnly() const
     {
         return (defaultEra >= 0 || defaultFull >= 0 || defaultNits >= 0) && place < 0 && era < 0 && nits < 0 && !action && !status;
     }
 };
-static const wchar_t *help = LR"(AcidWarp 2030 1.13.0
+static const wchar_t *help = LR"(AcidWarp 2030 1.14.0
 
 COMMAND LINE
   AcidWarp2030.exe --mode 1990s|2000s|2010s|2020s|2030s
   --ansi                        ANSiWarp: interactive terminal-only AcidWarp
+  Tray / surface menu: Launch ANSiWarp in a new fullscreen terminal
   --windowed / --fullscreen / --wallpaper
   --switch-to-fullscreen
   --nits 1500                    Request HDR peak; output maps to display-reported limit
@@ -95,7 +96,7 @@ DISPLAY AND COLOR
   Ctrl+Alt+T     Original left / enhanced right; drag the divider
   F4 / F5        Preset, resolution, bit depth and HDR / measured FPS
   [ / ]          Lower / raise frame cap by 10 FPS (higher than 120 by choice)
-  Right-click    Open decade, nits, frame-cap and other controls
+  Right-click    Open decade, nits, ANSiWarp and other controls
 
 PATTERNS AND PALETTES
   Space / N      Fade to the next pattern (configured transition length)
@@ -161,6 +162,7 @@ Request parse(const wchar_t *line)
             if(s==L"--nits") r.nits=n; else r.defaultNits=n;
         }
         else if(s==L"--ansi") r.ansi=true;
+        else if(s==L"--internal-ansi-fullscreen") r.ansiFullscreen=true;
         else if(s==L"--internal-worker") r.readyEvent=value();
         else if (s == L"--mode")
             r.era = eraValue(value());
@@ -194,7 +196,8 @@ Request parse(const wchar_t *line)
         else
             { r.help = true; break; }
     }
-    if(r.ansi&&(r.status||r.action||r.place>=0||r.defaultEra>=0||r.defaultFull>=0||r.defaultNits>=0||!r.readyEvent.empty()))
+    if((r.ansiFullscreen&&!r.ansi)||
+       (r.ansi&&(r.status||r.action||r.place>=0||r.defaultEra>=0||r.defaultFull>=0||r.defaultNits>=0||!r.readyEvent.empty())))
         throw std::runtime_error("--ansi accepts --mode and --nits; run GUI control/default commands separately");
     return r;
 }
@@ -466,6 +469,35 @@ void changePlace(Place target)
         SetForegroundWindow(mainWin);
 }
 int monitorCount();
+// Launch a separate terminal session without disturbing the GUI singleton.
+bool launchAnsiWarp(){
+    wchar_t path[32768]{};
+    DWORD length=GetModuleFileNameW(nullptr,path,32768);
+    if(!length||length>=32768)throw std::runtime_error("Could not locate AcidWarp2030.exe");
+    std::wstring exe(path),directory=exe.substr(0,exe.find_last_of(L"\\/"));
+    std::wstring era=std::to_wstring(1990+10*scene->decade)+L"s";
+    auto start=[&](const wchar_t *application,std::wstring command,DWORD flags,WORD show){
+        STARTUPINFOW startup{};startup.cb=sizeof(startup);
+        startup.dwFlags=STARTF_USESHOWWINDOW;startup.wShowWindow=show;
+        PROCESS_INFORMATION process{};
+        if(!CreateProcessW(application,command.data(),nullptr,nullptr,FALSE,flags,nullptr,directory.c_str(),&startup,&process))
+            return false;
+        CloseHandle(process.hThread);CloseHandle(process.hProcess);
+        return true;
+    };
+    wchar_t terminal[32768]{};
+    DWORD found=SearchPathW(nullptr,L"wt.exe",nullptr,32768,terminal,nullptr);
+    if(found&&found<32768){
+        std::wstring wt(terminal);
+        std::wstring line=L"\""+wt+L"\" -w new -F nt --title \"ANSiWarp\" -d \""+directory+
+            L"\" \""+exe+L"\" --ansi --mode "+era;
+        if(start(wt.c_str(),line,0,SW_SHOW))return true;
+    }
+    std::wstring line=L"\""+exe+L"\" --ansi --mode "+era+L" --internal-ansi-fullscreen";
+    if(!start(exe.c_str(),line,CREATE_NEW_CONSOLE,SW_SHOWMAXIMIZED))
+        throw std::runtime_error("Could not launch a separate ANSiWarp console: "+std::to_string(GetLastError()));
+    return false;
+}
 void action(int id)
 {
     switch (id)
@@ -474,6 +506,7 @@ void action(int id)
         if(monitorCount()<2)break;
         layout=Layout(id-DifferentScreens);loadGeometry();persistGeometry();makeViews();break;
     case TransitionSettings:showTransitionSettings();break;
+    case LaunchAnsi:launchAnsiWarp();break;
     case SavePatternDuration:
         options().update({{"Animation","PatternHoldSeconds",scene->holdLength.text()}});break;
     case SaveSpanCenter:{
@@ -604,6 +637,7 @@ void action(int id)
     case Classic: case Modern: message=scene->modern?L"Switching to 2030s behavior":L"Switching to 1990s behavior"; break;
     case Windowed: message=L"Windowed"; break; case Fullscreen: message=L"Fullscreen"; break; case Wallpaper: message=L"Desktop wallpaper"; break;
     case Pause: message=L"Paused"; break; case Resume: message=L"Resumed"; break;
+    case LaunchAnsi:message=L"Launching ANSiWarp";break;
     case CycleDecade:case Era1990:case Era2000:case Era2010:case Era2020:case Era2030:
         message=std::to_wstring(1990+10*scene->decade)+L"s mode"; break;
     case Nits600:case Nits1500:case Nits3000:message=L"HDR peak target: "+std::to_wstring(scene->nits)+L" nits";break;
@@ -767,6 +801,7 @@ void menu()
     item(overlays,KeyHelp,L"Keyboard summary",scene->helpVisible);
     item(overlays,PatternInfo,L"Preset, resolution, color and pattern (F4)",scene->infoVisible);
     item(overlays,FpsHud,L"Frames per second",scene->fpsVisible);
+    item(root,LaunchAnsi,L"Launch ANSiWarp (fullscreen terminal)");
     item(root,scene->paused?Resume:Pause,scene->paused?L"Resume":L"Pause");
     item(root,Quit,L"Quit");
     POINT p;GetCursorPos(&p);SetForegroundWindow(control);
@@ -1031,7 +1066,7 @@ int runApplication()
             const int decades[]={0,4,1,2,3};
             return runAnsiWarp(decades[std::clamp(initial,0,4)],r.nits>=0?r.nits:readValue(L"PeakNits",1500),
                 options().number("Animation","PaletteStepMilliseconds",Scene::originalInterval*1000,5,1000)/1000,
-                int(options().number("Animation","PatternHoldSeconds",20,5,300)));
+                int(options().number("Animation","PatternHoldSeconds",20,5,300)),r.ansiFullscreen);
         }
         // Hold ownership until the controller is ready; simultaneous launches wait for initialization.
         HANDLE gate = CreateMutexW(nullptr, FALSE, L"Local\\Claire.AcidWarp2030.Startup.1");
