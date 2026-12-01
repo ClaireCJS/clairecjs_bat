@@ -4953,7 +4953,7 @@ rem ━━━━━━━━━━━━━━━━━━━━━━━━━�
                         set EDIT_CALL=%EDITOR% "%LYRIC_FILE%"
                         rem DEBUG: echo %star2% DEBUG: editing lyric file because answer=“%answer%”  ... google_now=“%google_now%”.... call = “%blink_on%%edit_call%%blink_off%” 💩 FILE_SONG_TO_USE=“%FILE_SONG_TO_USE” 
                         %EDIT_CALL%
-                        pause "%blink_on%Press any key when you are done editing%blink_off%"
+                        pause "%blink_on%Press any key when done editing%blink_off%"
                         set   ALREADY_HAND_EDITED=1                                                                                                                                                                                                     %+ rem echo checking[bb] if filesize["%LYRIC_FILE%"] of “%@FILESIZE["%LYRIC_FILE%"]” lt 5 then 
                         if %@FILESIZE["%LYRIC_FILE%"] gt 5 goto /i endiff_filesize_is_fine
                                 set LYRICS_ACCEPTABLE=0

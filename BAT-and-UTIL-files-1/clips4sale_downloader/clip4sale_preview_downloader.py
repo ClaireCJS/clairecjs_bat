@@ -44,7 +44,11 @@ CATEGORY_PREFIXES = {
     "cuckolding": "cuck",
     "chastity": "ch",
 }
-VERSION = "0.12.5"
+FORBIDDEN_CATEGORIES = {
+    "sounding", "farting", "belching", "scat", "feces", "faeces", "poo",
+    "poop", "urine", "urination", "pee", "piss", "vomit", "vomiting",
+}
+VERSION = "0.12.9"
 _ORIGINAL_CONSOLE_TITLE: str | None = None
 
 
@@ -395,6 +399,11 @@ def category_prefix(category: str) -> str:
         if str(name).strip().casefold() in normalized:
             return safe_filename(str(prefix).strip())
     return ""
+
+
+def forbidden_category(category: str) -> str | None:
+    normalized = re.sub(r"\s+", " ", str(category or "")).strip().casefold()
+    return next((term for term in FORBIDDEN_CATEGORIES if term in normalized), None)
 
 
 def clip_category_name(listing_category: str, raw: dict) -> str:
@@ -1193,7 +1202,7 @@ class DownloadDatabase:
                     # A reboot, old schema, or a process that exited before its
                     # final ledger update leaves a stale 'running' row.
                     item["status"] = "interrupted"
-            if item['status'] != 'running' and job_is_reserved(item['scope_key']):
+            if item['status'] not in {'running', 'queued-for-later'} and job_is_reserved(item['scope_key']):
                 item['status'] = 'queued'
             seen_scopes.add(item.get("scope_key"))
             result.append(item)
@@ -1258,6 +1267,19 @@ class DownloadDatabase:
                ) VALUES(?, ?, ?, ?, ?, ?, ?, 'running', ?, ?)""",
             (run_id, scope.key, scope.kind, scope.studio_id, scope.category_id,
              listing_url, str(destination), self._now(), os.getpid()),
+        )
+        return run_id
+
+    def enqueue_scope_run(self, scope: ListingScope, listing_url: str, destination: Path) -> str:
+        """Add a durable 100%-error placeholder that remains until run later."""
+        run_id = uuid.uuid4().hex
+        self.connection.execute(
+            """INSERT INTO run_history(
+                   run_id, scope_key, scope_kind, studio_id, category_id,
+                   listing_url, destination, status, started_at, selected, errors
+               ) VALUES(?, ?, ?, ?, ?, ?, ?, 'queued-for-later', ?, 1, 1)""",
+            (run_id, scope.key, scope.kind, scope.studio_id, scope.category_id,
+             listing_url, str(destination), self._now()),
         )
         return run_id
 
@@ -4380,6 +4402,8 @@ def _choose_resumable_run_once(database: Path | None = None):
         status = row.get('status') or 'unknown'
         if status == 'running':
             status_text, colour = 'currently running', '\x1b[93m'
+        elif status == 'queued-for-later':
+            status_text, colour = 'queued for later', '\x1b[94m'
         elif status == 'queued':
             status_text, colour = 'queued in another instance', '\x1b[94m'
         elif status == 'complete-with-errors':
@@ -4912,6 +4936,15 @@ def run(args, output: Path, ffprobe: str) -> int:
                         entry["quality"] = quality_score(raw)
                         file_category = clip_category_name(category, raw)
                         entry["category"] = file_category
+                        forbidden = forbidden_category(file_category)
+                        if forbidden:
+                            entry["skipped"] = "forbidden-category"
+                            entry["forbidden_category"] = forbidden
+                            panel.log(f"🚫 Skipped forbidden category '{file_category}' ({forbidden}); no media downloaded.")
+                            ledger.upsert_clip(clip, file_category, "")
+                            panel.total.update(1)
+                            panel.draw()
+                            continue
                         stem = base_name(output, studio, file_category, clip,
                                          include_category_prefix=getattr(args, "category_prefixes", False))
                         entry["filename_base"] = stem
@@ -5176,6 +5209,9 @@ def parser(config: dict | None = None) -> argparse.ArgumentParser:
                    help="Show the most recent N runs and exit (default: 20)")
     p.add_argument("--resume", action="store_true",
                    help="Choose an incomplete job from portable history and resume it")
+    p.add_argument("--enqueue", "--queue", "--job", "--addjob", "--later", "--add",
+                   dest="enqueue", action="store_true",
+                   help="Add this URL to the durable job list without downloading it")
     p.add_argument("url", nargs="?", help="Clips4Sale listing/clip or FetLife member/gallery/item URL")
     p.add_argument("--output", type=Path, help="Add this destination to the mandatory numbered menu")
     p.add_argument("--retry-failures", "--rerun-failures", type=Path, metavar="REPORT_OR_DB",
@@ -5342,6 +5378,27 @@ def _main_impl(argv=None) -> int:
         except Exception as exc:
             print(f"Error reading history: {exc}", file=sys.stderr)
             return 1
+    if args.enqueue:
+        if not args.url:
+            p.error("--enqueue requires a listing, clip, or FetLife URL")
+        try:
+            if urlsplit(args.url).hostname in {"fetlife.com", "www.fetlife.com"}:
+                scope = ListingScope("fetlife:" + hashlib.sha256(args.url.encode()).hexdigest()[:24],
+                                     "studio", "fetlife", None, "")
+            else:
+                scope = listing_scope(args.url)
+            destination = (args.output or DEFAULT_DESTINATION).expanduser().resolve()
+            ledger = DownloadDatabase(PRIVATE_DATABASE_PATH)
+            try:
+                run_id = ledger.enqueue_scope_run(scope, args.url, destination)
+            finally:
+                ledger.close()
+            print(terminal_text(f"📌 Queued job {run_id[:12]} for later: {args.url}"))
+            print(terminal_text(f"📁 Save folder when run: {destination}"))
+            return 0
+        except Exception as exc:
+            print(f"Could not queue job: {exc}", file=sys.stderr)
+            return 1
     if args.url and urlsplit(args.url).hostname in {"fetlife.com", "www.fetlife.com"}:
         from modes import fetlife
         try:
@@ -5386,6 +5443,17 @@ def _main_impl(argv=None) -> int:
         if args.output is None and selected_run.get("destination"):
             args.output = Path(selected_run["destination"])
         print(terminal_text(f"🔁 Resuming: {args.url}"))
+        if urlsplit(args.url).hostname in {"fetlife.com", "www.fetlife.com"}:
+            from modes import fetlife
+            try:
+                set_console_title(f"FetLife Downloader v{VERSION} — resuming")
+                return fetlife.run(args, sys.modules[__name__])
+            except (KeyboardInterrupt, EOFError):
+                print("\nFetLife resume interrupted; verified downloads remain saved.", file=sys.stderr)
+                return 130
+            except Exception as exc:
+                print(f"FetLife resume stopped: {exc}", file=sys.stderr)
+                return 1
     retry_destination = None
     if args.retry_failures:
         try:

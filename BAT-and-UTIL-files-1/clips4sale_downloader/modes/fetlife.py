@@ -36,6 +36,10 @@ EXTENSIONS = {
 STREAM_EXTENSIONS = {".m3u8", ".mpd"}
 STREAM_MIMES = {"application/vnd.apple.mpegurl", "application/x-mpegurl",
                 "application/dash+xml"}
+FORBIDDEN_CATEGORIES = {
+    "sounding", "farting", "belching", "scat", "feces", "faeces", "poo",
+    "poop", "urine", "urination", "pee", "piss", "vomit", "vomiting",
+}
 KNOWN_PLACEHOLDER_HASHES = {
     # FetLife's generic heart logo was incorrectly saved for 459 picture IDs.
     "f2862b575c0ed4b3003fe507d6df76f6d46be29a0c7677bfffe5c5586431242c",
@@ -46,6 +50,15 @@ def say(message: str):
     """Keep older Windows code pages from rejecting decorative symbols."""
     encoding = sys.stdout.encoding or "utf-8"
     print(message.encode(encoding, errors="replace").decode(encoding))
+
+
+def forbidden_tag(tags):
+    for tag in tags or ():
+        normalized = re.sub(r"\s+", " ", str(tag or "")).strip().casefold()
+        for term in FORBIDDEN_CATEGORIES:
+            if term in normalized:
+                return term
+    return None
 
 
 def account_url_parts(url: str):
@@ -251,6 +264,10 @@ def media_details(page, kind: str):
         return {
             urls: [...new Set(candidates.map(e => e.url))],
             title: meta('og:title') || document.querySelector('h1')?.innerText || '',
+            tags: [...new Set([
+                ...Array.from(document.querySelectorAll('meta[property="article:tag"], meta[name="keywords"]')).flatMap(e => (e.content || '').split(',')),
+                ...Array.from(document.querySelectorAll('[rel="tag"], a[href*="/tags/"]')).map(e => e.textContent || '')
+            ].map(s => s.trim()).filter(Boolean))],
             posted: document.querySelector('time[datetime]')?.dateTime ||
                 document.querySelector('meta[property="article:published_time"]')?.content || ''
         };
@@ -452,6 +469,9 @@ def timestamp(raw: str):
 
 def filename(user, kind, posted, item_id, title, extension, safe_filename):
     title = re.sub(r"\s*[|–—-]\s*FetLife.*$", "", title or "", flags=re.I)
+    # FetLife uses underscores as visual separators in titles such as
+    # "Pineapple_June_ Picture"; make those separators readable in filenames.
+    title = re.sub(r"_+(?=\s|$)", " - ", title)
     title = safe_filename(title)[:90]
     role = "video_" if kind == "videos" else ""
     return f"{user}@fetlife_{role}{timestamp(posted)}_{item_id}_{title}{extension}"
@@ -640,6 +660,15 @@ def process_kind(page, context, owner, owners, user, kind, links, folder, histor
                     else:
                         details = media_details(page, kind)
                         candidates = details["urls"]
+                    blocked_tag = forbidden_tag(details.get("tags", []))
+                    if blocked_tag:
+                        panel.log(f"🚫 Skipped forbidden FetLife {kind[:-1]} tag '{blocked_tag}'; no media downloaded.")
+                        record = {"key": cache_key, "file": "", "sha256": "",
+                                  "source": current, "status": "forbidden-category",
+                                  "tag": blocked_tag, "saved_at": datetime.now().isoformat(timespec="seconds")}
+                        record_history(history_path, record)
+                        records[cache_key] = record
+                        continue
                     if not candidates and kind != "videos":
                         page.wait_for_timeout(1800)
                         details = media_details(page, kind)
@@ -680,7 +709,7 @@ def process_kind(page, context, owner, owners, user, kind, links, folder, histor
             panel.total.update(1)
             panel.draw()
             if remaining and not already_saved:
-                delay = random.uniform(1.2, 4.0)
+                delay = random.uniform(3.2, 9.0) if kind == "pictures" else random.uniform(1.2, 4.0)
                 if random.random() < 0.12:
                     delay += random.uniform(1.0, 5.0)
                 panel.wait(delay, pump=page.wait_for_timeout,

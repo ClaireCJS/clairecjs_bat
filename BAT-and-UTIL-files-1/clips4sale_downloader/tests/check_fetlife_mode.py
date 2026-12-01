@@ -41,10 +41,15 @@ def main():
                             ".jpg", parent.safe_filename) == "Ada@fetlife_202611281234_456_Portrait.jpg"
     assert fetlife.filename("Ada", "videos", "2026-11-28T12:34:00Z", "789", "Film",
                             ".mp4", parent.safe_filename) == "Ada@fetlife_video_202611281234_789_Film.mp4"
+    assert fetlife.filename("Pineapple_June", "pictures", "2026-11-28T12:34:00Z", "790",
+                            "Pineapple_June_ Picture", ".jpg", parent.safe_filename) == \
+        "Pineapple_June@fetlife_202611281234_790_Pineapple_June - Picture.jpg"
     assert fetlife.choose_extension("image/webp", "https://cdn.example/x", "pictures") == ".webp"
     assert fetlife.choose_extension("text/html", "https://cdn.example/x", "pictures") is None
     assert fetlife.video_source("https://cdn.example/master.m3u8")
     assert fetlife.video_source("https://cdn.example/media", "video/mp4")
+    assert fetlife.forbidden_tag(["Sounding"])
+    assert fetlife.forbidden_tag(["Spit play"]) is None
     assert not fetlife.video_source("https://cdn.example/segment.ts", "video/mp2t")
     assert fetlife.stream_source("https://cdn.example/media", "application/vnd.apple.mpegurl")
     assert fetlife.nested_video_urls({"player": {"sources": ["https://cdn.example/master.m3u8",

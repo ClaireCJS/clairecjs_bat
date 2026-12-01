@@ -22,8 +22,8 @@ class CompactTimestampTests(unittest.TestCase):
         panel = app.RawSrtHighlighter(srt(stamps), 379, 12)
         headings = [line.text for page in panel.pages for line in page if line.kind == 'timed_text']
         self.assertEqual(10, len(headings))
-        self.assertTrue(any('🕒  9: 08 ➜ 09:' in line for line in headings))
-        self.assertTrue(any('🕒 10: 09 ➜ 10:' in line for line in headings))
+        self.assertTrue(any('🕒  9: 08➜ 09:' in line for line in headings))
+        self.assertTrue(any('🕒 10: 09➜ 10:' in line for line in headings))
         self.assertFalse(any('00:' in line or ',000' in line for line in headings))
 
     def test_mixed_precision_keeps_digits_needed_by_any_timestamp(self):
@@ -32,8 +32,8 @@ class CompactTimestampTests(unittest.TestCase):
             ('00:00:02,300', '00:00:03,250'),
         ]), 200, 6)
         headings = [line.text for line in panel.pages[0]]
-        self.assertIn('01.20 ➜ 02.30', headings[0])
-        self.assertIn('02.30 ➜ 03.25', headings[1])
+        self.assertIn('01.20➜ 02.30', headings[0])
+        self.assertIn('02.30➜ 03.25', headings[1])
 
     def test_number_only_is_ansi_faint(self):
         panel = app.RawSrtHighlighter(srt([('00:00:01,000', '00:00:02,000')]), 100, 5)

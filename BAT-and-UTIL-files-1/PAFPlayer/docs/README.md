@@ -1,7 +1,7 @@
 # PAFPlayer documentation
 
-Current release: **V790** with the signed Windows Lock Screen companion **V532**.
-[Release notes](../releases/PAFPlayer_v790_optional_portable_matter.md).
+Current release: **V796** with the signed Windows Lock Screen companion **V532**.
+[Release notes](../releases/PAFPlayer_v796_mp4_tag_editor_playlist_window_and_srt.md).
 
 ## Unique PAFPlayer features
 
@@ -20,7 +20,7 @@ pausing other registered PAFPlayer instances immediately before its audio resume
 
 [Full `#` command list](PAFPlayer_hash_commands.md).
 
-The SRT editor lets you retime lyrics while listening: press `#edit srt` to open
+The SRT editor lets you retime lyrics while listening: press **Alt+F6** or enter `#edit srt` to open
 the two-tab editor, use **F6** for each line's start and optional **F7** for its
 end, and switch to the read-only lyric reference with **Ctrl+Tab**. The editor
 uses the playing track's clock and keeps the music running.
@@ -248,10 +248,13 @@ the optional Matter packages.
 
 ## SRT timing editor
 
-During a track, enter `#edit srt`, `#editsrt`, `#srtedit`, `#srt edit`,
+During a track, press **Alt+F6**, or enter `#edit srt`, `#editsrt`, `#srtedit`, `#srt edit`,
 `#esrt`, `#srte`, `#edsrt`, `#srted`, or `#e srt`. The editor looks for an
 exact-stem `.srt` sidecar, asks you to choose when multiple matches are found,
-and offers to create one if none exists. It reads UTF-8 SRTs, including a BOM,
+and offers to create one if neither an SRT nor readable lyrics exist. If lyrics
+exist without an SRT, the same window opens in limited plain-text mode: lyric
+text can be edited and saved to the exact-stem `.txt`, while unavailable timing
+controls remain disabled. It reads UTF-8 SRTs, including a BOM,
 and reports malformed input without changing the original.
 
 An SRT with readable timestamps and zero-length or reversed cues opens for
@@ -275,6 +278,15 @@ Replacing an existing file requires a verified, collision-safe sibling backup,
 and an externally changed source must be saved under another name. Closing with
 unsaved edits asks whether to save. If the track ends or changes, timing is
 disabled and the open editor retains its work for saving.
+
+Every successful SRT save also regenerates the exact-stem `.lrc`. PAFPlayer
+materializes a frozen `srt2lrc.py` under its runtime tools directory, runs it in
+an isolated subprocess, and checks Claire's `clairecjs_bat` GitHub copy at most
+once every 183 days. A downloaded candidate must parse as Python and expose the
+expected converter function before it can replace the frozen copy. Existing LRC
+and converter files receive verified collision-safe backups before replacement.
+Alt+F6 previously selected the preceding processing style; that action is now
+**Alt+Shift+F6**, while **Alt+F7** still selects the next processing style.
 
 ### Live lyric updates
 
@@ -305,6 +317,16 @@ Closing the playlist editor shows a notice for about 30 seconds.
 
 ## Inline lyric preview
 
+PAFPlayer accepts MP4 `.mp4` media with a decodable audio stream, plus DTS `.dts`
+and DTS-HD `.dtshd` audio files, including direct
+`--simple --raw-srt-highlighting FILE.dtshd` playback. These extensions also work
+through playlists, folder selection, search, and media drops. FFmpeg decodes the
+audio; this does not add compressed DTS-HD bitstream passthrough.
+
+If a simple preview fails during startup, its cleanup path preserves the
+original startup exception instead of replacing it with a cleanup-variable
+error. This keeps file-specific decoder or preview diagnostics visible.
+
 ### Raw SRT highlighting
 
 Use `PAFPlayer.py --raw-srt-highlighting AUDIO` to give an inline preview a
@@ -316,11 +338,13 @@ the SRT file itself is left unchanged.
 Each complete cue is an indivisible layout block. Its number, timestamp, and
 lyric appear on one row when they fit. Longer lyrics wrap inside their cue's
 column. Columns use at most 96 terminal cells. The panel reserves at most 12
-rows and shrinks to its content, packing cues across the available width.
+rows and shrinks to its content, packing cues across the available width. When
+three and four columns are equally compact on a wide terminal, it uses all four.
 It starts below the calling script's output and preserves earlier console output.
 
-Each cue heading uses a format such as `🕒  1: 01 ➜ 03:`. Numbers are right
+Each cue heading uses a format such as `🕒  1: 01➜ 03:`. Numbers are right
 aligned to the widest cue number in the file and displayed faintly. The preview
+keeps the arrow tight against the ending timestamp (`01➜ 03:`).
 removes leading `00:` segments and trailing fractional zeros only when *every*
 timestamp permits the same removal. It uses decimal points rather than commas.
 The SRT file retains its original timestamps. Start times use subdued green and
@@ -508,12 +532,21 @@ Run `PAFPlayer.py --dj-test playlist.m3u` (or `--djtest`) to sample random visit
 
 ## Playlist window
 
-Right-click one playlist track and choose **Edit tags…** (or press `Alt+3`) to open its tag editor. The editor previews embedded album art and can replace it from an image file. Before changing tags or artwork, PAFPlayer creates and verifies a sibling backup of the complete audio file.
+Right-click one playlist track and choose **Edit tags…** to open its tag editor.
+From the player console, **Alt+3** opens the current file in that exact same
+editor rather than opening a separate read-only tag screen. The editor previews
+embedded album art and can replace it from an image file. Before changing tags
+or artwork, PAFPlayer creates and verifies a sibling backup of the complete audio file.
 
 
 Window opens, close requests and callback failures are recorded in the player trace log to help diagnose an unexpected disappearance.
 
 With a playlist active, press **Alt+P** or **Ctrl+Alt+P** in the player to open or close the compact playlist window. Either shortcut also closes it while the playlist window has focus. Closing it shows “Playlist view closed” in the HUD for about 30 seconds. The list follows the active playback order; a fixed-width `>` marker and highlighted text mark the current track. Selecting a row does not play it. Use the arrow keys to select and scroll, and press Enter or double-click to play. Artist and title tags load in the background as `Artist - Title`, falling back to the filename; durations also load in the background and `--:--` means unavailable. Press **J** inside the playlist window to search the active list by filename, path, or loaded artist/title tags. Type multiple words to narrow the results, then press Enter or double-click a result to play it; Escape closes the search.
+
+The playlist window now opens automatically for playlists by default. Use
+`--dont-show-playlist-window` for one run or `--show-playlist-window` to force it
+open. `--set-default-show-playlist-window=yes|no` saves the default; the factory
+and Developer's Choice fallback is `yes`.
 
 Shift-click selects a range; Ctrl-click adds or removes individual rows. Selections survive background metadata updates and current-track changes. Drag a selected row or group to move it within the active playback order. Play, tag editing, and Remove currently require exactly one selected track. As with console-browser reordering, this changes the live session order and does not rewrite the playlist file; another change to the playlist during a drag causes the move to be rejected rather than applied to the wrong track. Use **ADD FILE** or **ADD DIR**, or drop audio files and folders from Explorer onto the list. Folders are searched recursively. Existing PAFPlayer supported-format and duplicate rules apply; additions use its existing play-next behavior. Select a row and press Delete or **REMOVE**. Choose Yes to save the removal, No to keep it for this session only, or Cancel to leave it alone. The existing playlist undo behavior remains available in the player.
 

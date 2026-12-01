@@ -9,7 +9,7 @@ mode, so the value is entered using the same editor as the `V` key.
 | --- | --- |
 | `#help` | Open the normal key-help overlay. |
 | `#commands`, `#?` | Show a short reminder and point to this table. |
-| `#edit srt`, `#editsrt`, `#srtedit`, `#srt edit`, `#esrt`, `#srte`, `#edsrt`, `#srted`, `#e srt` | Open the current track's SRT timing editor. F6 marks a start, F7 optionally marks its end, and Ctrl+Tab opens the read-only lyric reference. |
+| `#edit srt`, `#editsrt`, `#srtedit`, `#srt edit`, `#esrt`, `#srte`, `#edsrt`, `#srted`, `#e srt` | Open the current track's editor; Alt+F6 is the direct shortcut. SRT mode supports F6/F7 timing and regenerates the exact-stem LRC after save. If only lyrics exist, limited text-only mode saves an exact-stem TXT with timing controls disabled. |
 | `#backwards`, `#backward` | Toggle backwards playback; invoking either while reversed returns to forward playback. |
 | `#forward` | Select forward playback. |
 | `#dj` | Toggle AI DJ enabled/disabled. |

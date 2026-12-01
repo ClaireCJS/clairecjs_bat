@@ -20,7 +20,7 @@ class OneLineSubtitleTests(unittest.TestCase):
         self.assertEqual({0}, {line.row for line in panel.pages[0]})
         self.assertEqual(3, len({line.column for line in panel.pages[0]}))
         self.assertTrue(all(line.kind == 'timed_text' for line in panel.pages[0]))
-        self.assertEqual('🕒 1: 32.97 ➜ 41.09: 🎤 What I am saying is, say it to', panel.pages[0][0].text)
+        self.assertEqual('🕒 1: 32.97➜ 41.09: 🎤 What I am saying is, say it to', panel.pages[0][0].text)
         self.assertFalse(any('#' in line.text for page in panel.pages for line in page))
 
     def test_comments_inside_cues_are_hidden_without_changing_lyrics(self):

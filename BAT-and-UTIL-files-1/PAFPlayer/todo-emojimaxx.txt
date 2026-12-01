@@ -9,3 +9,9 @@ change walking emojimaxx to have ’ing’ after it.  For all emojimaxx where an
 
 
 --screaming
+
++firefight into 🔥fight
++firefighter into 🔥fighter
++fireman into  👩‍🚒
++fire man into 🔥👨
+

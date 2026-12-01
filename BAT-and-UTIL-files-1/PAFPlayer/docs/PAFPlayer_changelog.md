@@ -1,5 +1,44 @@
 # PAFPlayer changelog
 
+## V796 — December 1, 2026
+
+Accept `.mp4` media at the shared direct-file, playlist, folder, search, and drop
+gate so FFmpeg can decode its audio stream, including the reported AC-3 5.1 test
+file. Make Alt+3 open the current song in the playlist window's canonical tag
+editor. Add saved/default and per-run playlist-window startup controls, defaulting
+to visible. Prefer four raw-SRT columns over three when both fit equally well.
+Add Alt+F6 for `#esrt`, move processing-previous to Alt+Shift+F6, support limited
+plain-lyrics editing when no SRT exists, and regenerate LRC via a runtime-frozen
+converter with a validated six-month GitHub update check.
+[Release notes](../releases/PAFPlayer_v796_mp4_tag_editor_playlist_window_and_srt.md).
+
+## V795 — November 30, 2026
+
+Fix the raw-SRT renderer to split the tightened timestamp heading on `➜ `.
+V793 removed the space before the arrow but left this renderer on the old
+delimiter, causing `not enough values to unpack` during preview rendering.
+[Release notes](../releases/PAFPlayer_v795_srt_arrow_render_split.md).
+
+## V794 — November 30, 2026
+
+Initialize the seek/resume process cleanup sentinel before entering the
+protected playback setup. This prevents an early `--simple` preview startup
+failure from being masked by an `UnboundLocalError` in final cleanup.
+[Release notes](../releases/PAFPlayer_v794_simple_preview_cleanup_sentinel.md).
+
+## V793 — November 30, 2026
+
+Tighten raw-SRT timestamp headings by removing the space immediately before the
+`➜` arrow, while retaining the separating space after it.
+[Release notes](../releases/PAFPlayer_v793_tight_srt_timestamp_arrow.md).
+
+## V792 — November 30, 2026
+
+Accept `.dtshd` and `.dts` in the shared audio extension list so DTS-HD/DTS files
+reach the existing decoder from direct paths, playlists, folders, searches, and
+drops. Verified a silent decode of the reported DTS-HD MA eight-channel file.
+[Release notes](../releases/PAFPlayer_v792_dts_hd_audio_input.md).
+
 ## V791 — November 30, 2026
 
 When the background lyrics monitor detects a changed SRT on disk, carry the
