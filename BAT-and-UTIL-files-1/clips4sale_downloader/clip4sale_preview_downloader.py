@@ -48,7 +48,7 @@ FORBIDDEN_CATEGORIES = {
     "sounding", "farting", "belching", "scat", "feces", "faeces", "poo",
     "poop", "urine", "urination", "pee", "piss", "vomit", "vomiting",
 }
-VERSION = "0.12.9"
+VERSION = "0.13.3"
 _ORIGINAL_CONSOLE_TITLE: str | None = None
 
 
@@ -286,8 +286,10 @@ PROFILE_SQLITE_SIDECARS = ("-wal", "-shm", "-journal")
 PROFILE_LOGIN_PATHS = ("Preferences", "Secure Preferences", "Network/Cookies", "Cookies",
                        "Local Storage", "Session Storage", "IndexedDB")
 CLIP_PATH = re.compile(r"/(?:[a-z]{2}/)?studio/(\d+)/(\d+)(?:/|$)")
-QUALITY_TOKEN = r"(?:8k|4k|uhd|fhd|full\s*hd|hd|sd|\d{3,4}p|\d{3,4}\s*[x×]\s*\d{3,4}|mp4|wmv|mov|avi|webm)"
-QUALITY_SUFFIX = re.compile(rf"(?:\s*[-_–—|,:]\s*|\s+|\s*[\[(]){QUALITY_TOKEN}[\])]?$", re.I)
+QUALITY_TOKEN = r"(?:8k|4k|uhd|fhd|full\s*hd|hd|sd|mobile|\d{3,4}p|\d{3,4}\s*[x×]\s*\d{3,4}|mp4|wmv|mov|avi|webm)"
+QUALITY_TRAILER = r"(?:\s+(?:version|format|file\s+version))?"
+QUALITY_SUFFIX = re.compile(
+    rf"(?:\s*[-_–—|,:]\s*|\s+|\s*[\[(]){QUALITY_TOKEN}{QUALITY_TRAILER}[\])]?$", re.I)
 VIDEO_EXTENSIONS = {".mp4", ".webm", ".mov", ".m4v", ".wmv", ".avi", ".ogv"}
 IMAGE_EXTENSIONS = {".gif", ".jpg", ".jpeg", ".png", ".webp", ".avif"}
 EMOJI_RE = re.compile(r"[🌈📁📍✨📦✏❌⚠↩✅🧭🏷🎬🧪📥⏳🗃🧹♻🛟🔐🌐🔒🖥💾⚡🔁]\ufe0f?")
@@ -389,7 +391,7 @@ def title_key(title: str) -> str:
     text = unicodedata.normalize('NFKC', html.unescape(title)).casefold()
     # Quality labels can occur inside a title's parentheses, before language
     # or category text. Preserve Part/Full, language and other edition details.
-    text = re.sub(rf'(?<!\w){QUALITY_TOKEN}(?!\w)', ' ', text, flags=re.I)
+    text = re.sub(rf'(?<!\w){QUALITY_TOKEN}{QUALITY_TRAILER}(?!\w)', ' ', text, flags=re.I)
     return re.sub(r'\s+', ' ', re.sub(r'[\[\]()_–—|,:-]+', ' ', text)).strip()
 
 
@@ -457,7 +459,7 @@ def quality_score(raw: dict) -> tuple[int, int, float]:
     heights.extend(int(n) for n in re.findall(r"(?<!\d)(\d{3,4})p\b", text, re.I))
     for pattern, height in ((r"\b8k\b", 4320), (r"\b(?:4k|uhd)\b", 2160),
                             (r"\b(?:fhd|full\s*hd)\b", 1080), (r"\bhd\b", 720),
-                            (r"\bsd\b", 480)):
+                            (r"\bsd\b", 480), (r"\bmobile(?:\s+version)?\b", 360)):
         if re.search(pattern, text, re.I):
             heights.append(height)
     try:
@@ -2199,6 +2201,7 @@ class ProgressPanel:
         self.total_writer = CaptureWriter()
         self.total = RainbowTqdm(total=None, desc="🌈 Discovering", file=self.total_writer,
                                  leave=False, disable=False, dynamic_ncols=False)
+        self.scope_label = "Job"
         self.transient: tuple[str, float, float] | None = None
         self.status = "Loading listing"
         self.columns = 0
@@ -2221,6 +2224,8 @@ class ProgressPanel:
         with self._lock:
             self.total.reset(total=total)
             self.total.set_description_str(f"🌈 {desc}", refresh=False)
+            lowered = str(desc).casefold()
+            self.scope_label = "Studio" if "studio" in lowered else ("Category" if "categor" in lowered else "Job")
             self.draw()
 
     @classmethod
@@ -2284,7 +2289,21 @@ class ProgressPanel:
             percent = "   "
             count = (f"{current / 1048576:.1f} MB downloaded" if label.startswith("📥")
                      else f"{current:,.0f} found")
-        suffix = f" {count}"
+        elapsed = float(getattr(self.total, "format_dict", {}).get("elapsed") or 0)
+        eta = ""
+        if total and current > 0 and elapsed > 0 and current < total:
+            remaining = max(0.0, (total - current) * elapsed / current)
+            if remaining >= 86400:
+                eta = f"ETA:{remaining / 86400:.1f}d"
+            elif remaining >= 3600:
+                eta = f"ETA:{remaining / 3600:.1f}hr"
+            elif remaining >= 60:
+                eta = f"ETA:{remaining / 60:.1f}m"
+            else:
+                eta = f"ETA:{max(1, round(remaining))}s"
+        elif total and current >= total:
+            eta = "ETA:done"
+        suffix = f" {count}" if count else ""
         if available < 8:
             return self._clip_line(percent.strip() or "…", available).ljust(available)
         if available < self._display_width(suffix) + 14:
@@ -2294,8 +2313,13 @@ class ProgressPanel:
         label_room = max(0, min(40, available // 3,
                                 available - self._display_width(suffix) - 14))
         category = label
+        label = re.sub(r"\s+", " ", label).strip()
+        if label.startswith("🌈 v") and "Global" in label:
+            label = label.replace("Global", self.scope_label)
+        if label.startswith("🌈 v0."):
+            label = "🌈 v" + label[5:]
         label = self._clip_line(label, label_room)
-        prefix = (label + " " if label else "") + percent + " "
+        prefix = (label + " " if label else "") + (f"[{eta}] " if eta else "") + percent + " "
         # tqdm versions that count combining marks/emoji selectors as cells
         # need this adjustment so Unicode labels still occupy the exact width.
         width_adjustment = self._tqdm_width(prefix + suffix) - self._display_width(prefix + suffix)
@@ -2370,7 +2394,7 @@ class ProgressPanel:
             return
         cols, rows = size
         self._reflow_locked(cols, rows)
-        total_text = self._progress_line(f"🌈 v{VERSION} Global", self.total.n, self.total.total, cols)
+        total_text = self._progress_line(f"🌈 v{VERSION} {self.scope_label}", self.total.n, self.total.total, cols)
         if self.transient:
             label, current, total = self.transient
             transient_text = self._progress_line(label, current, total or None, cols)
@@ -4452,7 +4476,18 @@ def _choose_resumable_run_once(database: Path | None = None):
                 else:
                     raise ValueError
             if selected and all(1 <= number <= len(rows) for number in selected):
-                reserved = reserve_job_selection([rows[number - 1] for number in sorted(selected)])
+                # Preserve the user's order: `8,4` means run job 8, then job 4.
+                ordered_numbers = []
+                for token in re.split(r"[\s,]+", answer):
+                    if re.fullmatch(r"\d+-\d+", token):
+                        first, last = (int(part) for part in token.split("-", 1))
+                        ordered_numbers.extend(range(min(first, last), max(first, last) + 1))
+                    elif token.isdigit() and len(token) > 1 and all(1 <= int(char) <= len(rows) for char in token):
+                        ordered_numbers.extend(int(char) for char in token)
+                    elif token.isdigit():
+                        ordered_numbers.append(int(token))
+                ordered_numbers = list(dict.fromkeys(ordered_numbers))
+                reserved = reserve_job_selection([rows[number - 1] for number in ordered_numbers])
                 if reserved:
                     return reserved
                 print('Those jobs are already running or queued. Press L to refresh.')
@@ -4758,7 +4793,7 @@ def run(args, output: Path, ffprobe: str) -> int:
             )
             panel.log(f"🗃️ Reusing {len(cached_clips)} clips from the completed listing cache; no listing rescan.")
             panel.log(f"⚡ Cached filelist is complete; no browser startup required ({len(selected)} clips already downloaded).")
-            panel.set_total(len(selected))
+            panel.set_total(len(selected), "Studio" if scope.kind == "studio" else "Category")
             for index, clip in enumerate(selected):
                 completed = completed_media(clip)
                 entry = {"clip_id": clip.id, "url": clip.url, "title": clip.title,
@@ -4865,7 +4900,7 @@ def run(args, output: Path, ffprobe: str) -> int:
                 panel.log(f"🌈 Found {len(clips)} listings; skipped {len(duplicates)} duplicate editions; "
                           f"{len(selected)} selected{mode}.")
                 panel.log(f"🏷️ Filename prefix: {studio}" + (f" - {category}" if category else ""))
-                panel.set_total(len(selected))
+                panel.set_total(len(selected), "Studio" if scope.kind == "studio" else "Category")
                 for index, clip in enumerate(selected):
                     if queue_transferred_elsewhere(scope.key):
                         panel.log('↪️ Job transferred to another instance; stopping here with progress saved.')
@@ -5214,6 +5249,7 @@ def parser(config: dict | None = None) -> argparse.ArgumentParser:
                    help="Add this URL to the durable job list without downloading it")
     p.add_argument("url", nargs="?", help="Clips4Sale listing/clip or FetLife member/gallery/item URL")
     p.add_argument("--output", type=Path, help="Add this destination to the mandatory numbered menu")
+    p.add_argument("--confirmed-output", dest="confirmed_output", type=Path, help=argparse.SUPPRESS)
     p.add_argument("--retry-failures", "--rerun-failures", type=Path, metavar="REPORT_OR_DB",
                    help="Re-run only clips recorded as failed in a prior JSON report or clips4sale.db")
     p.add_argument("--studio-name", help="Override the studio filename prefix")
@@ -5419,8 +5455,10 @@ def _main_impl(argv=None) -> int:
                 return 0
             p.error("Provide a listing URL, or use --resume to choose an incomplete job.")
         if len(selected_runs) > 1:
+            batch_destination = select_destination(args.confirmed_output or args.output or
+                                                   (Path(selected_runs[0]["destination"]) if selected_runs[0].get("destination") else None))
             original = list(sys.argv[1:] if argv is None else argv)
-            original = [item for item in original if item != "--resume"]
+            original = [item for item in original if item not in {"--resume", "--confirmed-output"}]
             statuses = []
             for selected_run in selected_runs:
                 if queue_transferred_elsewhere(selected_run['scope_key']):
@@ -5428,8 +5466,7 @@ def _main_impl(argv=None) -> int:
                     release_queued_job(selected_run)
                     continue
                 job_args = list(original)
-                if selected_run.get("destination"):
-                    job_args.extend(["--output", str(selected_run["destination"])])
+                job_args.extend(["--confirmed-output", str(batch_destination)])
                 job_args.append(selected_run["listing_url"])
                 print(terminal_text(f"\n🔁 Resuming selected job: {selected_run['listing_url']}"))
                 set_console_title(f"Clips4Sale Downloader v{VERSION} — resuming {selected_run.get('studio') or selected_run.get('studio_id', '')}")
@@ -5482,7 +5519,9 @@ def _main_impl(argv=None) -> int:
         else:
             if restarted_output:
                 print(terminal_text(f"⚠️ Restart destination is unavailable: {restarted_output}"), file=sys.stderr)
-            output = select_destination(args.output)
+            output = (args.confirmed_output.expanduser().resolve()
+                      if args.confirmed_output else select_destination(args.output))
+            output.mkdir(parents=True, exist_ok=True)
         doctor = run_doctor(config, args, output)
         if not doctor.get("skipped"):
             print(terminal_text("🩺 Daily doctor finished; normal startup is continuing."))

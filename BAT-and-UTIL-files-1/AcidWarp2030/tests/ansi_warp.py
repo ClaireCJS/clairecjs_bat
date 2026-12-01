@@ -13,7 +13,7 @@ def probe(exe):
     def send(vk,char="\0",state=0):
         event=Input();event.type=1;event.event.key=Key(True,1,vk,0,char,state);count=W.DWORD()
         assert k.WriteConsoleInputW(W.HANDLE(input_handle),c.byref(event),1,c.byref(count))
-        time.sleep(.15)
+        time.sleep(.30)
     def text():return snapshot()[0]
     # No GUI window should be created; an existing GUI can keep running independently.
     ini=pathlib.Path(exe).with_suffix(".ini")
@@ -105,9 +105,9 @@ if __name__=="__main__":
                 import traceback;traceback.print_exc();raise SystemExit(1)
     else:
         exe=sys.argv[1] if len(sys.argv)>1 else str(root/"AcidWarp2030.exe")
-        report=root/"tests/reports/ansi-warp-1.13.0.txt";i=0
+        report=root/"tests/reports/ansi-warp-1.14.0.txt";i=0
         while report.exists():
-            i+=1;report=root/f"tests/reports/ansi-warp-1.13.0 ({i}).txt"
+            i+=1;report=root/f"tests/reports/ansi-warp-1.14.0 ({i}).txt"
         startup=subprocess.STARTUPINFO();startup.dwFlags=subprocess.STARTF_USESHOWWINDOW;startup.wShowWindow=0
         result=subprocess.run([sys.executable,"-B",__file__,"--probe",exe,str(report)],startupinfo=startup,creationflags=subprocess.CREATE_NEW_CONSOLE,timeout=35)
         print(report.read_text(encoding="utf-8").encode("ascii","backslashreplace").decode());raise SystemExit(result.returncode)

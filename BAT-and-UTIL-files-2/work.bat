@@ -24,9 +24,9 @@ rem Work configuration: lyrics & karaoke: which playlist we are working through:
         rem default_playlist_to_work=best.m3u
         rem default_playlist_to_work=pretty good.m3u
         set default_playlist_to_work=%MP3OFFICIAL%\lists\changer.m3u
-        set default_playlist_to_work=%MP3OFFICIAL%\lists\christmas.m3u
+        set default_playlist_to_work=%MP3OFFICIAL%\lists\Christmas.m3u
 
-rem Work configuration: lyrics & karaoke: amunts of work to do:
+rem Work configuration: lyrics & karaoke: amounts of work to do:
         set default_work_amount=10
         rem default_number_of_lyrics_to_work=69
         set default_number_of_lyrics_to_work=10
@@ -163,6 +163,7 @@ rem Handle option “K” / “L” which are for karaoke / lyric work related t
                                 set worker_call=call %worker% %PLAYLIST_TO_WORK% %@IF["%work_amount%" != "",%work_amount%,%default_work_amount%] %3$
 
                                 iff "%work_setup_caller%" != "" then
+                                        call mp3l
                                         call bigecho %ansi_color_important%%STAR2% Setting up work batch: %worker_call%%ansi_color_normal%
                                         %work_setup_caller%
                                         call sleep 4

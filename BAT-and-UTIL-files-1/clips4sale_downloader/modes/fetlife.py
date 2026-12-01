@@ -751,7 +751,10 @@ def run(args, parent):
             user = (parent.safe_filename(vanity.group(1)) if vanity and vanity.group(1).casefold() != "users"
                     else username_from_page(page, owner, parent.safe_filename))
             gallery_urls = profile_gallery_urls(page, owner, profile_url)
-            folder = destination_for(user, args.output)
+            folder = (args.confirmed_output.expanduser().resolve()
+                      if getattr(args, "confirmed_output", None)
+                      else destination_for(user, args.output))
+            folder.mkdir(parents=True, exist_ok=True)
             history_path = parent.HISTORY_ROOT / "fetlife-downloads.jsonl"
             panel = parent.ProgressPanel()
             try:
