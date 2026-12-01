@@ -56,7 +56,7 @@ class ConsolePromptTests(unittest.TestCase):
                     self.assertIn(line.prefix, ('🎤 ', '   '))
         timing = next(line for line in highlighter.pages[0] if line.kind in {'timing', 'timed_text'})
         self.assertEqual(1, timing.text.count('🕒'))
-        self.assertTrue(timing.text.startswith('🕒 1: 01 ➜ 03:'))
+        self.assertTrue(timing.text.startswith('🕒 1: 01➜ 03:'))
         colored = highlighter._styled_text(timing, 2)
         self.assertIn('\033[38;2;65;135;90m', colored)
         self.assertIn('\033[38;2;180;115;65m', colored)

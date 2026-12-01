@@ -24,6 +24,7 @@ rem Work configuration: lyrics & karaoke: which playlist we are working through:
         rem default_playlist_to_work=best.m3u
         rem default_playlist_to_work=pretty good.m3u
         set default_playlist_to_work=%MP3OFFICIAL%\lists\changer.m3u
+        set default_playlist_to_work=%MP3OFFICIAL%\lists\christmas.m3u
 
 rem Work configuration: lyrics & karaoke: amunts of work to do:
         set default_work_amount=10
@@ -158,16 +159,18 @@ rem Handle option “K” / “L” which are for karaoke / lyric work related t
                 rem DO THE ACTUAL WORK!! Call the pre-determined proper script + playlist + workload:
                         :do_the_actual_work
                         iff "%worker%" !=  "" then
+                                rem worker_call=call %worker% %PLAYLIST_TO_WORK% %@IF["%workload%" != "",%workload%,%@IF["%workload2" != "",%workload2%,10]] %3$
+                                set worker_call=call %worker% %PLAYLIST_TO_WORK% %@IF["%work_amount%" != "",%work_amount%,%default_work_amount%] %3$
+
                                 iff "%work_setup_caller%" != "" then
                                         call bigecho %ansi_color_important%%STAR2% Setting up work batch: %worker_call%%ansi_color_normal%
                                         %work_setup_caller%
                                         call sleep 4
                                 endiff
 
-                                rem worker_call=call %worker% %PLAYLIST_TO_WORK% %@IF["%workload%" != "",%workload%,%@IF["%workload2" != "",%workload2%,10]] %3$
-                                set worker_call=call %worker% %PLAYLIST_TO_WORK% %@IF["%work_amount%" != "",%work_amount%,%default_work_amount%] %3$
                                 call bigecho %ansi_color_important%%STAR2% Calling worker: %worker_call%%ansi_color_normal%
                                 pause
+                                call mp3l
                                 %worker_call%
                         endiff
 

@@ -41,7 +41,7 @@ class CompactSubtitleTests(unittest.TestCase):
         self.assertEqual(11, len(headings))
         for number, line in enumerate(headings, 1):
             self.assertTrue(line.text.startswith(f'🕒 {number:>2}: '))
-            self.assertIn(' ➜ ', line.text)
+            self.assertIn('➜ ', line.text)
             self.assertEqual(1, line.text.count('🕒'))
             self.assertLessEqual(app.terminal_cell_width(line.text), 96)
         self.assertFalse(any(line.kind == 'number' for page in panel.pages for line in page))

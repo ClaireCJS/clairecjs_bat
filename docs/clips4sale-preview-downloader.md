@@ -1,5 +1,24 @@
 # Clips4Sale preview downloader
 
+Version 0.12.9 distinguishes jobs added with `--enqueue` as “queued for later”
+from jobs actively reserved by another downloader instance. Resuming a queued
+FetLife URL now routes back into FetLife mode instead of the Clips4Sale parser.
+
+Version 0.12.8 adds `--enqueue` and aliases `--add`, `--queue`, `--job`,
+`--addjob`, and `--later`. Pass a URL to add a durable queued job without
+opening the browser, for example `clips4sale_downloader.bat --later URL`.
+The placeholder starts at 100% errors so it is not removed by normal pruning.
+
+Version 0.12.7 adds editable forbidden-category tables near the top of the
+downloader and FetLife mode. Sounding, farting, belching, scat, feces, urine,
+pee, piss, and vomit-related labels are skipped before media is downloaded;
+spit is not forbidden. FetLife picture/video tags are checked the same way.
+FetLife picture pacing is now 3.2–9 seconds between items.
+
+Version 0.12.6 formats underscore separators in FetLife titles as ` - `, so a
+title such as `Pineapple_June_ Picture` becomes `Pineapple_June - Picture` in
+the saved filename.
+
 Version 0.12.5 fixes picture pages that previously saved FetLife's generic logo
 under every photo name. Picture selection now uses images on the item page,
 rejects the known logo, and rechecks the affected cached entries on the next

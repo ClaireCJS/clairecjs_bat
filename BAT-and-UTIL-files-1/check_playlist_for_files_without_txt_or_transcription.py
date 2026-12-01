@@ -13,6 +13,7 @@ EXCLUDED_FILENAME_MARKERS = (
     "[no lyr]",
 )
 CHIPTUNE_MARKERS = ("[chiptune]", "[chiptunes]")
+EXCLUDED_DIRECTORY_MARKERS = ("[instrumentals]",)
 VOCAL_EXCEPTION_MARKERS = ("[has vocals]", "[with vocals]")
 
 
@@ -71,13 +72,19 @@ def check_sidecars(playlist_path, output_path):
             path_casefolded = path.casefold()
             filename_casefolded = os.path.basename(path_casefolded)
             path_parts = path_casefolded.replace('/', '\\').split('\\')
+            directory_parts = path_parts[:-1]
             excluded = any(marker in filename_casefolded for marker in EXCLUDED_FILENAME_MARKERS)
+            excluded_directory = any(
+                marker in directory
+                for directory in directory_parts
+                for marker in EXCLUDED_DIRECTORY_MARKERS
+            )
             is_chiptune = (
                 any(marker in filename_casefolded for marker in CHIPTUNE_MARKERS)
                 or any(part in {'chiptune', 'chiptunes'} for part in path_parts)
             )
             has_vocal_exception = any(marker in filename_casefolded for marker in VOCAL_EXCEPTION_MARKERS)
-            if excluded or (is_chiptune and not has_vocal_exception):
+            if excluded or excluded_directory or (is_chiptune and not has_vocal_exception):
                 pbar.update(1)
                 if claire_utils: claire.tick()
                 continue
