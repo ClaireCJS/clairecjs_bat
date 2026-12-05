@@ -164,8 +164,12 @@ class PlaybackFocus:
                 if key not in self.leases:
                     return {'ok': False}
                 self.leases[key] = time.monotonic() + 12
-            elif action in {'release', 'release-hold'}:
+            elif action in {'release', 'release-hold', 'release-play'}:
                 self.leases.pop(key, None)
+                if action == 'release-play':
+                    if self.preview:
+                        return {'ok': False}
+                    self.restore = True
                 if action == 'release-hold':
                     # A main-player manual resume is a new focus decision: keep
                     # every other preview paused instead of restoring a chain.
@@ -185,6 +189,14 @@ class PlaybackFocus:
             if action == 'yield' and acknowledged:
                 self.release(hold=True)
             return {'ok': acknowledged}
+        if action == 'release-play':
+            deadline = time.monotonic() + 6
+            while time.monotonic() < deadline and not self.stopping.is_set():
+                with self.lock:
+                    if not self.leases and not self.paused[0] and not self.pending_resume:
+                        return {'ok': True, 'playing': True}
+                time.sleep(.02)
+            return {'ok': False, 'playing': False}
         return {'ok': True}
 
     def restore_if_free(self):
@@ -334,13 +346,20 @@ class PlaybackFocus:
             self.claimed = False
             raise
 
-    def release(self, *, hold=False):
+    def release(self, *, hold=False, ensure_main_playing=False):
         with self.lock:
             peers, self.peers = self.peers, []
         action = 'release-hold' if hold else 'release'
         for peer in peers:
-            with contextlib.suppress(OSError, ValueError, KeyError):
-                self.request(peer, {'owner': self.identity, 'action': action}, timeout=.5)
+            wait_for_play = ensure_main_playing and not peer.get('preview', False)
+            try:
+                result = self.request(peer, {'owner': self.identity,
+                    'action': 'release-play' if wait_for_play else action},
+                    timeout=7 if wait_for_play else .5)
+                if wait_for_play and not (result.get('ok') and result.get('playing')):
+                    raise RuntimeError('Primary PAFPlayer did not acknowledge playing')
+            except (OSError, ValueError, KeyError, RuntimeError) as exc:
+                self.trace('preview.focus.release-failed', error=str(exc))
 
     def maintain(self):
         while not self.stopping.wait(1):
@@ -353,9 +372,9 @@ class PlaybackFocus:
                 with contextlib.suppress(OSError, ValueError, KeyError):
                     self.request(peer, {'owner': self.identity, 'action': 'refresh'}, timeout=.5)
 
-    def close(self):
+    def close(self, *, ensure_main_playing=False):
         self.stopping.set()
-        self.release()
+        self.release(ensure_main_playing=ensure_main_playing)
         if self.server is not None:
             self.server.shutdown()
             self.server.server_close()

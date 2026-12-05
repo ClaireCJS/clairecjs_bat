@@ -1,7 +1,17 @@
 # PAFPlayer documentation
 
-Current release: **V796** with the signed Windows Lock Screen companion **V532**.
-[Release notes](../releases/PAFPlayer_v796_mp4_tag_editor_playlist_window_and_srt.md).
+Current release: **V798** with the signed Windows Lock Screen companion **V532**.
+[Release notes](../releases/PAFPlayer_v798_quiet_expected_fallbacks.md).
+
+`--raw-srt-highlighting` quietly omits its subtitle panel when no matching SRT
+exists. A refused or unavailable primary-player connection during simple-preview
+interrupt cleanup is also quiet on the console and remains available in the trace log.
+
+Ctrl+C or Ctrl+Break in a `--simple` preview now asks the primary player to play,
+even if it was already paused before the preview. Cleanup waits for its playback
+owner to acknowledge the playing state before returning to the prompt. If the
+primary cannot acknowledge within six seconds, cleanup reports that failure.
+The primary must also run V797 or newer to support this acknowledgement.
 
 ## Unique PAFPlayer features
 
