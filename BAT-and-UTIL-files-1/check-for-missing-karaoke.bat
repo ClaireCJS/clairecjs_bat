@@ -128,7 +128,7 @@ rem Variable definitions ported from our outer environment into this script for 
 rem Validate Environment (once per session, expiring daily):
         :env_check
         iff  "%_DOY" != "%validated_cfmk%" then
-                call validate-in-path              check_a_filelist_for_files_missing_sidecar_files_of_the_provided_extensions.py  askyn warning insert-before-each-line.py  fast_cat  mp3index delete-bad-ai-transcriptions errorlevel clean-up-AI-transcription-trash-files-here.bat
+                call validate-in-path              check_a_filelist_for_files_missing_sidecar_files_of_the_provided_extensions.py  askyn warning insert-before-each-line.py  fast_cat  index-audio-files.bat delete-bad-ai-transcriptions errorlevel clean-up-AI-transcription-trash-files-here.bat
                 call validate-environment-variable filemask_audio   skip_validation_existence
                 call validate-environment-variable DEFAULT_FILEMASK skip_validation_existence
                 call validate-environment-variable ANSI_COLORS_HAVE_BEEN_SET EMOJI_HAVE_BEEN_SET
@@ -183,20 +183,20 @@ rem Parameter checking:
                 iff "%dir_params%" != "" then
                         if "%@REGEX[/s,%dir_params%]" == "1" (set FILELIST_TO_USE=all.m3u)
                 endiff                                      
-                iff "1" != "%CUSTOM_FILELIST%" .and. exist %filemask_audio% then
-                        (dir /b /[!*instrumental* *chiptune* "*sound effect*"  "*untranscribable*" "*untranscribeable*"] %DIR_PARAMS% %filemask_audio% >:u8 "%FILELIST_TO_USE%") >&>nul
+                iff "1" != "%CUSTOM_FILELIST%" .and. exist %FILEMASK_TO_USE% then
+                        (dir /b /[!*instrumental* *chiptune* "*sound effect*"  "*untranscribable*" "*untranscribeable*"] %DIR_PARAMS% %FILEMASK_TO_USE% >:u8 "%FILELIST_TO_USE%") >&>nul
                         rem ^^^ There still might be errors here in the event of audio files not being present, but 100% of them having "instrumental" in their name. Therefore, let's suppress stderr
                 endiff                        
 
         rem If we used the “/s”:
                 iff "1" == "%RECURSE_CFMK%" then
-                        call mp3index 
+                        call index-audio-files.bat vocalonly /s
                         set CUSTOM_FILELIST=1
-                        set FLIELIST_TO_USE=all.m3u
+                        set FILELIST_TO_USE=all.m3u
                 endiff
 
         rem If the filelist is these or all.m3u we should quickly regenerate them in vocal only mode...
-                if ("%filelist_to_use%" == "these.m3u" .or. "%filelist_to_use%" == "all.m3u") .and. "1" != "%CUSTOM_FILELIST%" (call mp3index vocalonly)
+                if ("%filelist_to_use%" == "these.m3u" .or. "%filelist_to_use%" == "all.m3u") .and. "1" != "%CUSTOM_FILELIST%" (call index-audio-files.bat vocalonly)
 
 rem Debug info:
         if %DEBUG gt 0 echo %ANSI_COLOR_DEBUG%- PARAMS: %PARAMS%%newline%%tab%using filelist of = %FILELIST_TO_USE%%newline%%tab%using filemask of = %FILEMASK_TO_USE%%ANSI_COLOR_NORMAL%
@@ -219,7 +219,7 @@ rem             this would thwart us. So we will make it configutable
 
 rem If the filelist doesn't exist...
         iff "1" != "%CUSTOM_FILELIST%" .and. "" then
-                call mp3index vocalonly
+                call index-audio-files.bat vocalonly
                 iff "1" == "%RECURSE_CFMK%" then
                         if not exist   all.m3u .or. 0 eq %@FILESIZE[all.m3u]   goto /i END
                 else                
@@ -404,7 +404,7 @@ rem ═════════════════════════�
                         endiff
 
                 rem if necessary, regenerate these.m3u/all.m3u NOT in vocal mode, to restore the state to how things were before calling this script:
-                        if ("%filelist_to_use%" == "these.m3u" .or. "%filelist_to_use%" == "all.m3u") .and. "1" != "%CUSTOM_FILELIST%" (call mp3index)
+                        if ("%filelist_to_use%" == "these.m3u" .or. "%filelist_to_use%" == "all.m3u") .and. "1" != "%CUSTOM_FILELIST%" (call index-audio-files.bat)
         
 
 

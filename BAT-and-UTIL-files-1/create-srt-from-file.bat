@@ -2603,8 +2603,20 @@ goto /i skip_subroutines
                                         echo %ansi_color_debug%- [DEBUG] ₈COMMAND IS: %EDITOR% %FILES_TO_USE% %ansi_color_normal% 
                                 endiff
                                 pause "%ansi_color_warning%%blink_on%Press any key to %italics_on%start your edits%italics_off%...%blink_off%%ansi_color_normal%"
+                                rem Record the SRT's last-write date and time immediately before opening the editor.
+                                set SRT_WRITE_STAMP_BEFORE_EDIT=
+                                if exist "%SRT_FILE%" set SRT_WRITE_STAMP_BEFORE_EDIT=%@FILEDATE["%SRT_FILE%",w,4] %@FILETIME["%SRT_FILE%",w,s]
                                 %EDITOR% %FILES_TO_USE%
                                 pause "%ansi_color_warning%%blink_on%Press any key when %italics_on%done with edits%italics_off%...%blink_off%%ansi_color_normal%"
+
+                                rem Rebuild the TXT from the SRT when the editor changed its last-write timestamp.
+                                set SRT_WRITE_STAMP_AFTER_EDIT=
+                                if exist "%SRT_FILE%" set SRT_WRITE_STAMP_AFTER_EDIT=%@FILEDATE["%SRT_FILE%",w,4] %@FILETIME["%SRT_FILE%",w,s]
+                                iff "%SRT_WRITE_STAMP_BEFORE_EDIT%" != "" .and. "%SRT_WRITE_STAMP_BEFORE_EDIT%" != "%SRT_WRITE_STAMP_AFTER_EDIT%" then
+                                        call srt2txt "%SRT_FILE%" silent
+                                        set JUST_CONVERTED_SRT_TO_TEXT=1
+                                        set JUST_CONVERTED_FROM=srt
+                                endiff
 
                         rem Continue on with normal workflow if we are creating karaoke:
                                 iff "1" != "%skip_review_changes_with_stripes%" then
