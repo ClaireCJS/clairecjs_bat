@@ -70,6 +70,7 @@ rem THIS SHOULD WORK IN A PERFECT WORLD:
         rem We did NOT chose /s
 
         if exist these.m3u (*del /q these.m3u >nul)
+        if exist all.m3u  (*del /q all.m3u  >nul)
         rem echo [DEBUG][GOAT] iff exist %FILEMASK_TO_USE% .or. %@FILES[/s/h,%FILEMASK_TO_USE] gt 0 then
 
         unset /q TMP_FILE_COUNT
@@ -80,6 +81,7 @@ rem THIS SHOULD WORK IN A PERFECT WORLD:
                          set REPORT_THESE=1
                 else
                         if exist these.m3u (*del /q these.m3u >nul)
+        if exist all.m3u  (*del /q all.m3u  >nul)
                 endiff
                 *dir /b /a:-d /s %* %FILEMASK_TO_USE% >:u8all.m3u
                 set REPORT_ALL=1
