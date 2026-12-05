@@ -80,24 +80,25 @@ rem THIS SHOULD WORK IN A PERFECT WORLD:
                         (*dir /b /a:-d  %1$ %FILEMASK_TO_USE%) >:u8these.m3u
                          set REPORT_THESE=1
                 else
-                        if exist these.m3u (*del /q these.m3u >nul)
-        if exist all.m3u  (*del /q all.m3u  >nul)
+                        type nul > these.m3u
                 endiff
                 *dir /b /a:-d /s %* %FILEMASK_TO_USE% >:u8all.m3u
                 set REPORT_ALL=1
         else
                 call warning_soft "No audio files in: %faint_on%%_CWD%%faint_off% or subfolders"
+                type nul > these.m3u
+                type nul > all.m3u
         endiff
     elseiff "1" == "%recursive_mp3index_mode%" then
         rem We chose /s
         if exist all.m3u (*del /q   all.m3u >nul)
         iff %@FILES[/s/h,%FILEMASK_TO_USE] gt 0 then
                 *dir /b /a:-d /s %1$ %FILEMASK_TO_USE%  >:u8all.m3u
-                call advice "call mp3index without any arguments to create all.m3u and these.m3u automatically"
+                call advice "call index-audio-files.bat without any arguments to create all.m3u and these.m3u automatically"
                 set REPORT_ALL=1
         else
                 call warning_soft "No audio files in: %faint_on%%_CWD%%faint_off%, or any of its subfolders"
-                if exist all.m3u (*del /q   all.m3u >nul)
+                type nul > all.m3u
         endiff
     endiff
 
