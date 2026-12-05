@@ -1,5 +1,21 @@
 # PAFPlayer changelog
 
+## V798 — December 5, 2026
+
+Treat a missing exact-stem SRT as a normal `--raw-srt-highlighting` fallback and
+keep it off the console. Also keep refused primary-player IPC during interrupt
+cleanup out of the console while retaining the diagnostic trace.
+[Release notes](../releases/PAFPlayer_v798_quiet_expected_fallbacks.md).
+
+## V797 — December 5, 2026
+
+On Ctrl+C/Ctrl+Break in a simple preview, request primary playback explicitly
+and wait for the owner's playing-state acknowledgement before returning to the
+prompt. This also resumes a primary which was paused before the preview. Report
+unreachable, old, or unresponsive peers instead of silently treating release as
+successful playback. Normal preview completion retains its existing restore rule.
+[Release notes](../releases/PAFPlayer_v797_simple_interrupt_resume_ack.md).
+
 ## V796 — December 1, 2026
 
 Accept `.mp4` media at the shared direct-file, playlist, folder, search, and drop
