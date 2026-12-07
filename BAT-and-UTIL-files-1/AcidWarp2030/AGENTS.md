@@ -71,6 +71,8 @@ Use the organization standard from C:\util2\PAFPlayer\AGENTS.md (retained in [th
 
 ## AcidWarp2030 releases
 
+Review the user documentation with every release. Verify that download and launch steps, screenshots, menu labels, shortcut tables, command-line options, defaults, and links match the version being released. Update the manual wherever the release changes user-facing behavior.
+
 Apply the shared decrees copied from PAFPlayer in docs/instructions/PAFPlayer-AGENTS.md.
 For this native project use src/ for sources, build/tools/ for builders, docs/ for the
 manual and newest-first changelog, tests/reports/ for verification and releases/
@@ -79,3 +81,6 @@ for program changes. Keep the active EXE self-contained and verify release
 hash parity. Archive verified replacement backups in backups/. PAFPlayer-specific
 media, Python packaging, installation paths and runtime layouts apply to that
 player. Retain the project's autodownloaded rule above.
+## Image-report format
+
+When creating BMP test or report images, convert them to PNG after verification and recycle the original BMP files. Keep PNG as the retained report format unless a specific consumer requires BMP.

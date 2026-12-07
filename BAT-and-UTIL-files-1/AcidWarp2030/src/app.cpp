@@ -48,7 +48,7 @@ enum Action
     ShorterHold, CycleDecade, ToggleTen, CompareTen, KeyHelp, PatternInfo, FpsHud, LowerCap, RaiseCap, ForwardPalette, BackPalette, Favorite, SaveFavorite, ToggleEnhanced, CompareEnhanced, Gradient,
     DifferentScreens, SameScreens, SpanScreens, WarpLeft, WarpRight, WarpUp, WarpDown, WarpGrow, WarpShrink, WarpReset, SavePaletteSpeed, SavePatternDuration, SaveSpanCenter, ToggleMultiFullscreen, PreviousPattern, TransitionSettings,
     Nits600, Nits1500, Nits3000, Cap30, Cap60, Cap120, Cap144, Cap165, Cap240, Cap360, Cap500,
-    Era1990, Era2000, Era2010, Era2020, Era2030, ToggleVivid, LaunchAnsi
+    Era1990, Era2000, Era2010, Era2020, Era2030, ToggleVivid, LaunchAnsi, ToggleStartup
 };
 struct View
 {
@@ -67,7 +67,7 @@ struct Request
         return (defaultEra >= 0 || defaultFull >= 0 || defaultNits >= 0) && place < 0 && era < 0 && nits < 0 && !action && !status;
     }
 };
-static const wchar_t *help = LR"(AcidWarp 2030 1.14.0
+static const wchar_t *help = LR"(AcidWarp 2030 1.15.0
 
 COMMAND LINE
   AcidWarp2030.exe --mode 1990s|2000s|2010s|2020s|2030s
@@ -97,6 +97,7 @@ DISPLAY AND COLOR
   F4 / F5        Preset, resolution, bit depth and HDR / measured FPS
   [ / ]          Lower / raise frame cap by 10 FPS (higher than 120 by choice)
   Right-click    Open decade, nits, ANSiWarp and other controls
+  Tray Settings   Start with Windows (opt in for this account)
 
 PATTERNS AND PALETTES
   Space / N      Fade to the next pattern (configured transition length)
@@ -498,6 +499,35 @@ bool launchAnsiWarp(){
         throw std::runtime_error("Could not launch a separate ANSiWarp console: "+std::to_string(GetLastError()));
     return false;
 }
+const wchar_t *startupRunKey=L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+const wchar_t *startupRunValue=L"Claire.AcidWarp2030";
+bool startWithWindows(){
+    DWORD size=0;
+    LSTATUS result=RegGetValueW(HKEY_CURRENT_USER,startupRunKey,startupRunValue,RRF_RT_ANY,nullptr,nullptr,&size);
+    if(result==ERROR_FILE_NOT_FOUND||result==ERROR_PATH_NOT_FOUND)return false;
+    if(result!=ERROR_SUCCESS&&result!=ERROR_MORE_DATA)
+        throw std::runtime_error("Could not read Windows startup setting: "+std::to_string(result));
+    return true;
+}
+void setStartWithWindows(bool enabled){
+    HKEY key=nullptr;
+    LSTATUS result=enabled?
+        RegCreateKeyExW(HKEY_CURRENT_USER,startupRunKey,0,nullptr,REG_OPTION_NON_VOLATILE,KEY_SET_VALUE,nullptr,&key,nullptr):
+        RegOpenKeyExW(HKEY_CURRENT_USER,startupRunKey,0,KEY_SET_VALUE,&key);
+    if(!enabled&&(result==ERROR_FILE_NOT_FOUND||result==ERROR_PATH_NOT_FOUND))return;
+    if(result!=ERROR_SUCCESS)throw std::runtime_error("Could not open Windows startup setting: "+std::to_string(result));
+    if(enabled){
+        wchar_t path[32768]{};DWORD length=GetModuleFileNameW(nullptr,path,32768);
+        if(!length||length>=32768){RegCloseKey(key);throw std::runtime_error("Could not locate AcidWarp2030.exe for Windows startup");}
+        std::wstring command=L"\""+std::wstring(path,length)+L"\"";
+        if(command.size()>260){RegCloseKey(key);throw std::runtime_error("Windows startup command exceeds 260 characters");}
+        result=RegSetValueExW(key,startupRunValue,0,REG_SZ,
+            reinterpret_cast<const BYTE*>(command.c_str()),DWORD((command.size()+1)*sizeof(wchar_t)));
+    }else result=RegDeleteValueW(key,startupRunValue);
+    RegCloseKey(key);
+    if(!enabled&&result==ERROR_FILE_NOT_FOUND)return;
+    if(result!=ERROR_SUCCESS)throw std::runtime_error("Could not change Windows startup setting: "+std::to_string(result));
+}
 void action(int id)
 {
     switch (id)
@@ -507,6 +537,7 @@ void action(int id)
         layout=Layout(id-DifferentScreens);loadGeometry();persistGeometry();makeViews();break;
     case TransitionSettings:showTransitionSettings();break;
     case LaunchAnsi:launchAnsiWarp();break;
+    case ToggleStartup:setStartWithWindows(!startWithWindows());break;
     case SavePatternDuration:
         options().update({{"Animation","PatternHoldSeconds",scene->holdLength.text()}});break;
     case SaveSpanCenter:{
@@ -638,6 +669,7 @@ void action(int id)
     case Windowed: message=L"Windowed"; break; case Fullscreen: message=L"Fullscreen"; break; case Wallpaper: message=L"Desktop wallpaper"; break;
     case Pause: message=L"Paused"; break; case Resume: message=L"Resumed"; break;
     case LaunchAnsi:message=L"Launching ANSiWarp";break;
+    case ToggleStartup:message=startWithWindows()?L"Start with Windows enabled for this account":L"Start with Windows disabled";break;
     case CycleDecade:case Era1990:case Era2000:case Era2010:case Era2020:case Era2030:
         message=std::to_wstring(1990+10*scene->decade)+L"s mode"; break;
     case Nits600:case Nits1500:case Nits3000:message=L"HDR peak target: "+std::to_wstring(scene->nits)+L" nits";break;
@@ -782,6 +814,7 @@ void menu()
     item(pattern,PreviousPattern,L"Previous pattern (Backspace)");
     HMENU preferences=submenu(L"Settings");
     item(preferences,TransitionSettings,L"Time between patterns and fading...");
+    item(preferences,ToggleStartup,L"Start with Windows",startWithWindows());
     item(pattern,ForwardPalette,L"Next palette"); item(pattern,BackPalette,L"Previous palette");
     item(pattern,SaveFavorite,L"Save favorite palette"); item(pattern,Favorite,L"Recall favorite palette");
     item(pattern,ToggleVivid,L"Vivid grayscale palettes (modern only, V; experimental)",scene->vividPalette);

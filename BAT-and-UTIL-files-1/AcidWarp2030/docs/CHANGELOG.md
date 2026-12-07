@@ -1,5 +1,9 @@
 # AcidWarp 2030 changelog
 
+## 1.15.0
+
+Adds a checked Settings → Start with Windows option to the tray and surface menus. It is off by default, uses a per-user Windows Run entry, and launches with existing saved mode and fullscreen defaults. The toggle gives immediate on-screen feedback. [Release notes](../releases/AcidWarp2030_v1.15.0_notes.md).
+
 ## 1.14.0
 
 The tray and surface menus can launch a separate ANSiWarp session in a new fullscreen Windows Terminal window. When Terminal is unavailable, ANSiWarp opens in a maximized console and requests fullscreen where supported. The current graphical decade carries over. [Release notes](../releases/AcidWarp2030_v1.14.0_notes.md).

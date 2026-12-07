@@ -1,5 +1,26 @@
 # PAFPlayer changelog
 
+## V801 — December 6, 2026
+
+Show an eight-cell HUD progress bar while neighboring playlists are checked
+after F2 rename. If repair is still running at song end, playback advances
+while the serialized worker continues.
+[Release notes](../releases/PAFPlayer_v801_rename_repair_hud_progress.md).
+
+## V800 — December 6, 2026
+
+Keep F2 rename responsive by repairing the active playlist synchronously and
+serializing neighboring-playlist repairs on a bounded background worker. Show
+the background state in the HUD and invalidate prepared successor data after
+the playlist path changes.
+[Release notes](../releases/PAFPlayer_v800_nonblocking_f2_playlist_repair.md).
+
+## V799 — December 6, 2026
+
+Show external folder artwork in the tag editor when a track has no embedded
+cover. Prefer embedded art and label the preview source clearly.
+[Release notes](../releases/PAFPlayer_v799_tag_editor_folder_art_preview.md).
+
 ## V798 — December 5, 2026
 
 Treat a missing exact-stem SRT as a normal `--raw-srt-highlighting` fallback and

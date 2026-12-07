@@ -10,7 +10,7 @@ import time
 
 root=pathlib.Path(__file__).resolve().parents[1]
 exe=root/"AcidWarp2030.exe"
-report=root/"tests/reports/tray-ansi-1.14.0.txt"
+report=root/"tests/reports/tray-ansi-1.15.0.txt"
 if report.exists():
     i=1
     while report.with_name(f"{report.stem} ({i}){report.suffix}").exists(): i+=1
