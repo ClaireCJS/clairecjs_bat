@@ -1,7 +1,20 @@
 # PAFPlayer documentation
 
-Current release: **V798** with the signed Windows Lock Screen companion **V532**.
-[Release notes](../releases/PAFPlayer_v798_quiet_expected_fallbacks.md).
+Current release: **V801** with the signed Windows Lock Screen companion **V532**.
+[Release notes](../releases/PAFPlayer_v801_rename_repair_hud_progress.md).
+
+F2 updates the active playlist before finishing the rename. Repairs of other
+neighboring playlists run on one serialized background worker. The HUD shows an
+eight-cell progress bar counting playlist files checked, and displays a
+discovery state while the worker enumerates them. If this work is still running
+when a song ends, playback advances normally while the worker continues. A
+playlist rename invalidates prepared successor data so the next transition uses
+the current playlist state.
+
+The tag editor artwork preview prefers embedded cover art, then checks beside
+the audio file for `cover.jpg`, `cover.jpeg`, `cover.png`, `folder.jpg`,
+`folder.jpeg`, or `folder.png`. The preview labels the source as either
+“Embedded cover” or “External file”.
 
 `--raw-srt-highlighting` quietly omits its subtitle panel when no matching SRT
 exists. A refused or unavailable primary-player connection during simple-preview

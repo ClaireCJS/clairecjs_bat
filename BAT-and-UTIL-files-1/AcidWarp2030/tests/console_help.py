@@ -74,7 +74,7 @@ def probe():
             k.WriteConsoleInputW(W.HANDLE(k.GetStdHandle(-10)),c.byref(event),1,c.byref(written))
             process.wait(timeout=5)
 if __name__=="__main__":
-    base=pathlib.Path(__file__).parent/"reports/console-help-1.14.0.txt"
+    base=pathlib.Path(__file__).parent/"reports/console-help-1.15.0.txt"
     report=base;i=0
     while report.exists():
         i+=1;report=base.with_name(f"{base.stem} ({i}){base.suffix}")

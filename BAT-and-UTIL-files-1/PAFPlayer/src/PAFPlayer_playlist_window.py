@@ -180,6 +180,30 @@ def read_audio_art(path):
     return None,None
 
 
+def read_art_preview(path):
+    """Prefer embedded art, then use a conventional image beside the audio file."""
+    import mimetypes
+    path=Path(path)
+    embedded_error=None
+    try:
+        data,mime=read_audio_art(path)
+        if data:return data,mime,'Embedded cover'
+    except Exception as exc:
+        embedded_error=exc
+    for name in ('cover.jpg','cover.jpeg','cover.png','folder.jpg','folder.jpeg','folder.png'):
+        candidate=path.parent/name
+        try:
+            if not candidate.is_file():continue
+            if candidate.stat().st_size>50*1024*1024:
+                raise ValueError(f'Folder cover is too large to preview: {candidate.name}')
+            data=candidate.read_bytes()
+            if data:return data,mimetypes.guess_type(candidate.name)[0] or 'image/jpeg',f'External file · {candidate.name}'
+        except OSError:
+            continue
+    if embedded_error is not None:raise embedded_error
+    return None,None,None
+
+
 def write_audio_art(path,data,mime):
     """Replace embedded cover art for ID3, FLAC, MP4 and Vorbis files."""
     import base64
@@ -455,8 +479,8 @@ class PlaylistWindow:
                 art_state={'photo':None}
                 def refresh_art_preview():
                     try:
-                        data,mime=read_audio_art(path)
-                        if not data:art_preview.configure(image='',text='No embedded album art');art_state['photo']=None;art_status.configure(text='No cover is embedded in this file.');return
+                        data,mime,source=read_art_preview(path)
+                        if not data:art_preview.configure(image='',text='No album art found');art_state['photo']=None;art_status.configure(text='No embedded cover or folder image was found.');return
                         try:
                             from PIL import Image,ImageTk
                             import io
@@ -465,7 +489,7 @@ class PlaylistWindow:
                         except ImportError:
                             if mime=='image/png':photo=tk.PhotoImage(data=__import__('base64').b64encode(data));art_preview.configure(image=photo,text='');art_state['photo']=photo
                             else:art_preview.configure(image='',text='Preview needs Pillow');art_state['photo']=None
-                        art_status.configure(text=f'Embedded cover · {mime} · {len(data)/1024:.0f} KB')
+                        art_status.configure(text=f'{source} · {mime} · {len(data)/1024:.0f} KB')
                     except Exception as exc:art_preview.configure(image='',text='Artwork unavailable');art_status.configure(text='Could not read cover: '+str(exc))
                 def replace_art():
                     from tkinter import filedialog
