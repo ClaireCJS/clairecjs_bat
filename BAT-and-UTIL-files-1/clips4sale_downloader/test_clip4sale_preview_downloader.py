@@ -74,6 +74,7 @@ class QuietPanel:
     def draw(self): pass
     def close(self): pass
     def set_total(self, *args): pass
+    def advance_total(self, amount=1, representative=True): self.total.update(amount)
     def wait(self, seconds, pump=None): self.waits.append(seconds)
 
 
@@ -110,6 +111,30 @@ class TerminalPanelTests(unittest.TestCase):
                             self.assertNotIn('\n', line)
             wide = panel._progress_line('🌈 Global', 5, 10, 240)
             self.assertGreater(wide.count('━') + wide.count('─'), 180)
+
+    def test_wait_bar_has_countdown_but_no_redundant_eta(self):
+        with self.panel(size=(120, 30)) as (panel, stream, _, _):
+            panel.set_total(10, "Studio")
+            panel.transient = ("⏳⌛ Waiting for next clip: 10s", 0.0, 10.0)
+            panel.draw()
+            frame = stream.getvalue()
+            self.assertIn("Waiting for next clip: 10s", frame)
+            self.assertNotIn("ETA:", frame)
+
+    def test_studio_eta_uses_recent_real_items_and_ignores_resume_skips(self):
+        with self.panel(size=(140, 30)) as (panel, _, _, _):
+            clock = iter((0.0, 0.1, 10.1, 20.1, 30.1))
+            with patch.object(d.time, "monotonic", side_effect=lambda: next(clock)):
+                panel.set_total(10, "Studio")
+                panel.advance_total(representative=False)  # quick cached resume hit
+                panel.advance_total()
+                panel.advance_total()
+                panel.advance_total()
+            # Three ten-second real items, four completed overall, six remain.
+            self.assertAlmostEqual(panel._eta_remaining_seconds(), 60.0, delta=0.01)
+            line = panel._progress_line("🌈 v0.13.6 Studio", panel.total.n, panel.total.total,
+                                        140, eta_seconds=panel._eta_remaining_seconds())
+            self.assertIn("ETA:1.0m", d.ProgressPanel.ANSI_SEQUENCE.sub("", line))
 
     def test_log_message_colours_are_distinct_and_logfile_stays_plain(self):
         messages = ['📥 Saved: file.mp4', '↩️ Already complete: file.mp4', '🔁 Retry 1/1',
@@ -685,6 +710,28 @@ class LogicTests(unittest.TestCase):
         self.assertTrue(str(calls[0]).startswith(str(profile.parent / d.PROFILE_FALLBACK_ROOT)))
         self.assertIs(context[0], context[1])
 
+    def test_headed_persistent_browser_starts_minimized(self):
+        root = Path.cwd() / ('profile-minimized-' + uuid.uuid4().hex)
+        profile = root / 'profile'; profile.mkdir(parents=True)
+        launches = []
+
+        class Chromium:
+            executable_path = root / 'chrome.exe'
+            def launch_persistent_context(self, profile_path, **kwargs):
+                launches.append((Path(profile_path), kwargs))
+                return SimpleNamespace(pages=[])
+
+        args = SimpleNamespace(headless=False, browser='chromium', shared_browser=False,
+                               no_persistent_login=False, profile_dir=profile)
+        with patch.object(d, 'protect_foreground_focus') as guard:
+            d.open_browser_context(SimpleNamespace(chromium=Chromium()), args)
+        try:
+            self.assertEqual(launches[0][0], profile.resolve())
+            self.assertIn('--start-minimized', launches[0][1]['args'])
+            guard.assert_called_once_with(profile.resolve())
+        finally:
+            d.release_profile_lease(args._profile_lease)
+
     def test_database_claim_deduplicates_same_media_url_across_clip_records(self):
         root = Path.cwd() / ('media-db-' + uuid.uuid4().hex)
         root.mkdir()
@@ -1058,7 +1105,7 @@ class LogicTests(unittest.TestCase):
         self.assertIsNotNone(second)
         d.release_profile_lease(second)
 
-    def test_goto_focuses_tab_and_rejects_about_blank(self):
+    def test_goto_does_not_focus_tab_and_rejects_about_blank(self):
         class Page:
             def __init__(self, remain_blank=False):
                 self.url = 'about:blank'
@@ -1076,7 +1123,7 @@ class LogicTests(unittest.TestCase):
         page = Page()
         d.goto(page, LISTING, headless=True)
         self.assertEqual(page.url, LISTING)
-        self.assertEqual(page.focused, 1)
+        self.assertEqual(page.focused, 0)
         with self.assertRaises(d.DownloadError):
             d.goto(Page(remain_blank=True), LISTING, headless=True)
 
@@ -1114,11 +1161,13 @@ class LogicTests(unittest.TestCase):
         with patch.object(d, 'browser_executable_for', return_value=executable), \
                 patch.object(d.time, 'sleep') as sleep, \
                 patch.object(d.subprocess, 'Popen') as popen:
+            popen.return_value.pid = 12345
             d.leave_browser_open(args, LISTING + '?resume=1', report, panel)
         sleep.assert_called_once_with(.5)
         command = popen.call_args.args[0]
         self.assertEqual(command[0], str(executable))
         self.assertIn('--new-window', command)
+        self.assertIn('--start-minimized', command)
         self.assertIn(f'--user-data-dir={profile}', command)
         self.assertEqual(command[-1], LISTING + '?resume=1')
         self.assertTrue(report['browser_left_open']['left_open'])

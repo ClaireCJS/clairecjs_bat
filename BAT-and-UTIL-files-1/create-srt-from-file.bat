@@ -549,7 +549,14 @@ REM Values fetched from input file:
 
         else
                 set SONG_PROBED_VIA_CALL_FROM_CREATE_SRT=0
-                unset /q FILE_TITLE
+                rem AI-only runs still need current metadata for the transcribing banner; avoid reusing prior-file values.
+                unset /q FILE_TITLE FILE_SONG FILE_ARTIST
+                call get-lyrics-for-file "%SONGFILE%" SetVarsOnly
+                iff "" == "%FILE_TITLE%" then
+                        set FILE_TITLE=%@NAME["%SONGFILE%"]
+                        set FILE_TITLE=%@REREPLACE[^[0-9]+_[0-9]+_,,%FILE_TITLE%]
+                        set FILE_TITLE=%@REREPLACE[^[0-9]+_,,%FILE_TITLE%]
+                endiff
                 echo.
         endiff
 
@@ -2304,7 +2311,7 @@ rem Full-endeavor success message:
         rem Edit karaoke file?
                         :final_edit_karaoke_askyn
                         if not exist "%SRT_FILE%" goto :nevermind_becuase_it_no_longer_exists
-                        @call AskYN "Edit karaoke file%blink_on%?%blink_off% %faint_on%[in case of mistakes]%faint_off% [%ansi_color_bright_green%W%ansi_color_prompt%=Run %italics_on%WhisperTimeSync%italics_off%,%ansi_color_bright_green%A%ansi_color_prompt%pprove karaoke,%ansi_color_bright_green%D%ansi_color_prompt%isapprove karaoke,%ansi_color_bright_green%T%ansi_color_prompt%=Dele%ansi_color_green%t%ansi_color_prompt%e+retry,%ansi_color_bright_green%I%ansi_color_prompt%=%ansi_color_bright_green%i%ansi_color_prompt%nstrumental,%ansi_color_bright_green%S%ansi_color_prompt%ound effect,%ansi_color_bright_green%U%ansi_color_prompt%ntranscribeable,%ansi_color_bright_green%1%ansi_color_prompt%=Retry,rena%ansi_color_bright_green%M%ansi_color_prompt%e files]" no %USE_WAIT_TIME% notitle ADEFGIMPQ1STUWR Q:enQueue_in_winamp,E:edit_the_karaoke_file,P:Play_It_Please,W:Fix_With_WhisperTimeSync,A:go_ahead_and_approve_the_karaoke_file,U:mark_as_untranscribeable,D:disapprove_karaoke,T:delete_karaoke_files,I:Yooo_it's_an_instrumental_actually,F:mark_as_failed_and_untranscribeable,1:retry_the_transcription_process,S:Yooo_it's_a_sound_effect_actually,$:get_lyrics,M:rename_it,R:redisplay_the_files_again
+                        @call AskYN "Edit karaoke file%blink_on%?%blink_off% %faint_on%[in case of mistakes]%faint_off% [%ansi_color_bright_green%W%ansi_color_prompt%=Run %italics_on%WhisperTimeSync%italics_off%,%ansi_color_bright_green%A%ansi_color_prompt%pprove karaoke,%ansi_color_bright_green%D%ansi_color_prompt%isapprove karaoke,%ansi_color_bright_green%T%ansi_color_prompt%=Dele%ansi_color_green%t%ansi_color_prompt%e+retry,%ansi_color_bright_green%I%ansi_color_prompt%=%ansi_color_bright_green%i%ansi_color_prompt%nstrumental,%ansi_color_bright_green%S%ansi_color_prompt%ound effect,%ansi_color_bright_green%U%ansi_color_prompt%ntranscribeable,%ansi_color_bright_green%1%ansi_color_prompt%=Retry,rena%ansi_color_bright_green%M%ansi_color_prompt%e files]" no %USE_WAIT_TIME% notitle ADEFGIMPQ1STUWR Q:enQueue_in_winamp,E:edit_the_karaoke_file,P:Play_It_Please,W:Fix_With_WhisperTimeSync,A:go_ahead_and_approve_the_karaoke_file,U:mark_as_untranscribeable,D:disapprove_karaoke,T:delete_karaoke_files,I:Yooo_it's_an_instrumental_actually,F:mark_as_failed,1:retry_the_transcription_process,S:Yooo_it's_a_sound_effect_actually,$:get_lyrics,M:rename_it,R:redisplay_the_files_again
                         set karaoke_approval_asked=1
                         set karaoke_edit_already_asked=1
                         if "1" == "%DEBUG_KARAOKE_APPROVAL%" call debug "[A] karaoke_edit_already_asked & karaoke_approval_asked both set to 1" silent

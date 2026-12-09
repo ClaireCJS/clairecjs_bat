@@ -192,7 +192,8 @@ class RemoteControlsTests(unittest.TestCase):
         facts = hover_facts({'metadata': {'Artist': 'Artist', 'Song': 'Song', 'Album': 'Album',
                                           'Year': '2001', 'Genre': 'Jazz'}, 'duration_seconds': 125})
         self.assertEqual({'artist': 'Artist', 'title': 'Song', 'album': 'Album',
-                          'year': '2001', 'genre': 'Jazz', 'length': '2:05'}, facts)
+                          'year': '2001', 'genre': 'Jazz', 'length': '2:05',
+                          'tags': 'Unavailable on this server', 'playlist': '(single file / no playlist)'}, facts)
         self.assertEqual('2005', hover_facts({'metadata': {'DATE': '2005-09-01'}})['year'])
         self.assertIn('controlHotkeysEnabled', augment('<div class="group section-global-config" id="globalConfigSection"></div></body>'))
         self.assertEqual(1, app.PLAYER_SETTING_DEFAULTS['ControlHotkeysEnabled'])

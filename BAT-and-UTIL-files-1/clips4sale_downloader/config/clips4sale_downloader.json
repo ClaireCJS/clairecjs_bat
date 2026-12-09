@@ -14,6 +14,11 @@
   },
   "image_similarity_hamming": 18,
   "daily_doctor": true,
+  "browser_profile_cleanup": {
+    "enabled": true,
+    "interval_hours": 24,
+    "maximum_age_days": 21
+  },
   "completion_notification": false,
   "category_prefixes": {
     "small penis humiliation": "sph",

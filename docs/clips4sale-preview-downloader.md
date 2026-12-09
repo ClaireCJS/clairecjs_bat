@@ -7,6 +7,33 @@ conversation links in AppData, and reports new items. Run it once with
 `fetlife_inbox_monitor.py --interval 300`. It never sends, deletes, marks, or
 replies to messages.
 
+Version 0.13.6 replaces the generic progress-bar ETA with a studio/category
+workload estimate. It waits for three genuinely processed clips, uses a rolling
+window of up to twenty recent real clip intervals—including long downloads and
+pacing pauses—and ignores instant already-complete/cache skips. Fixed-duration
+waits display their exact countdown without a redundant ETA. Transfer and scan
+rows keep their byte/item counts but no longer inherit the unrelated studio
+timer. Forbidden-category clips now advance total progress exactly once.
+
+Version 0.13.5 stops downloader browsers from interrupting other work. Headed
+Clips4Sale and FetLife browsers are launched minimized, tab navigation no
+longer calls Playwright's focus-stealing `bring_to_front()`, and retained
+browser handoffs also start minimized. On Windows, a five-second focus guard
+monitors each browser launch or shared-tab allocation. If—and only if—a window
+using that downloader-owned browser profile takes the foreground, it is
+minimized and focus is restored to the window that was active beforehand. The
+guard expires quickly so deliberately selecting the browser afterward still
+works normally for login or inspection.
+
+Version 0.13.4 adds daily housekeeping for disposable concurrent browser
+profiles. New profiles are linked to their durable job-history row; once that
+job is complete and no downloader/browser process is using the profile, the
+folder is sent to the Recycle Bin. Inactive profiles at least 21 days old are
+also recycled, including unmarked profiles created by older versions. Active
+PIDs, active browser `--user-data-dir` command lines, and conservatively held
+Chromium locks are never touched. Cleanup never falls back to permanent
+deletion. The interval, age, and enabled switch are portable config settings.
+
 Version 0.13.3 adds quality-edition patterns found in the existing target
 store: `[MOV Format]`, `[MP4 Format]`, and `Mobile Version`. These now group
 with plain-title copies; the actual quality ranking chooses the better file.
@@ -266,6 +293,13 @@ snapshot after upgrading. The source used is named in the log. Snapshots are
 refreshed before launching an idle profile and after browser cleanup, before
 the window is reopened. A snapshot reflects its saved login state; a new login
 in another running browser will be available after that run finishes.
+Disposable copies under `.browser-profile-runs` are checked once every 24
+hours. A copy belonging to a completed job is recycled as soon as it is no
+longer used by a downloader or retained browser; any other inactive copy is
+recycled after 21 days. Legacy copies without job markers use the 21-day rule.
+All removals go through the operating system Recycle Bin. Configure this in
+`config\clips4sale_downloader.json` with `browser_profile_cleanup.enabled`,
+`interval_hours`, and `maximum_age_days`.
 Even when a completed listing cache avoids re-scraping, the headed browser
 still opens the requested listing URL. When a headed persistent run ends or is
 cancelled, the downloader hands its profile back to a normal visible Chrome or

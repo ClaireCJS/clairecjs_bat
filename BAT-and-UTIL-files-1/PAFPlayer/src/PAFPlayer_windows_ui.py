@@ -2,7 +2,7 @@
 HTML='''
 <div class="group" id="windowsMediaSection"><h3>🪟 Windows / Lock Screen</h3>
 <div class="workflow-tools">
-<label><input type="checkbox" data-windows-setting="enabled">Windows media / lock-screen integration</label>
+<label><input type="checkbox" data-windows-setting="enabled">Optional Windows media-controls publisher</label>
 <label><input type="checkbox" data-windows-setting="artwork" checked>Show album artwork</label>
 <label>Artwork source <select data-windows-setting="source"><option value="primary">Primary cover</option><option value="current">Current PAFPlayer artwork</option><option value="none">No artwork</option></select></label>
 <label>Lock-screen artwork brightness <input type="range" data-windows-setting="brightness" min="0" max="100" value="100"><output id="windowsBrightness">100%</output></label>
@@ -12,7 +12,7 @@ HTML='''
 <label>Lock-screen title format <select data-windows-setting="title_format"><option value="artist-song">Artist — Song</option><option value="song-artist">Song — Artist</option><option value="song">Song only</option><option value="paf-artist-song">PAFPlayer: Artist — Song</option></select></label>
 <label><input type="checkbox" data-windows-setting="album" checked>Publish album name</label>
 <label><input type="checkbox" data-windows-setting="timeline" checked>Publish timeline / position</label>
-</div><p id="windowsMediaStatus" role="status">Disabled — Windows integration is off</p></div>
+</div><p>This optional publisher supplies Windows media buttons, artwork and timeline. The separate Lock Screen companion has its own status.</p><p id="windowsMediaStatus" role="status">Disabled — Windows integration is off</p></div>
 '''
 SCRIPT=r'''
 <script>(()=>{

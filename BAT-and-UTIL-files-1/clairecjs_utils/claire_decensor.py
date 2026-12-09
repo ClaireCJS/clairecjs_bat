@@ -17,6 +17,10 @@ FIVE_LETTER_WORDS = (
     "dicks", "craps", "prick", "pissy", "skank", "booty",
 )
 
+EIGHT_LETTER_WORDS = (
+    "assholes",
+)
+
 _FIVE_MASK_ORDER = (
     (0,), (1,), (2,), (3,), (4,),
     (0, 1), (0, 2), (0, 3), (0, 4), (1, 2), (1, 3), (1, 4),
@@ -33,14 +37,17 @@ _FOUR_MASK_ORDER = (
 )
 
 
-def _build_rules(words, mask_order):
+def _build_rules(words, mask_order, *, trailing_word_boundary=False):
     rules = []
     for word in words:
         for masked_tuple in mask_order:
             masked = frozenset(masked_tuple)
             pieces = [r"(\*)" if index in masked else f"({re.escape(character)})"
                       for index, character in enumerate(word)]
-            pattern = re.compile(r"(?:^|\b)" + "".join(pieces), re.IGNORECASE)
+            pattern_text = r"(?:^|\b)" + "".join(pieces)
+            if trailing_word_boundary:
+                pattern_text += r"\b"
+            pattern = re.compile(pattern_text, re.IGNORECASE)
 
             def replace(match, *, target=word, hidden=masked):
                 return "".join(target[index] if index in hidden else match.group(index + 1)
@@ -51,7 +58,8 @@ def _build_rules(words, mask_order):
 
 
 _RULES = (_build_rules(FIVE_LETTER_WORDS, _FIVE_MASK_ORDER)
-          + _build_rules(FOUR_LETTER_WORDS, _FOUR_MASK_ORDER))
+          + _build_rules(FOUR_LETTER_WORDS, _FOUR_MASK_ORDER)
+          + _build_rules(EIGHT_LETTER_WORDS, ((1, 2),), trailing_word_boundary=True))
 
 
 
@@ -101,7 +109,7 @@ def would_recensor(current, proposed):
 
 
 __all__ = [
-    "FOUR_LETTER_WORDS", "FIVE_LETTER_WORDS", "de_censor_production",
+    "FOUR_LETTER_WORDS", "FIVE_LETTER_WORDS", "EIGHT_LETTER_WORDS", "de_censor_production",
     "would_recensor",
 ]
 

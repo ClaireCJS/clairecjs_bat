@@ -202,7 +202,14 @@ def hover_facts(state):
     if title == '—': title = str(track.get('filename') or '—')
     year = first('Year', 'Date')
     if len(year) >= 4 and year[:4].isdigit(): year = year[:4]
-    return {'artist': first('Artist'), 'title': title,
+    attributes = state.get('attribute_tags') or []
+    status = state.get('attribute_status') or ''
+    tag_text = ', '.join(str(value) for value in attributes) if attributes else ('Loading…' if status in ('pending','loading') else 'Unavailable' if status=='error' else '(none)' if status=='ready' else 'Unavailable on this server')
+    playlist = str(state.get('playlist') or '')
+    playlist = playlist.replace('\\','/').rsplit('/',1)[-1] if playlist else '(single file / no playlist)'
+    count = state.get('playlist_track_count')
+    if count is not None: playlist += f' · {count} tracks'
+    return {'tags': tag_text, 'playlist': playlist, 'artist': first('Artist','Act'), 'title': title,
             'album': first('Album'), 'year': year,
             'genre': first('Genre', 'genre'), 'length': length}
 
@@ -256,10 +263,13 @@ class HoverCard:
              0, 0, self.card_width, self.card_height, self.tray_hwnd, None, klass.hInstance, None)
 
     @property
-    def card_width(self): return self.art_size + 254
+    def card_width(self): return self.art_size + 420
 
     @property
-    def card_height(self): return max(112, self.art_size + 24)
+    def card_height(self): return max(202+self.tags_height+64, self.art_size + 24)
+
+    @property
+    def tags_height(self): return max(44, 20*((len(self.facts.get("tags", ""))+49)//50))
 
     def set_art_size(self, value):
         self.art_size = max(64, min(400, int(value)))
@@ -276,10 +286,10 @@ class HoverCard:
         gdi32.DeleteObject(brush)
         gdi32.SetBkMode(dc, 1)
         gdi32.SetTextColor(dc, 0x00FFFFFF)
-        def line(text, x, y, width=None):
+        def line(text, x, y, width=None, height=44):
             width = self.card_width - x - 12 if width is None else width
-            bounds = wintypes.RECT(x, y, x + width, y + 44)
-            user32.DrawTextW(dc, str(text)[:180], -1, ctypes.byref(bounds), 0x00000010 | 0x00008000)
+            bounds = wintypes.RECT(x, y, x + width, y + height)
+            user32.DrawTextW(dc, str(text)[:4096], -1, ctypes.byref(bounds), 0x00000010 | 0x00008000)
         if self.bitmap:
             try:
                 raw = self.bitmap
@@ -298,6 +308,8 @@ class HoverCard:
         line('Year: ' + facts['year'], text_x, 101)
         line('Genre: ' + facts['genre'], text_x, 134)
         line('Length: ' + facts['length'], text_x, 167)
+        line('Tags: ' + facts['tags'], text_x, 202, height=self.tags_height)
+        line('Playlist: ' + facts['playlist'], text_x, 210+self.tags_height, height=44)
         user32.EndPaint(hwnd, ctypes.byref(ps))
 
     def _icon_rect(self):

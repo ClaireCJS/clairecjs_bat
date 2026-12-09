@@ -623,7 +623,10 @@ class RemoteServer:
                            or self._state.get('version') != state.get('version')
                            or old_track.get('filename') != new_track.get('filename')
                            or old_metadata.get('Artist') != new_metadata.get('Artist')
-                           or old_metadata.get('Song') != new_metadata.get('Song'))
+                           or old_metadata.get('Song') != new_metadata.get('Song')
+                           or self._state.get('attribute_tags') != state.get('attribute_tags')
+                           or self._state.get('attribute_status') != state.get('attribute_status')
+                           or self._state.get('playlist') != state.get('playlist'))
                 self._state = state
                 self.owner_identity = identity
                 self._last_verified_identity = identity
@@ -748,7 +751,7 @@ class RemoteServer:
         if action not in ('previous', 'next', 'pause', 'stop', 'volume_up', 'volume_down',
                           'volume_mute', 'seek_forward', 'seek_back', 'seek_forward_fast',
                           'seek_back_fast', 'art_foreground', 'floating_foreground',
-                          'floating_toggle'):
+                          'floating_toggle', 'mark_learned'):
             raise ValueError('Unknown remote tray action')
         if (not self.connected or not self.owner_identity
                 or (expected_identity is not None and expected_identity != self.owner_identity)):
@@ -1199,11 +1202,14 @@ def run_tray_only(arguments):
             state = 'connected' if server.connected else 'disconnected'
             base = 'PAFPlayer remote · ' + server.label + ' · ' + state
             lyric = self._machine.tooltip_lyric() if self._machine else ''
-            return base + (' · ' + lyric if lyric else '')
+            from PAFPlayer_tray_hover import hover_facts
+            facts = hover_facts(server.snapshot())
+            return 'Tags: '+facts['tags'][:48]+'\nPlaylist: '+facts['playlist'][:48]+'\n'+base+(' · '+lyric if lyric else '')
 
         def menu_items(self, state):
             active = server.connected
             save_available = active and int(str(state.get('version') or 'V0')[1:]) >= 577
+            learned_available = active and int(str(state.get('version') or 'V0')[1:]) >= 807 and bool((state.get('track') or {}).get('path'))
             label = 'Play' if state.get('paused') else 'Pause'
             return [(1, label, 'pause', active), (2, 'Previous track', 'previous', active),
                     (3, 'Next track', 'next', active), (4, 'Open web configuration', 'web', active),
@@ -1211,6 +1217,7 @@ def run_tray_only(arguments):
                     (15, 'Options…', 'options', True),
                     (16, 'Lock screen setup on this computer…', 'lockscreen_setup', True),
                     (14, 'Save current music file…', 'save_current', save_available),
+                    (17, 'Mark as learned', 'mark_learned', learned_available),
                     (6, ('✓ ' if self._machine and self._machine.options['lyrics_tooltip'] else '○ ') + 'Show sung lyrics above tray', 'machine_lyrics_tooltip', True),
                     (7, ('✓ ' if self._machine and self._machine.options['album_wallpaper'] else '○ ') + 'Album art desktop wallpaper', 'machine_album_wallpaper', True),
                     (8, ('✓ ' if self._machine and self._machine.options.get('remote_hotkeys', True) else '○ ') + 'Capture control hotkeys here', 'machine_remote_hotkeys', True),
@@ -1235,7 +1242,7 @@ def run_tray_only(arguments):
                 return changed
             if action in ('previous', 'next', 'pause', 'stop', 'volume_up', 'volume_down',
                           'volume_mute', 'seek_forward', 'seek_back', 'seek_forward_fast',
-                          'seek_back_fast', 'art_foreground', 'floating_foreground'):
+                          'seek_back_fast', 'art_foreground', 'floating_foreground', 'mark_learned'):
                 if not server.connected: return False
                 try: commands.put_nowait((action, time.time(), server.owner_identity))
                 except queue.Full: return False
@@ -1442,14 +1449,18 @@ def run_viewer(arguments):
         name = str(file.get('name') or 'Current track')
         status.configure(text=name + ' · ' + server.label)
         current_identity[:] = [str(file.get('path') or ''), int(data.get('art_generation') or 0)]
+        from PAFPlayer_tray_hover import hover_facts
+        context = hover_facts(data)
+        status.configure(text=name+' · '+server.label+'\nTags: '+context['tags']+'\nPlaylist: '+context['playlist'], wraplength=850)
         facts = [('File', name), ('Path', file.get('path', '')),
+                 ('Tags', context['tags']), ('Playlist', str(data.get('playlist') or context['playlist'])),
                  ('Size', f"{int(file.get('size_bytes') or 0):,} bytes"),
                  ('Modified UTC', file.get('modified_utc', '')),
                  ('Duration', str(data.get('duration_seconds') or 'Unknown') + ' seconds')]
         fill(overview, '\n'.join(f'{key}: {value}' for key, value in facts))
         tags.delete(*tags.get_children())
         tag_rows.clear()
-        for row in data.get('tags') or []:
+        for row in [('PAFPlayer', 'Tags', context['tags']), ('PAFPlayer', 'Playlist', str(data.get('playlist') or context['playlist']))]+list(data.get('tags') or []):
             tag_rows.append(row)
             tags.insert('', 'end', values=tuple(str(value) for value in row[:3]))
         fill(tag_detail, '')

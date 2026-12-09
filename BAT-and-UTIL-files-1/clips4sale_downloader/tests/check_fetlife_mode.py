@@ -186,6 +186,7 @@ def main():
     class CachedPanel:
         total = SimpleNamespace(update=lambda *_: None)
         def set_total(self, *_): pass
+        def advance_total(self, *_args, **_kwargs): pass
         def log(self, *_): pass
         def draw(self): pass
         def wait(self, *_args, **_kwargs): raise AssertionError("Cache hits must not wait")
