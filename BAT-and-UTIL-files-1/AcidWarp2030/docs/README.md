@@ -51,7 +51,7 @@ The *pattern field* controls detail. Fullscreen scales the field to fit the disp
 | **2000s** | 1024 × 760 | 30 FPS | Interpolated true color in SDR |
 | **2010s** | 1280 × 720 | 60 FPS | Interpolated true color in SDR |
 | **2020s** | 1920 × 1080 | 60 FPS | Requests 10-bit SDR |
-| **2030s** | Current output size | 120 FPS | Prefers FP16 scRGB HDR, with 10-bit PQ as an HDR fallback and SDR for SDR displays |
+| **2030s** | 4K+ | 120 FPS | Prefers FP16 scRGB HDR, with 10-bit PQ as an HDR fallback and SDR for SDR displays |
 
 Use **Decades Mode** in the menu or see the [keyboard shortcuts](#keyboard-and-menus). The 1990s preset stretches its original field to fit widescreen output.
 
@@ -129,7 +129,7 @@ The same actions are available through the tray or visualizer menu where indicat
 | **2000s** | 1024 × 760 | 30 FPS | Interpolated true color in SDR |
 | **2010s** | 1280 × 720 | 60 FPS | Interpolated true color in SDR |
 | **2020s** | 1920 × 1080 | 60 FPS | Requests 10-bit SDR |
-| **2030s** | Current output size | 120 FPS | Prefers FP16 scRGB HDR, with 10-bit PQ as an HDR fallback and SDR for SDR displays |
+| **2030s** | 4K+ | 120 FPS | Prefers FP16 scRGB HDR, with 10-bit PQ as an HDR fallback and SDR for SDR displays |
 
 ## ANSI Terminal Mode aka ANSIWarp
 
@@ -154,6 +154,30 @@ ANSIWarp runs independently of the graphical visualizer and can run beside it. U
 | Ctrl+C / Ctrl+Break | Quit immediately and restore the previous console screen |
 
 The terminal host may reserve some keys or mouse gestures. Use the host's fullscreen command when needed.
+
+### Terminal captures
+
+Sizes are in columns × rows. These PNGs show 2030s mode at five terminal sizes. The three larger images are rendered from complete ANSI frames recorded directly from AcidWarp at those grid sizes.
+
+#### 80 × 25 characters
+
+![ANSIWarp in a 80 × 25 character terminal](/docs/ansiwarp-80x25.png)
+
+#### 160 × 50 characters
+
+![ANSIWarp in a 160 × 50 character terminal](/docs/ansiwarp-160x50.png)
+
+#### 320 × 100 characters
+
+![ANSIWarp in a 320 × 100 character terminal](/docs/ansiwarp-320x100.png)
+
+#### 640 × 200 characters
+
+![ANSIWarp in a 640 × 200 character terminal](/docs/ansiwarp-640x200.png)
+
+#### 1280 × 400 characters
+
+![ANSIWarp in a 1280 × 400 character terminal](/docs/ansiwarp-1280x400.png)
 
 ## Pattern transition settings
 
@@ -247,7 +271,7 @@ For HDR verification, run build\tools\BuildHdrTest.bat. The GPU readback test ve
 | tests/runs/ | Isolated executable/INI copies used by integration tests |
 | backups/ | Verified replacement backups, preserved rather than deleted |
 
-The comparison survey is in docs/COMPARISON-RESEARCH.md and the HDR investigation is in docs/HDR-COLOR-RESEARCH.md. The legacy SDL binary and SDL SDK stay together in archive/sdl-baseline; the current executable uses the native Direct3D path and does not need that SDL DLL. The original DOS source/binary archive is kept in archive/dos-4.10. Build notes in docs/references/SDL-BASELINE.md and timing evidence in docs/references/DOS-TIMING.md document those implementations. Preserve the root INI when updating the executable.
+The comparison survey is in [docs/COMPARISON-RESEARCH.md](/docs/COMPARISON-RESEARCH.md) and the HDR investigation is in docs/HDR-COLOR-RESEARCH.md. The legacy SDL binary and SDL SDK stay together in archive/sdl-baseline; the current executable uses the native Direct3D path and does not need that SDL DLL. The original DOS source/binary archive is kept in archive/dos-4.10. Build notes in docs/references/SDL-BASELINE.md and timing evidence in docs/references/DOS-TIMING.md document those implementations. Preserve the root INI when updating the executable.
 
 ## Credits and development references
 

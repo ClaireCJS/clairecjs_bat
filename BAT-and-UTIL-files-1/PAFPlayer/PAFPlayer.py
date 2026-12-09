@@ -618,10 +618,10 @@ except ImportError:  # pragma: no cover
 import csv
 from datetime import datetime, timezone, timedelta
 # Set to 0 when the terminal cannot render DEC SIXEL graphics.
-PLAYER_BUILD_ID = '2026-12-08-v809-commented-srt-editor'
+PLAYER_BUILD_ID = '2026-12-09-v810-fonttools-security-update'
 PROGRAM_TITLE                   = "PAFplayer"
-PROGRAM_VERSION = 'V809'
-PROGRAM_RELEASE_LABEL = 'V809'
+PROGRAM_VERSION = 'V810'
+PROGRAM_RELEASE_LABEL = 'V810'
 
 # A Discord webhook is a credential, not a setting.  Keep it out of JSON,
 # the registry, logs, browser state, and environment persistence.  Windows

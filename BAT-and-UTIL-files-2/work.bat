@@ -34,7 +34,8 @@ rem Work configuration: lyrics & karaoke: amounts of work to do:
         rem default_number_of_karaoke_to_work=30
         rem default_number_of_karaoke_to_work=10
         rem default_number_of_karaoke_to_work=20
-        set default_number_of_karaoke_to_work=25
+        rem default_number_of_karaoke_to_work=25
+        set default_number_of_karaoke_to_work=10
 
 rem Work configuration: lyrics & karaoke: options:
         set LYRIC_KARAOKE_ALIGNMENT_THOROUGH_MODE=1

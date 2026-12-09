@@ -2451,8 +2451,7 @@ rem Download the lyrics using the currently-selected provider: BEGIN: ———�
                  if /i "%CURRENT_LYRIC_PROVIDER%" == "LyricsGenius" >"__"          
 
 
-        rem Allow universal override of FILE_ARTIST_TO_USE via environment variable:
-                if "" != "%OVERRIDE_FILE_ARTIST_TO_USE%" set FILE_ARTIST_TO_USE=%OVERRIDE_FILE_ARTIST_TO_USE%
+
 
         rem Cosmetics:
                 iff "1" == "%cover_original_attempt%" then
@@ -2462,13 +2461,10 @@ rem Download the lyrics using the currently-selected provider: BEGIN: ———�
                 endiff
                 rem Not sure if we need this one: : gosub divider nonewline                                    
 
-        rem Create our command:
-                unset /q LYRIC_RETRIEVAL_COMMAND SUBTI_RETRIEVAL_COMMAND EXSUB_RETRIEVAL_COMMAND
-                                                                   set LYRIC_RETRIEVAL_COMMAND=%LYRIC_DOWNLOADER_1%%ZZZZ% song "%FILE_SONG_TO_USE%"   "%FILE_ARTIST_TO_USE%" --save
-                if /i "%CURRENT_LYRIC_PROVIDER%" == "LyricsGenius" set LYRIC_RETRIEVAL_COMMAND=%LYRIC_DOWNLOADER_1%%ZZZZ% song "%FILE_SONG_TO_USE%"   "%FILE_ARTIST_TO_USE%" --save
-                if /i "%CURRENT_LYRIC_PROVIDER%" == "SyncedLyrics" set EXSUB_RETRIEVAL_COMMAND=%LYRIC_DOWNLOADER_2%%ZZZZZZ% "%FILE_SONG_TO_USE%  %FILE_ARTIST_TO_USE%" --enhanced -o "%ELRC_SIDECAR_FILENAME_TEMP%"
-                if /i "%CURRENT_LYRIC_PROVIDER%" == "SyncedLyrics" set SUBTI_RETRIEVAL_COMMAND=%LYRIC_DOWNLOADER_2%%ZZZZZZ% "%FILE_SONG_TO_USE%  %FILE_ARTIST_TO_USE%" -o "%LRC_SIDECAR_FILENAME_TEMP%"
-                if /i "%CURRENT_LYRIC_PROVIDER%" == "SyncedLyrics" set LYRIC_RETRIEVAL_COMMAND=%LYRIC_DOWNLOADER_2%%ZZZZZZ% "%FILE_SONG_TO_USE%  %FILE_ARTIST_TO_USE%" --plain-only -o "%TXT_SIDECAR_FILENAME_TEMP%"
+        rem Build retrieval commands from the current provider and search names:
+        rem Allow universal override of FILE_ARTIST_TO_USE via environment variable:
+                if "" != "%OVERRIDE_FILE_ARTIST_TO_USE%" set FILE_ARTIST_TO_USE=%OVERRIDE_FILE_ARTIST_TO_USE%
+                gosub rebuild_lyric_retrieval_commands
 
 
         rem Quick chance to stop things before we have to sit and wait:
@@ -2489,6 +2485,15 @@ rem Download the lyrics using the currently-selected provider: BEGIN: ———�
                                 gosub check_for_answer_of_I "%@UNQUOTE[%AUDIO_FILE%]"
                                 gosub check_for_answer_of_L "%@UNQUOTE[%AUDIO_FILE%]"
                                 gosub check_for_answer_of_D
+                                iff "1" == "%goto_download_with_lyric_downloader_1%" then
+                                        unset /q goto_download_with_lyric_downloader_1
+                                        set current_search=%CURRENT_LYRIC_PROVIDER% :::: %FILE_SONG_TO_USE% :::: %FILE_ARTIST_TO_USE%``
+                                        set current_search_song=%FILE_SONG_TO_USE%
+                                        set current_search_artist=%FILE_ARTIST_TO_USE%
+                                        unset /q ARTIST_BLURB
+                                        if "" != "%current_search_artist%" set ARTIST_BLURB= by “%ansi_color_important%%current_search_artist%%ansi_color_less_important%”
+                                        gosub rebuild_lyric_retrieval_commands
+                                endiff
                                 gosub check_for_answer_of_G
                                 gosub check_for_answer_of_K
                         rem “P”:
@@ -5434,6 +5439,15 @@ rem ━━━━━━━━━━━━━━━━━━━━━━━━━�
                         if "1" == "%JUST_RENAMED_TO_INSTRUMENTAL%" goto /i END_OF_GET_LYRICS                                                            %+ rem If we just marked something instrumental, then yeahhhh, we’re done with lyric-getting...
         return
 
+        :rebuild_lyric_retrieval_commands []
+
+                unset /q LYRIC_RETRIEVAL_COMMAND SUBTI_RETRIEVAL_COMMAND EXSUB_RETRIEVAL_COMMAND
+                                                                   set LYRIC_RETRIEVAL_COMMAND=%LYRIC_DOWNLOADER_1%%ZZZZ% song "%FILE_SONG_TO_USE%"   "%FILE_ARTIST_TO_USE%" --save
+                if /i "%CURRENT_LYRIC_PROVIDER%" == "LyricsGenius" set LYRIC_RETRIEVAL_COMMAND=%LYRIC_DOWNLOADER_1%%ZZZZ% song "%FILE_SONG_TO_USE%"   "%FILE_ARTIST_TO_USE%" --save
+                if /i "%CURRENT_LYRIC_PROVIDER%" == "SyncedLyrics" set EXSUB_RETRIEVAL_COMMAND=%LYRIC_DOWNLOADER_2%%ZZZZZZ% "%FILE_SONG_TO_USE%  %FILE_ARTIST_TO_USE%" --enhanced -o "%ELRC_SIDECAR_FILENAME_TEMP%"
+                if /i "%CURRENT_LYRIC_PROVIDER%" == "SyncedLyrics" set SUBTI_RETRIEVAL_COMMAND=%LYRIC_DOWNLOADER_2%%ZZZZZZ% "%FILE_SONG_TO_USE%  %FILE_ARTIST_TO_USE%" -o "%LRC_SIDECAR_FILENAME_TEMP%"
+                if /i "%CURRENT_LYRIC_PROVIDER%" == "SyncedLyrics" set LYRIC_RETRIEVAL_COMMAND=%LYRIC_DOWNLOADER_2%%ZZZZZZ% "%FILE_SONG_TO_USE%  %FILE_ARTIST_TO_USE%" --plain-only -o "%TXT_SIDECAR_FILENAME_TEMP%"
+        return
         :refresh_current_lyric_provider_metadatas [opt]
                 iff "%CURRENT_LYRIC_PROVIDER%" == "LyricsGenius" .or. "%CURRENT_LYRIC_PROVIDER%" == "GENIUS" then
                         set CURRENT_LYRIC_PROVIDER=LyricsGenius
