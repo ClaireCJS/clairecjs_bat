@@ -10,4 +10,4 @@ certifi==2026.10.23
 mutagen==1.47.0
 
 # Required for glyph coverage and artwork lyric font fallback.
-fonttools==4.51.0
+fonttools==4.60.2

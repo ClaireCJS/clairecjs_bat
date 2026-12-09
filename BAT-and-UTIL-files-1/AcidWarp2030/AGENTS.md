@@ -25,6 +25,8 @@ verify a sibling backup named
 insert ` (1)`, ` (2)`, and so on before the final `.bak`. Verify the backup
 matches the original before editing, regardless of file size.
 
+After every project update, move all .bak files from the project tree into the top-level backups/ folder. Create and verify required sibling backups before editing, then archive them as part of the same update. Preserve source subfolders inside backups/ so each file can be traced to its original location. Use the collision rule for any existing destination, and leave version-control internals alone.
+
 ## Shared Python utilities
 
 Put every reusable ClaireCJS Python utility library in `C:\clairecjs_utils`.
@@ -55,6 +57,8 @@ If only instructions or documentation changed and no application release was
 created, say so explicitly; do not imply a new program version was released.
 
 ## README synchronization
+
+Use tables with visible cell borders in rendered user documentation. GitHub-flavored Markdown tables use the GitHub theme borders.
 
 The user requires root README.md and docs/README.md to have identical complete content. This overrides the earlier short-root-README convention. Update the manual, synchronize the copies, and preserve verified replacement backups. At application startup only, the newer last-write timestamp wins; matching contents need no rewrite. If timestamps tie but contents differ, the root copy wins after backing up docs. Use project-root-relative paths as text where identical copies cannot share a working relative link.
 

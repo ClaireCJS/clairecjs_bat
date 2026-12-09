@@ -1,5 +1,11 @@
 # PAFPlayer changelog
 
+## V810 — December 9, 2026
+
+Upgrade the pinned and bundled fontTools package to 4.60.2 for CVE-2025-66034.
+Verify glyph fallback and floating-lyric rendering against the patched library.
+[Release notes](../releases/PAFPlayer_v810_fonttools_security_update.md).
+
 ## V809 — December 8, 2026
 
 Accept and preserve standalone # comment blocks in the internal SRT editor,

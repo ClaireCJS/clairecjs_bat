@@ -415,7 +415,6 @@ rem —————————————————————————�
                                         set namey=%@FULL[%@UNQUOTE[%CFML_AudioFile%]]
                                         if "" == "%namey%" set namey=NULL
                                         iff "1" == "%@RegEx[[\(\[]instrumental[\)\]],%namey%]" then
-                                             echo %ansi_color_yellow%%@CHAR[10060]%@CHAR[0] songfile is instrumental: %zzzz%%faint_on%%@UNQUOTE[%CFML_AudioFile%]%faint_off%``                        
                                              return                                
                                         endiff
                                         iff "1" == "%@RegEx[[\(\[\\]chiptunes?[\)\]\\],%namey%]" then
@@ -424,9 +423,14 @@ rem —————————————————————————�
                                         endiff
                                         rem ✪✪✪ We still want lyrics for untranscribeable songs, so let’s NOT do this: ✪✪✪
                                         rem ✪✪✪ Actualy, we do NOT want lyrics for untranscribeable songs. If we had them, we’d at least be able to hand-transcribe. ✪✪✪
-                                        iff "1" == "%@RegEx[[\(\[\\]untranscribeable?[\)\]\\],%namey%]" then
-                                             echo %ansi_color_yellow%%@CHAR[10060]%@CHAR[0] songfile is untranscribeable: %zzzzzzzzz%%faint_on%%@UNQUOTE[%CFML_AudioFile%]%faint_off%``                        
+                                        iff "1" == "%@RegEx[[\(\[\\]untranscrib[eE]?able[\)\]\\],%namey%]" then
                                              return                                
+                                        endiff
+                                        iff "1" == "%@RegEx[[\(\[][nN][oO] [lL][yY][rR][iI][cC][sS][\)\]],%namey%]" then
+                                             return
+                                        endiff
+                                        iff "1" == "%@RegEx[[\(\[][nN][oO] [vV][oO][cC][aA][lL][sS][\)\]],%namey%]" then
+                                             return
                                         endiff
                                         iff "1" == "%@RegEx[[\(\[\\]sound effect?[\)\]\\],%namey%]" then
                                              echo %ansi_color_yellow%%@CHAR[10060]%@CHAR[0] songfile is sound effect: %zzzz%%faint_on%%@UNQUOTE[%CFML_AudioFile%]%faint_off%``                        

@@ -11,6 +11,9 @@ EXCLUDED_FILENAME_MARKERS = (
     "[sound effect]",
     "[no lyrics]",
     "[no lyr]",
+    "[no vocals]",
+    "[untranscribeable]",
+    "[untranscribable]",
 )
 CHIPTUNE_MARKERS = ("[chiptune]", "[chiptunes]")
 EXCLUDED_DIRECTORY_MARKERS = ("[instrumentals]",)

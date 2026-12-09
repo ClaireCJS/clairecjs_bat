@@ -1,7 +1,11 @@
 # PAFPlayer documentation
 
-Current release: **V809** with the signed Windows Lock Screen companion **V532**.
-[Release notes](../releases/PAFPlayer_v809_commented_srt_editor.md).
+Current release: **V810** with the signed Windows Lock Screen companion **V532**.
+[Release notes](../releases/PAFPlayer_v810_fonttools_security_update.md).
+
+The core runtime pins **fontTools 4.60.2**, fixing CVE-2025-66034. Updating
+requirements alone does not upgrade installed runtimes: deploy the updated
+runtime package too, then restart running players to load it.
 
 The internal SRT editor accepts standalone `#` comment blocks before or between
 cues, including headers without a blank separator. Comments are preserved on
