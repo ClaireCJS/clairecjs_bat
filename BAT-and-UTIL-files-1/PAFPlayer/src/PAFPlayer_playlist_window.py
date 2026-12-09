@@ -324,21 +324,28 @@ class PlaylistWindow:
             root.report_callback_exception = report_callback_exception
             self.trace('playlist-window.opened')
             root.title('PAFPlayer Playlist Editor')
-            root.geometry('660x380')
-            root.minsize(340, 180)
+            root.withdraw()
+            root.columnconfigure(0, weight=1)
+            root.rowconfigure(2, weight=1)
             root.configure(bg='#222a35')
             title = tk.Label(root, text='PLAYLIST EDITOR', bg='#222a35', fg='#dcecff', font=('Segoe UI', 10, 'bold'))
-            title.pack(fill='x', pady=3)
+            title.grid(row=0, column=0, sticky='ew', pady=3)
             header = tk.Label(root, bg='#2d3947', fg='#dcecff', anchor='w', font=('Consolas', 10))
-            header.pack(fill='x', padx=6)
+            header.grid(row=1, column=0, sticky='ew', padx=6)
             frame = tk.Frame(root, bg='#101820')
-            frame.pack(fill='both', expand=True, padx=6)
+            frame.grid(row=2, column=0, sticky='nsew', padx=6)
             bar = tk.Scrollbar(frame)
             bar.pack(side='right', fill='y')
             rows = tk.Listbox(frame, bg='#101820', fg='#b8edb4', selectbackground='#355573', selectforeground='white',
                               activestyle='dotbox', selectmode='extended', exportselection=False, font=('Consolas', 10), yscrollcommand=bar.set)
             rows.pack(side='left', fill='both', expand=True)
             bar.config(command=rows.yview)
+            horizontal = tk.Scrollbar(root, orient='horizontal', command=rows.xview)
+            horizontal.grid(row=3, column=0, sticky='ew', padx=6)
+            rows.configure(xscrollcommand=horizontal.set)
+            horizontal = tk.Scrollbar(root, orient='horizontal', command=rows.xview)
+            horizontal.grid(row=3, column=0, sticky='ew', padx=6)
+            rows.configure(xscrollcommand=horizontal.set)
             from tkinter import font as tkfont
             list_font = tkfont.Font(root=root, family='Consolas', size=10)
             rows.configure(font=list_font)
@@ -348,11 +355,12 @@ class PlaylistWindow:
                 if not delta: return 'break'
                 size = max(6, min(32, int(list_font.cget('size')) + (1 if delta > 0 else -1)))
                 list_font.configure(size=size)
+                fit_window(initial=False)
                 return 'break'
             root.bind('<Control-MouseWheel>', zoom_playlist)
             status = tk.StringVar(master=root, value='Ready')
             footer = tk.Frame(root, bg='#222a35')
-            footer.pack(fill='x', padx=6, pady=5)
+            footer.grid(row=4, column=0, sticky='ew', padx=6, pady=5)
             state = {'paths': (), 'current': None, 'closing': False, 'pending_selection': None, 'drag': None, 'jump_refresh': None}
             durations, labels, extras, requested, priority_requested = {}, {}, {}, set(), set()
             duration_jobs, duration_results = queue.PriorityQueue(), queue.Queue()
@@ -400,6 +408,7 @@ class PlaylistWindow:
                         self.columns=[k for k in column_specs if (k in self.columns and k!=key) or (k==key and active.get())]
                         if not self.columns:self.columns=['song']
                         refresh_rows()
+                        fit_window(initial=False)
                     menu.add_checkbutton(label=label,variable=active,command=toggle)
                 menu.tk_popup(event.x_root,event.y_root)
             header.bind('<Button-3>',show_column_menu)
@@ -430,6 +439,25 @@ class PlaylistWindow:
             for label, command in [('ADD FILE', add_files), ('ADD DIR', add_folder), ('REMOVE', remove), ('PLAY', play)]:
                 tk.Button(footer, text=label, command=command, bg='#3b4655', fg='white', activebackground='#597189').pack(side='left', padx=(0, 4))
             tk.Label(footer, textvariable=status, bg='#222a35', fg='#b8edb4').pack(side='right')
+            def fit_window(*, initial):
+                # Measure after Tk has resolved DPI-scaled fonts and button sizes.
+                root.update_idletasks()
+                screen_w, screen_h = root.winfo_screenwidth(), root.winfo_screenheight()
+                if os.name == 'nt':
+                    area = wintypes.RECT()
+                    if ctypes.windll.user32.SystemParametersInfoW(48, 0, ctypes.byref(area), 0):
+                        screen_w, screen_h = area.right-area.left, area.bottom-area.top
+                available_w, available_h = max(240, screen_w-32), max(180, screen_h-80)
+                chrome = title.winfo_reqheight()+header.winfo_reqheight()+horizontal.winfo_reqheight()+footer.winfo_reqheight()+16
+                line_height = list_font.metrics('linespace')+4
+                minimum_w = min(available_w, max(460, footer.winfo_reqwidth()+12))
+                minimum_h = min(available_h, chrome+4*line_height)
+                root.minsize(minimum_w, minimum_h)
+                if initial:
+                    columns_w = list_font.measure('  '+' '.join(cell('',column_specs[key][1]) for key in self.columns))
+                    width = min(available_w, max(minimum_w, columns_w+bar.winfo_reqwidth()+24))
+                    height = min(available_h, max(minimum_h, chrome+12*line_height))
+                    root.geometry(f'{width}x{height}')
             tag_setup = {'busy': False}
             def edit_tags_path(path):
                 path=Path(path)
@@ -534,7 +562,13 @@ class PlaylistWindow:
             rows.bind('<Double-Button-1>', play)
             rows.bind('<Return>', play)
             rows.bind('<Delete>', remove)
+            drag_preview = tk.Label(root, bg='#355573', fg='white', relief='solid', bd=1,
+                                    justify='left', anchor='w', padx=8, pady=5, font=list_font)
+            drop_marker = tk.Frame(root, bg='#ffdf70', height=3)
+            def clear_drag_feedback():
+                drag_preview.place_forget(); drop_marker.place_forget()
             def drag_start(event):
+                clear_drag_feedback()
                 if not state['paths']: return 'break'
                 index = rows.nearest(event.y)
                 shift, ctrl = bool(event.state & 0x0001), bool(event.state & 0x0004)
@@ -561,14 +595,45 @@ class PlaylistWindow:
                 if state['drag'] is None: return 'break'
                 if event.y < 0: rows.yview_scroll(-1, 'units')
                 elif event.y >= rows.winfo_height(): rows.yview_scroll(1, 'units')
+                selection, expected, start_y, clicked = state['drag']
+                if abs(event.y-start_y) < 4: return 'break'
+                if expected != state['paths']:
+                    state['drag'] = None; clear_drag_feedback()
+                    status.set('Playlist changed; try the drag again'); return 'break'
                 target = rows.nearest(event.y)
+                names = [labels.get(expected[i], Path(expected[i]).name) for i in selection[:3]]
+                if len(selection)>3: names.append(f'… and {len(selection)-3} more tracks')
+                drag_preview.configure(text='Moving '+str(len(selection))+' track(s)\n'+'\n'.join(names),
+                                       wraplength=max(160, min(560, root.winfo_width()-40)))
+                drag_preview.update_idletasks()
+                px = event.x_root-root.winfo_rootx()+16
+                py = event.y_root-root.winfo_rooty()+18
+                px = max(4,min(px,root.winfo_width()-drag_preview.winfo_reqwidth()-4))
+                py = max(4,min(py,root.winfo_height()-drag_preview.winfo_reqheight()-4))
+                drag_preview.place(x=px,y=py); drag_preview.lift()
+                box = rows.bbox(target)
+                if box:
+                    edge = box[1]+(box[3] if target>selection[0] else 0)
+                    drop_marker.place(x=rows.winfo_rootx()-root.winfo_rootx(),
+                                      y=rows.winfo_rooty()-root.winfo_rooty()+edge,
+                                      width=rows.winfo_width(),height=3)
+                    drop_marker.lift()
                 status.set(f'Move to position {target + 1}')
                 return 'break'
             def drag_end(event):
+                clear_drag_feedback()
                 drag, state['drag'] = state['drag'], None
                 if drag is None: return 'break'
                 selection, expected, start_y, clicked = drag
                 target = rows.nearest(event.y)
+                if expected != state['paths']:
+                    status.set('Playlist changed; try the drag again'); return 'break'
+                if not (0 <= event.y < rows.winfo_height() and 0 <= event.x < rows.winfo_width()):
+                    status.set('Move cancelled'); return 'break'
+                if expected != state['paths']:
+                    status.set('Playlist changed; try the drag again'); return 'break'
+                if not (0 <= event.y < rows.winfo_height() and 0 <= event.x < rows.winfo_width()):
+                    status.set('Move cancelled'); return 'break'
                 if target not in selection and abs(event.y - start_y) >= 4:
                     _, new_selection = move_rows(expected, selection, target)
                     state['pending_selection'] = new_selection
@@ -584,6 +649,14 @@ class PlaylistWindow:
             rows.bind('<ButtonPress-1>', drag_start)
             rows.bind('<B1-Motion>', drag_motion)
             rows.bind('<ButtonRelease-1>', drag_end)
+            def cancel_drag(event=None):
+                state['drag'] = None; clear_drag_feedback()
+                status.set(f'{len(state["paths"])} tracks'); return 'break'
+            root.bind('<Escape>', cancel_drag)
+            def cancel_drag(event=None):
+                state['drag'] = None; clear_drag_feedback()
+                status.set(f'{len(state["paths"])} tracks'); return 'break'
+            root.bind('<Escape>', cancel_drag)
             def open_jump(event=None):
                 dialog = tk.Toplevel(root); dialog.title('Jump to track'); dialog.geometry('620x420')
                 dialog.configure(bg='#222a35'); dialog.transient(root)
@@ -645,6 +718,8 @@ class PlaylistWindow:
             root.bind('<Control-Alt-KeyPress-p>', alt_p)
             root.bind('<Alt-KeyRelease-p>', lambda event: held.__setitem__(0, False))
             root.bind('<Control-Alt-KeyRelease-p>', lambda event: held.__setitem__(0, False))
+            fit_window(initial=True)
+            root.deiconify()
             # Native WM_DROPFILES requires no optional tkinterdnd dependency.
             hooks = []
             if os.name == 'nt':

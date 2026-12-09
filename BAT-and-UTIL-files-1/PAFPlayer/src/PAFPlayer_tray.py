@@ -527,6 +527,9 @@ class TrayController:
         if action == 'full_info_tooltip':
             return self.set_full_info_tooltip(not self.full_info_tooltip_enabled())
         server = self.runtime.server
+        if action == 'mark_learned':
+            if not server or not server.current_audio(): return False
+            return server.enqueue_action(self.runtime.app.MARK_SONG_LEARNED)
         if action in ('previous', 'next', 'pause'):
             if not server: return False
             mapping = {'previous': self.runtime.app.PREVIOUS_FILE,
@@ -571,7 +574,9 @@ class TrayController:
         return False
 
     def tooltip_text(self):
-        return 'PAFPlayer ' + self.runtime.app.PROGRAM_VERSION + ' · official PID ' + str(os.getpid())
+        from PAFPlayer_tray_hover import hover_facts
+        facts = hover_facts(self.runtime.server.snapshot() if self.runtime.server else {})
+        return 'Tags: '+facts['tags'][:48]+'\nPlaylist: '+facts['playlist'][:48]+'\nPAFPlayer '+self.runtime.app.PROGRAM_VERSION
 
     def menu_items(self, state):
         label = 'Play' if state.get('paused') else 'Pause'
@@ -584,6 +589,7 @@ class TrayController:
                 (7, ('✓ ' if self._machine and self._machine.options['lyrics_tooltip'] else '○ ') + 'Show sung lyrics above tray', 'machine_lyrics_tooltip', True),
                 (8, ('✓ ' if self._machine and self._machine.options['album_wallpaper'] else '○ ') + 'Album art desktop wallpaper', 'machine_album_wallpaper', True),
                 (9, 'Open current track folder', 'folder', folder),
+                (15, 'Mark as learned', 'mark_learned', folder),
                 (10, 'About / version', 'about', True),
                 (13, 'Close PAFPlayer tray (only)', 'close_tray', True),
                 (14, 'Shut PAFPlayer down completely', 'exit', True)]
@@ -733,6 +739,10 @@ class TrayController:
             lyric_tooltip = bool(self._machine and self._machine.options['lyrics_tooltip'])
             lyric = self._machine.tooltip_lyric().strip() if lyric_tooltip else ''
             self._sync_lyric_bubble(lyric)
+            if self._hover and self._hover.visible:
+                state = self.runtime.server.snapshot() if self.runtime.server else {}
+                from PAFPlayer_tray_hover import hover_facts
+                if self._hover.facts != hover_facts(state): self._hover.show(state)
             if should_show and not self._visible:
                 self._visible = bool(shell32.Shell_NotifyIconW(self.NIM_ADD, ctypes.byref(notify)))
             elif not should_show and self._visible:

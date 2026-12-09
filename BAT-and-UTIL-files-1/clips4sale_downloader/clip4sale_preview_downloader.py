@@ -30,7 +30,7 @@ import traceback
 import unicodedata
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import parse_qsl, unquote, urlencode, urljoin, urlsplit, urlunsplit
@@ -48,7 +48,7 @@ FORBIDDEN_CATEGORIES = {
     "sounding", "farting", "belching", "scat", "feces", "faeces", "poo",
     "poop", "urine", "urination", "pee", "piss", "vomit", "vomiting",
 }
-VERSION = "0.13.3"
+VERSION = "0.13.6"
 _ORIGINAL_CONSOLE_TITLE: str | None = None
 
 
@@ -77,6 +77,108 @@ def restore_console_title() -> None:
         original = _ORIGINAL_CONSOLE_TITLE
         _ORIGINAL_CONSOLE_TITLE = None
         set_console_title(original)
+
+
+def _pid_uses_profile(pid: int, profile: Path | None) -> bool:
+    if not pid or profile is None:
+        return False
+    try:
+        import psutil
+        command = psutil.Process(int(pid)).cmdline()
+    except Exception:
+        return False
+    try:
+        wanted = os.path.normcase(str(Path(profile).resolve()))
+    except OSError:
+        wanted = os.path.normcase(str(Path(profile).absolute()))
+    for index, argument in enumerate(command):
+        value = None
+        if str(argument).startswith("--user-data-dir="):
+            value = str(argument).split("=", 1)[1]
+        elif argument == "--user-data-dir" and index + 1 < len(command):
+            value = str(command[index + 1])
+        if value:
+            try:
+                actual = os.path.normcase(str(Path(value).expanduser().resolve()))
+            except OSError:
+                actual = os.path.normcase(str(Path(value).expanduser().absolute()))
+            if actual == wanted:
+                return True
+    return False
+
+
+def protect_foreground_focus(profile: Path | None = None, *, browser_pid: int | None = None,
+                             seconds: float = 5.0) -> None:
+    """Restore focus if this downloader's newly opened browser takes it.
+
+    The guard is deliberately short-lived. It handles automatic launch/tab
+    activation without fighting the user when they later select the browser to
+    log in or inspect it.
+    """
+    if os.name != "nt" or not sys.stdout.isatty():
+        return
+    try:
+        user32 = ctypes.windll.user32
+        from ctypes import wintypes
+        user32.GetForegroundWindow.restype = wintypes.HWND
+        user32.GetWindowThreadProcessId.argtypes = (wintypes.HWND, ctypes.POINTER(wintypes.DWORD))
+        user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+        user32.IsWindow.argtypes = (wintypes.HWND,)
+        user32.IsWindow.restype = wintypes.BOOL
+        user32.ShowWindow.argtypes = (wintypes.HWND, ctypes.c_int)
+        user32.SetForegroundWindow.argtypes = (wintypes.HWND,)
+        original = int(user32.GetForegroundWindow() or 0)
+    except (AttributeError, OSError):
+        return
+    if not original:
+        return
+
+    def monitor():
+        deadline = time.monotonic() + max(0.5, float(seconds))
+        last_user_window = original
+        while time.monotonic() < deadline:
+            time.sleep(0.05)
+            try:
+                foreground = int(user32.GetForegroundWindow() or 0)
+                if not foreground:
+                    continue
+                pid = wintypes.DWORD()
+                foreground_thread = user32.GetWindowThreadProcessId(foreground, ctypes.byref(pid))
+                owns_window = (browser_pid is not None and int(pid.value) == int(browser_pid))
+                if not owns_window:
+                    owns_window = _pid_uses_profile(int(pid.value), profile)
+                if not owns_window:
+                    # If the user changes applications during browser startup,
+                    # that newest user-selected window becomes the restore target.
+                    last_user_window = foreground
+                    continue
+                if not user32.IsWindow(last_user_window):
+                    continue
+                # SW_MINIMIZE keeps the downloader browser out of the way even
+                # when Chromium ignores --start-minimized on a warm profile.
+                user32.ShowWindow(foreground, 6)
+                current_thread = ctypes.windll.kernel32.GetCurrentThreadId()
+                attached = bool(foreground_thread and
+                                user32.AttachThreadInput(current_thread, foreground_thread, True))
+                try:
+                    user32.SetForegroundWindow(last_user_window)
+                finally:
+                    if attached:
+                        user32.AttachThreadInput(current_thread, foreground_thread, False)
+            except (AttributeError, OSError):
+                return
+
+    threading.Thread(target=monitor, name="c4sdl-focus-guard", daemon=True).start()
+
+
+def minimized_startupinfo():
+    """Ask Windows to create a GUI browser minimized without activation."""
+    if os.name != "nt":
+        return None
+    startup = subprocess.STARTUPINFO()
+    startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    startup.wShowWindow = 7  # SW_SHOWMINNOACTIVE
+    return startup
 RESTART_EXIT_CODE = 75
 BROWSER_RECOVERY_ENV = "C4SDL_BROWSER_RECOVERY"
 
@@ -261,6 +363,11 @@ RESCAN_KNOWN_STREAK = 5
 PROFILE_FALLBACK_ROOT = ".browser-profile-runs"
 PROFILE_SNAPSHOT_ROOT = ".browser-profile-snapshots"
 PROFILE_SNAPSHOT_MARKER = ".c4sdl-login-copy.json"
+PROFILE_RUN_MARKER = ".c4sdl-run-profile.json"
+PROFILE_CLEANUP_STATE = ".browser-profile-cleanup.json"
+PROFILE_CLEANUP_COMPLETE_STATUSES = {
+    "complete", "complete-with-errors", "planned", "planned-with-errors",
+}
 # Chromium/Chrome versions use Singleton* markers, while the older downloader
 # used a plain lockfile. Treat every one of them as busy before attempting a
 # persistent launch; a second launcher must clone the login-bearing profile.
@@ -310,6 +417,11 @@ DEFAULT_CONFIG = {
     },
     "image_similarity_hamming": DEFAULT_IMAGE_HASH_DISTANCE,
     "daily_doctor": True,
+    "browser_profile_cleanup": {
+        "enabled": True,
+        "interval_hours": 24,
+        "maximum_age_days": 21,
+    },
     "completion_notification": False,
     "category_prefixes": dict(CATEGORY_PREFIXES),
 }
@@ -2202,6 +2314,9 @@ class ProgressPanel:
         self.total = RainbowTqdm(total=None, desc="🌈 Discovering", file=self.total_writer,
                                  leave=False, disable=False, dynamic_ncols=False)
         self.scope_label = "Job"
+        self._eta_samples: list[float] = []
+        self._eta_last_update = time.monotonic()
+        self._eta_last_was_representative = False
         self.transient: tuple[str, float, float] | None = None
         self.status = "Loading listing"
         self.columns = 0
@@ -2224,9 +2339,41 @@ class ProgressPanel:
         with self._lock:
             self.total.reset(total=total)
             self.total.set_description_str(f"🌈 {desc}", refresh=False)
+            self._eta_samples.clear()
+            self._eta_last_update = time.monotonic()
+            self._eta_last_was_representative = False
             lowered = str(desc).casefold()
             self.scope_label = "Studio" if "studio" in lowered else ("Category" if "categor" in lowered else "Job")
             self.draw()
+
+    def advance_total(self, amount: int = 1, *, representative: bool = True):
+        """Advance overall progress and feed only real work into its ETA model."""
+        with self._lock:
+            now = time.monotonic()
+            interval = max(0.0, now - self._eta_last_update)
+            self._eta_last_update = now
+            self.total.update(amount)
+            if representative and interval >= 0.01:
+                self._eta_samples.append(interval / max(1, amount))
+                self._eta_samples[:] = self._eta_samples[-20:]
+            elif not representative and self._eta_last_was_representative and self._eta_samples:
+                # A known-complete item immediately after real work may contain
+                # the preceding clip's scheduled pause. Attribute that elapsed
+                # time to the real clip instead of pretending the skip was slow.
+                self._eta_samples[-1] += interval
+            self._eta_last_was_representative = representative
+            self.draw()
+
+    def _eta_remaining_seconds(self) -> float | None:
+        total = self.total.total
+        current = self.total.n
+        if not total or current >= total or len(self._eta_samples) < 3:
+            return None
+        # A 20-item moving window follows the current workload instead of old
+        # fast resume skips. Keep every real interval: long downloads and
+        # deliberate pacing pauses are part of the actual completion time.
+        seconds_per_item = sum(self._eta_samples) / len(self._eta_samples)
+        return max(0.0, (total - current) * seconds_per_item)
 
     @classmethod
     def _display_width(cls, text: str) -> int:
@@ -2274,7 +2421,8 @@ class ProgressPanel:
             colour = "38;2;105;210;255"  # browser/transfer/info: blue
         return f"\x1b[{colour}m{text}\x1b[0m"
 
-    def _progress_line(self, label: str, current: float, total: float | None, columns: int) -> str:
+    def _progress_line(self, label: str, current: float, total: float | None, columns: int,
+                       *, eta_seconds: float | None = None) -> str:
         # Reserve one right-edge cell, as PAFPlayer does, to prevent terminal
         # autowrap from scrolling the bottom status row into the history.
         available = max(0, columns - 1)
@@ -2289,10 +2437,9 @@ class ProgressPanel:
             percent = "   "
             count = (f"{current / 1048576:.1f} MB downloaded" if label.startswith("📥")
                      else f"{current:,.0f} found")
-        elapsed = float(getattr(self.total, "format_dict", {}).get("elapsed") or 0)
         eta = ""
-        if total and current > 0 and elapsed > 0 and current < total:
-            remaining = max(0.0, (total - current) * elapsed / current)
+        if eta_seconds is not None and total and current < total:
+            remaining = max(0.0, eta_seconds)
             if remaining >= 86400:
                 eta = f"ETA:{remaining / 86400:.1f}d"
             elif remaining >= 3600:
@@ -2301,8 +2448,6 @@ class ProgressPanel:
                 eta = f"ETA:{remaining / 60:.1f}m"
             else:
                 eta = f"ETA:{max(1, round(remaining))}s"
-        elif total and current >= total:
-            eta = "ETA:done"
         suffix = f" {count}" if count else ""
         if available < 8:
             return self._clip_line(percent.strip() or "…", available).ljust(available)
@@ -2394,9 +2539,15 @@ class ProgressPanel:
             return
         cols, rows = size
         self._reflow_locked(cols, rows)
-        total_text = self._progress_line(f"🌈 v{VERSION} {self.scope_label}", self.total.n, self.total.total, cols)
+        total_text = self._progress_line(
+            f"🌈 v{VERSION} {self.scope_label}", self.total.n, self.total.total, cols,
+            eta_seconds=self._eta_remaining_seconds(),
+        )
         if self.transient:
             label, current, total = self.transient
+            # The transient row already shows exact remaining seconds for waits.
+            # Transfers and scans use their own counts; a second ETA here used
+            # the studio timer and was both redundant and mathematically wrong.
             transient_text = self._progress_line(label, current, total or None, cols)
         else:
             transient_text = self._colour_line(self._clip_line(self.status, cols - 1), self.status)
@@ -2521,10 +2672,6 @@ def goto(page, url: str, headless: bool, pause: bool = False, pacer: DownloadPac
     def navigate():
         if pacer is not None:
             pacer.shared_turn("page request")
-        try:
-            page.bring_to_front()
-        except Exception:
-            pass
         response = page.goto(url, wait_until="domcontentloaded", timeout=60000)
         if page.url.casefold() == "about:blank":
             raise DownloadError(f"The browser stayed on about:blank instead of opening: {url}")
@@ -3557,6 +3704,201 @@ def saved_login_candidates(profile: Path) -> list[Path]:
     return candidates[:3]
 
 
+def write_profile_run_marker(profile: Path, args) -> None:
+    """Link a disposable concurrent profile to its durable job-history row."""
+    marker = {
+        "run_id": getattr(args, "_history_run_id", None),
+        "scope_key": getattr(args, "_history_scope_key", None),
+        "owner_pid": os.getpid(),
+        "created_at": datetime.now().isoformat(timespec="seconds"),
+        "version": VERSION,
+    }
+    try:
+        atomic_json_write(profile / PROFILE_RUN_MARKER, marker)
+    except OSError:
+        # The 21-day fallback can still reclaim an unmarked profile. A marker
+        # failure must not prevent the actual download from starting.
+        pass
+
+
+def _profile_creation_time(profile: Path, marker: dict, fallback: datetime) -> datetime:
+    try:
+        created = marker.get("created_at") if isinstance(marker, dict) else None
+        if created:
+            return datetime.fromisoformat(str(created))
+    except (TypeError, ValueError):
+        pass
+    try:
+        return datetime.fromtimestamp(profile.stat().st_mtime)
+    except OSError:
+        return fallback
+
+
+def _process_uses_browser_profile(profile: Path) -> bool | None:
+    """Return whether a live process names this user-data-dir, if inspectable."""
+    try:
+        import psutil
+    except ImportError:
+        return None
+    try:
+        wanted = os.path.normcase(str(profile.resolve()))
+    except OSError:
+        wanted = os.path.normcase(str(profile.absolute()))
+    inspected = False
+    for process in psutil.process_iter(("cmdline",)):
+        try:
+            command = process.info.get("cmdline") or []
+            inspected = True
+        except (psutil.AccessDenied, psutil.NoSuchProcess, psutil.ZombieProcess):
+            continue
+        for index, argument in enumerate(command):
+            value = None
+            if str(argument).startswith("--user-data-dir="):
+                value = str(argument).split("=", 1)[1]
+            elif argument == "--user-data-dir" and index + 1 < len(command):
+                value = str(command[index + 1])
+            if value:
+                try:
+                    actual = os.path.normcase(str(Path(value).expanduser().resolve()))
+                except OSError:
+                    actual = os.path.normcase(str(Path(value).expanduser().absolute()))
+                if actual == wanted:
+                    return True
+    return False if inspected else None
+
+
+def _completed_profile_run_ids(database_path: Path) -> set[str]:
+    if not database_path.is_file():
+        return set()
+    connection = None
+    try:
+        connection = sqlite3.connect(database_path.resolve().as_uri() + "?mode=ro", uri=True, timeout=2)
+        placeholders = ",".join("?" for _ in PROFILE_CLEANUP_COMPLETE_STATUSES)
+        rows = connection.execute(
+            f"SELECT run_id FROM run_history WHERE status IN ({placeholders})",
+            tuple(PROFILE_CLEANUP_COMPLETE_STATUSES),
+        )
+        return {str(row[0]) for row in rows}
+    except (OSError, sqlite3.Error):
+        return set()
+    finally:
+        if connection is not None:
+            connection.close()
+
+
+def cleanup_browser_profile_runs(config: dict, *, force: bool = False,
+                                 now: datetime | None = None,
+                                 root: Path | None = None,
+                                 database_path: Path | None = None,
+                                 state_path: Path | None = None,
+                                 process_uses_profile=None,
+                                 recycle=None,
+                                 status=None) -> dict:
+    """Periodically recycle inactive completed or three-week-old run profiles.
+
+    Only direct child directories of ``.browser-profile-runs`` are eligible.
+    Live downloader PIDs and browser processes using a candidate profile always
+    win over age/history. If process inspection is unavailable, Chromium lock
+    markers conservatively protect the folder.
+    """
+    settings = (config.get("browser_profile_cleanup") or {}) if isinstance(config, dict) else {}
+    if not settings.get("enabled", True) and not force:
+        return {"ran": False, "recycled": [], "retained": [], "reason": "disabled"}
+    now = now or datetime.now()
+    interval = max(1.0, float(settings.get("interval_hours", 24)))
+    maximum_age = max(1.0, float(settings.get("maximum_age_days", 21)))
+    root = Path(root or (DEFAULT_PROFILE_DIR.parent / PROFILE_FALLBACK_ROOT))
+    database_path = Path(database_path or PRIVATE_DATABASE_PATH)
+    state_path = Path(state_path or (APP_DATA_ROOT / PROFILE_CLEANUP_STATE))
+    status = status or (lambda message: print(terminal_text(message), file=sys.stderr, flush=True))
+    if not force and state_path.is_file():
+        try:
+            state = json.loads(state_path.read_text(encoding="utf-8"))
+            last = datetime.fromisoformat(str(state.get("finished_at")))
+            if now - last < timedelta(hours=interval):
+                return {"ran": False, "recycled": [], "retained": [], "reason": "not-due"}
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            pass
+    if not root.is_dir():
+        return {"ran": False, "recycled": [], "retained": [], "reason": "no-run-folder"}
+
+    coordinator = acquire_profile_lease(root / "cleanup-coordinator")
+    if coordinator is None:
+        return {"ran": False, "recycled": [], "retained": [], "reason": "another-cleanup-running"}
+    recycled: list[str] = []
+    retained: list[dict] = []
+    errors: list[str] = []
+    try:
+        completed_ids = _completed_profile_run_ids(database_path)
+        process_check = process_uses_profile or _process_uses_browser_profile
+        if recycle is None:
+            try:
+                from send2trash import send2trash
+            except ImportError as exc:
+                raise DownloadError(
+                    "Browser-profile housekeeping requires send2trash; no profile was deleted."
+                ) from exc
+            recycle = send2trash
+        root_resolved = root.resolve()
+        candidates = sorted((item for item in root.iterdir() if item.is_dir()),
+                            key=lambda item: item.stat().st_mtime)
+        if candidates:
+            status(f"🧹 v{VERSION}: checking {len(candidates)} disposable browser-run profile(s)...")
+        for profile in candidates:
+            # Never follow a junction/symlink or accept anything except a direct
+            # child of the exact housekeeping root.
+            try:
+                profile_resolved = profile.resolve()
+            except OSError:
+                profile_resolved = profile
+            if profile.is_symlink() or profile_resolved.parent != root_resolved:
+                retained.append({"name": profile.name, "reason": "unsafe-path"})
+                continue
+            marker = {}
+            try:
+                marker_path = profile / PROFILE_RUN_MARKER
+                if marker_path.is_file():
+                    marker = json.loads(marker_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                marker = {}
+            owner = re.match(r"run-(\d+)-", profile.name)
+            if owner and DownloadDatabase._pid_alive(int(owner.group(1))):
+                retained.append({"name": profile.name, "reason": "downloader-running"})
+                continue
+            browser_active = process_check(profile)
+            has_lock_marker = any(os.path.lexists(str(profile / name)) for name in PROFILE_LOCK_NAMES)
+            if browser_active is True or (browser_active is None and has_lock_marker):
+                retained.append({"name": profile.name, "reason": "browser-running"})
+                continue
+            created = _profile_creation_time(profile, marker, now)
+            old = now - created >= timedelta(days=maximum_age)
+            completed = bool(marker.get("run_id") and str(marker["run_id"]) in completed_ids)
+            if not (old or completed):
+                retained.append({"name": profile.name, "reason": "recent-incomplete"})
+                continue
+            reason = "completed job" if completed else f"at least {maximum_age:g} days old"
+            try:
+                recycle(str(profile))
+                recycled.append(profile.name)
+                status(f"♻️ Recycled inactive browser profile {profile.name} ({reason}).")
+            except Exception as exc:
+                errors.append(f"{profile}: {exc}")
+                status(f"⚠️ Kept browser profile {profile.name}; Recycle Bin failed: {exc}")
+        result = {
+            "ran": True, "finished_at": now.isoformat(timespec="seconds"),
+            "maximum_age_days": maximum_age, "recycled": recycled,
+            "retained": retained, "errors": errors,
+        }
+        state_path.parent.mkdir(parents=True, exist_ok=True)
+        atomic_json_write(state_path, result)
+        if candidates:
+            status(f"✅ Browser-profile housekeeping finished: {len(recycled)} recycled, "
+                   f"{len(retained)} retained, {len(errors)} errors.")
+        return result
+    finally:
+        release_profile_lease(coordinator)
+
+
 def clone_concurrent_profile(profile: Path, destination: Path, status) -> Path:
     """Use a saved login when the retained browser exclusively locks Cookies."""
     errors = []
@@ -3709,7 +4051,7 @@ def leave_browser_open(args, last_url: str, report: dict, panel) -> None:
     # Explicitly request a new window.  If the browser executable already has
     # an unrelated window open, its singleton handoff must not reuse or close
     # that window while returning the downloader's retained session.
-    command = [str(executable), "--no-first-run", "--new-window",
+    command = [str(executable), "--no-first-run", "--new-window", "--start-minimized",
                f"--user-data-dir={Path(profile)}", target_url]
     creationflags = 0
     if os.name == "nt":
@@ -3719,7 +4061,9 @@ def leave_browser_open(args, last_url: str, report: dict, panel) -> None:
         # lock asynchronously.  A short hand-off delay avoids a second window
         # briefly starting on about:blank and immediately exiting on the lock.
         time.sleep(0.5)
-        process = subprocess.Popen(command, close_fds=True, creationflags=creationflags)
+        protect_foreground_focus(Path(profile))
+        process = subprocess.Popen(command, close_fds=True, creationflags=creationflags,
+                                   startupinfo=minimized_startupinfo())
         HISTORY_ROOT.mkdir(parents=True, exist_ok=True)
         try:
             registry = json.loads(BROWSER_REGISTRY.read_text(encoding="utf-8")) if BROWSER_REGISTRY.is_file() else []
@@ -3799,6 +4143,7 @@ def open_shared_browser_tab(playwright, args, status):
                 context = connection.contexts[0]
                 if len(context.pages) >= 10:
                     continue
+                protect_foreground_focus(profile, browser_pid=metadata.get('pid'))
                 page = context.new_page()
                 status(f'🌐 v{VERSION}: joined shared downloader browser ({len(context.pages)}/10 tabs).')
                 args._shared_browser = True
@@ -3815,10 +4160,12 @@ def open_shared_browser_tab(playwright, args, status):
         else:
             profile.mkdir()
         flags = (0x00000008 | 0x00000200) if os.name == 'nt' else 0
-        process = subprocess.Popen([str(executable), '--remote-debugging-port=0',
+        command = [str(executable), '--remote-debugging-port=0',
             '--remote-debugging-address=127.0.0.1', f'--user-data-dir={profile}',
-            '--no-first-run', '--no-default-browser-check', 'about:blank'],
-            close_fds=True, creationflags=flags)
+            '--no-first-run', '--no-default-browser-check', '--start-minimized', 'about:blank']
+        protect_foreground_focus(profile)
+        process = subprocess.Popen(command, close_fds=True, creationflags=flags,
+                                   startupinfo=minimized_startupinfo())
         marker = pool / ('host-' + uuid.uuid4().hex + '.json')
         with marker.open('x', encoding='utf-8') as stream:
             json.dump({'profile': profile.name, 'pid': process.pid}, stream)
@@ -3857,7 +4204,8 @@ def open_browser_context(playwright, args, status=None):
     if (getattr(args, 'shared_browser', False) and not args.headless
             and not args.no_persistent_login):
         return open_shared_browser_tab(playwright, args, status or print)
-    launch = {"headless": args.headless, "timeout": BROWSER_LAUNCH_TIMEOUT_MS}
+    launch = {"headless": args.headless, "timeout": BROWSER_LAUNCH_TIMEOUT_MS,
+              "args": ([] if args.headless else ["--start-minimized"])}
     if args.browser != "chromium":
         launch["channel"] = args.browser
     try:
@@ -3891,6 +4239,7 @@ def open_browser_context(playwright, args, status=None):
         preserve_login_snapshot(profile_dir, profile_dir, report_status)
         report_status("🌐 Starting the reusable browser session...")
         try:
+            protect_foreground_focus(profile_dir)
             context = playwright.chromium.launch_persistent_context(
                 str(profile_dir), viewport=viewport, **launch
             )
@@ -3912,9 +4261,11 @@ def open_browser_context(playwright, args, status=None):
         fallback_root.mkdir(parents=True, exist_ok=True)
         fallback = fallback_root / f"run-{os.getpid()}-{uuid.uuid4().hex[:10]}"
         fallback = clone_concurrent_profile(profile_dir, fallback, report_status)
+        write_profile_run_marker(fallback, args)
         preserve_login_snapshot(profile_dir, fallback, report_status)
         report_status("🌐 Starting the isolated concurrent browser session...")
         try:
+            protect_foreground_focus(fallback)
             context = playwright.chromium.launch_persistent_context(
                 str(fallback), viewport=viewport, **launch
             )
@@ -3931,20 +4282,15 @@ def open_browser_context(playwright, args, status=None):
 
 
 def run_page(context):
-    """Use Chromium's initial page when a persistent context already created one."""
+    """Use Chromium's initial page without activating its window."""
     pages = list(getattr(context, "pages", ()) or ())
     for page in pages:
         try:
             if not page.is_closed():
-                page.bring_to_front()
                 return page
         except Exception:
             continue
     page = context.new_page()
-    try:
-        page.bring_to_front()
-    except Exception:
-        pass
     return page
 
 
@@ -4706,6 +5052,8 @@ def run(args, output: Path, ffprobe: str) -> int:
         raise DownloadError('This job belongs to another instance. Use the resume menu to transfer it here.')
     prior_scope = ledger.previous_scope_activity(scope)
     run_history_id = ledger.start_scope_run(scope, args.url, output)
+    args._history_run_id = run_history_id
+    args._history_scope_key = scope.key
     register_active_run(scope.key, run_history_id)
     ledger.supersede_prior_runs(scope, run_history_id)
     report["history_scope"] = {"key": scope.key, "kind": scope.kind,
@@ -4801,8 +5149,7 @@ def run(args, output: Path, ffprobe: str) -> int:
                          "errors": [], "resumed": True, "skipped": "already-complete"}
                 report["clips"].append(entry)
                 panel.log(f"↩️ [{index + 1}/{len(selected)}] Already complete: {clip.title}")
-                panel.total.update(1)
-                panel.draw()
+                panel.advance_total(representative=False)
             report["completed"] = True
             panel.close()
             report["finished"] = datetime.now().isoformat()
@@ -4933,8 +5280,7 @@ def run(args, output: Path, ffprobe: str) -> int:
                         entry["assets"] = [{"role": item["role"], "path": item["path"]}
                                             for item in completed]
                         panel.log(f"↩️ Already complete; skipped detail/media discovery for {clip.id}.")
-                        panel.total.update(1)
-                        panel.draw()
+                        panel.advance_total(representative=False)
                         continue
                     try:
                         inspect_error = None
@@ -4977,8 +5323,6 @@ def run(args, output: Path, ffprobe: str) -> int:
                             entry["forbidden_category"] = forbidden
                             panel.log(f"🚫 Skipped forbidden category '{file_category}' ({forbidden}); no media downloaded.")
                             ledger.upsert_clip(clip, file_category, "")
-                            panel.total.update(1)
-                            panel.draw()
                             continue
                         stem = base_name(output, studio, file_category, clip,
                                          include_category_prefix=getattr(args, "category_prefixes", False))
@@ -5100,8 +5444,7 @@ def run(args, output: Path, ffprobe: str) -> int:
                         ledger.mark_clip_failed(clip, str(exc))
                         panel.log(f"⚠️ Clip error: {exc}")
                     finally:
-                        panel.total.update(1)
-                        panel.draw()
+                        panel.advance_total()
                     if controls.restart_requested.is_set():
                         report["restart_requested"] = True
                         panel.log("🔁 Restart confirmed; restarting before the next wait or clip.")
@@ -5392,6 +5735,19 @@ def _main_impl(argv=None) -> int:
     print(terminal_text(f"🌈 Clips4Sale preview downloader v{VERSION}"))
     print(terminal_text(f"⚙️ Portable config: {CONFIG_PATH}"))
     print(terminal_text(f"🔐 Portable history: {PRIVATE_DATABASE_PATH}"))
+    try:
+        cleanup_parent = ((Path(args.profile_dir).expanduser().resolve().parent)
+                          if args.profile_dir else DEFAULT_PROFILE_DIR.parent)
+        cleanup_browser_profile_runs(
+            config,
+            root=cleanup_parent / PROFILE_FALLBACK_ROOT,
+            state_path=cleanup_parent / PROFILE_CLEANUP_STATE,
+        )
+    except Exception as exc:
+        # Housekeeping must never block a download. Most importantly, failure
+        # never falls back to permanent deletion.
+        print(terminal_text(f"⚠️ Browser-profile housekeeping skipped: {exc}"),
+              file=sys.stderr, flush=True)
     if args.doctor:
         try:
             summary = run_doctor(config, args, Path.cwd().resolve(), force=True)

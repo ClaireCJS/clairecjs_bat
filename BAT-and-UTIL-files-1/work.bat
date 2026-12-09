@@ -14,17 +14,18 @@
 :║                                                                    ║
 :══════════════════════════════════════════════════════════════════════
 
-
+rem Validate environment:
+        if not isdir "%MP3OFFICIAL%" call validate-environment-variable MP3OFFICIAL
 
 
 rem Work configuration: lyrics & karaoke: which playlist we are working through:
-        rem default_playlist_to_work=2010s party.m3u
-        rem default_playlist_to_work=crtl.m3u
-        rem default_playlist_to_work=changerrecent.m3u
-        rem default_playlist_to_work=best.m3u
-        rem default_playlist_to_work=pretty good.m3u
+        rem default_playlist_to_work=%MP3OFFICIAL%\lists\2010s party.m3u
+        rem default_playlist_to_work=%MP3OFFICIAL%\lists\crtl.m3u
+        rem default_playlist_to_work=%MP3OFFICIAL%\lists\changerrecent.m3u
+        rem default_playlist_to_work=%MP3OFFICIAL%\lists\best.m3u
+        rem default_playlist_to_work=%MP3OFFICIAL%\lists\pretty good.m3u
+        rem default_playlist_to_work=%MP3OFFICIAL%\lists\Christmas.m3u
         set default_playlist_to_work=%MP3OFFICIAL%\lists\changer.m3u
-        set default_playlist_to_work=%MP3OFFICIAL%\lists\Christmas.m3u
 
 rem Work configuration: lyrics & karaoke: amounts of work to do:
         set default_work_amount=10

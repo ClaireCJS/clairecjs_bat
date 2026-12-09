@@ -706,8 +706,7 @@ def process_kind(page, context, owner, owners, user, kind, links, folder, histor
                     if kind == "videos":
                         page.remove_listener("response", observe_video)
             done += 1
-            panel.total.update(1)
-            panel.draw()
+            panel.advance_total()
             if remaining and not already_saved:
                 delay = random.uniform(3.2, 9.0) if kind == "pictures" else random.uniform(1.2, 4.0)
                 if random.random() < 0.12:
@@ -734,10 +733,14 @@ def run(args, parent):
     profile.mkdir(parents=True, exist_ok=True)
     say(f"🔐 FetLife browser profile: {profile}")
     with sync_playwright() as playwright:
+        launch_args = ["--mute-audio"]
+        if not args.headless:
+            launch_args.append("--start-minimized")
         launch = {"user_data_dir": str(profile), "headless": args.headless,
-                  "accept_downloads": False, "args": ["--mute-audio"]}
+                  "accept_downloads": False, "args": launch_args}
         if args.browser in ("chrome", "msedge"):
             launch["channel"] = args.browser
+        parent.protect_foreground_focus(profile)
         context = playwright.chromium.launch_persistent_context(**launch)
         try:
             page = context.pages[0] if context.pages else context.new_page()

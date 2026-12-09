@@ -1,7 +1,54 @@
 # PAFPlayer documentation
 
-Current release: **V801** with the signed Windows Lock Screen companion **V532**.
-[Release notes](../releases/PAFPlayer_v801_rename_repair_hud_progress.md).
+Current release: **V809** with the signed Windows Lock Screen companion **V532**.
+[Release notes](../releases/PAFPlayer_v809_commented_srt_editor.md).
+
+The internal SRT editor accepts standalone `#` comment blocks before or between
+cues, including headers without a blank separator. Comments are preserved on
+save and follow their associated cue when reordered; deleting that cue keeps
+its comments at the beginning. A `#` line inside timed cue text remains lyric
+text. Invalid intervals still open for repair and must be corrected before save.
+
+Tray hover cards and track-information popups show effective PAFPlayer tags
+(such as learned) and the active playlist. The track viewer keeps its full media
+tag table and adds the PAFPlayer tags/playlist to its summary and Tags tab.
+Native Windows tooltips show a compact version due to their 127-character limit.
+Tag and playlist changes use the existing server push updates; no new polling
+is added. Older servers display an unavailable-tags indication.
+
+The local and remote tray right-click menus include **Mark as learned** for the
+current server track. It runs the existing learned workflow on the main player,
+including the brief extra-tag prompt, attribute save and `attrib.lst` editor.
+The editor opens only on the main server computer; remote clients only send the
+command. Remote use requires a connected V807-or-newer server with a current track.
+
+Floating-lyrics Autosize reserves outline space before wrapping and balances
+wrapped rows by measured width. This lets long cues use a larger multi-row
+layout instead of shrinking to one thin line. Words stay intact unless a single
+word cannot fit a row; joined emoji and combining marks stay together.
+Manual font sizing continues to use your chosen scale.
+
+**Ctrl+Alt+E** opens the internal subtitle timing editor; **Ctrl+E** continues
+to open sidecars in the external editor. **Alt+F6** and `#esrt` remain available.
+When editing SRT, saving regenerates the associated LRC with a verified backup.
+Emojimaxx distinguishes son (👦) from daughter (👧), including plurals and
+possessives. Written, singer, volume, fool, finding and bloom remain literal.
+
+The playlist editor opens at a size measured from its font, columns and controls.
+The footer stays visible when resizing; a horizontal scrollbar reaches columns
+that exceed the screen width. Ctrl+mousewheel updates its minimum size for the
+new font. Dragging shows track names beside the pointer and a yellow insertion
+marker; Escape or releasing outside the list cancels the move.
+
+The core runtime includes pinned `fonttools` for glyph coverage checks. Artwork
+lyrics use this to select Segoe UI Symbol when the emoji font lacks symbols
+such as the Emojimaxx direction arrows. Restart the player after updating an
+existing runtime so cached font coverage is refreshed.
+
+The optional Windows media-controls publisher has a separate status from the
+Lock Screen companion. A missing WinRT import names the module that could not
+load; other failures show their actual cause instead of claiming PyWinRT is
+not installed. Companion operation does not imply this publisher is available.
 
 F2 updates the active playlist before finishing the rename. Repairs of other
 neighboring playlists run on one serialized background worker. The HUD shows an
@@ -43,7 +90,7 @@ pausing other registered PAFPlayer instances immediately before its audio resume
 
 [Full `#` command list](PAFPlayer_hash_commands.md).
 
-The SRT editor lets you retime lyrics while listening: press **Alt+F6** or enter `#edit srt` to open
+The SRT editor lets you retime lyrics while listening: press **Ctrl+Alt+E** / **Alt+F6** or enter `#edit srt` to open
 the two-tab editor, use **F6** for each line's start and optional **F7** for its
 end, and switch to the read-only lyric reference with **Ctrl+Tab**. The editor
 uses the playing track's clock and keeps the music running.
@@ -271,7 +318,7 @@ the optional Matter packages.
 
 ## SRT timing editor
 
-During a track, press **Alt+F6**, or enter `#edit srt`, `#editsrt`, `#srtedit`, `#srt edit`,
+During a track, press **Ctrl+Alt+E** or **Alt+F6**, or enter `#edit srt`, `#editsrt`, `#srtedit`, `#srt edit`,
 `#esrt`, `#srte`, `#edsrt`, `#srted`, or `#e srt`. The editor looks for an
 exact-stem `.srt` sidecar, asks you to choose when multiple matches are found,
 and offers to create one if neither an SRT nor readable lyrics exist. If lyrics

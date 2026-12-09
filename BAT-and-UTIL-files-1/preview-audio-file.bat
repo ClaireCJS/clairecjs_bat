@@ -126,6 +126,9 @@ rem Are PAF_LRC_FILE / PAF_SRT_FILE even defined?
         iff not defined PAF_LRC_FILE if exist "%potential_preview_lrc%" set PAF_LRC_FILE=%potential_preview_lrc%
         iff not defined PAF_SRT_FILE if exist "%potential_preview_srt%" set PAF_LRC_FILE=%potential_preview_srt%
 
+rem PAFPlayer displays its own subtitles:
+        if "1" == "%PAFPLAYER_INTEGRATION%" set SHOW_KARAOKE=0
+
 rem Show raw karaoke:
         iff "1" == "%SHOW_KARAOKE%" then
                 set printed_something=0
@@ -148,6 +151,16 @@ rem OLD: Announce the preview: Outer-script should be responsible for saying thi
 
 rem NEW: Announce the preview if configured to do so:
         if "1" == "%PREVIEW_AUDIO_FILE_ANNOUNCE%" echo %ANSI_COLOR_IMPORTANT%%EMOJI_PLAY_BUTTON% %blink_on%Playing file: %blink_on%“%ansi_color_important_less%%blink_on%%@UNQUOTE["%FILE_TO_USE%"]%ansi_color_important%%blink_on%”%blink_off% %EMOJI_PLAY_BUTTON%%ansi_color_normal%%ANSI_EOL%
+
+rem Raw SRT highlighting cannot be combined with explicit LRC/TXT lyrics:
+        iff "1" == "%PAFPLAYER_INTEGRATION%" then
+                for %paf_preview_arg in (%1$) do (
+                        iff "%paf_preview_arg" == "--use_lrc" .or. "%paf_preview_arg" == "--use_txt" then
+                                set PAF_PLAYER=%@REPLACE[--raw-srt-highlighting,,%PAF_PLAYER%]
+                        endiff
+                )
+                unset /q paf_preview_arg
+        endiff
 
 rem Do the actual preview:
         set      PAF_COMMAND=%PAF_START% %PAF_PLAYER% %param_1% %1$

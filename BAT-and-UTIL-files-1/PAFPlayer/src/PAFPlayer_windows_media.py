@@ -16,6 +16,19 @@ CHROME_SELECTED_REASSERT_SECONDS=5.0
 UNAVAILABLE_PROBE_REASSERT_SECONDS=30.0
 
 
+def failure_status(exc, connected=False):
+    """Describe this optional publisher only; the companion is independent."""
+    missing = getattr(exc, 'name', '') or ''
+    if isinstance(exc, ImportError) and (missing == 'winrt' or missing.startswith('winrt.')):
+        state = 'Optional feature unavailable'
+        reason = 'Windows media-controls publisher could not load ' + missing
+    else:
+        state = 'Update failed' if connected else 'Publisher unavailable'
+        reason = type(exc).__name__ + ': ' + str(exc)[:240]
+    return {'state': state, 'reason': reason + '. This status does not describe the separate Lock Screen companion.',
+            'title': '', 'brightness': None}
+
+
 def selected_chrome_reassert(source_app_id,paf_playing):
     """Ask Windows to select music while it plays, regardless of Chrome's state."""
     return bool(paf_playing and 'chrome' in str(source_app_id or '').casefold())
@@ -178,7 +191,7 @@ class Bridge:
                     try:self.tick()
                     except Exception as exc:
                         self.active=False
-                        self.status={'state':'Unavailable','reason':'Optional PyWinRT Windows.Media and Storage.Streams packages are not installed' if isinstance(exc,ImportError) else type(exc).__name__+': '+str(exc)[:160],'title':'','brightness':None}
+                        self.status=failure_status(exc, connected=self.backend is not None)
                         if self.backend:
                             with contextlib.suppress(Exception):self.backend[1].is_enabled=False
                     self.stop.wait(1)

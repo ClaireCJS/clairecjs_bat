@@ -319,35 +319,56 @@ class CueValidationError(ValueError):
         self.index = index
 
 
+class SrtCues(list):
+    """Editable cues plus standalone comments anchored to the following cue."""
+    def __init__(self):
+        super().__init__()
+        self.comment_blocks = []
+
+
 def parse_srt(text, *, allow_invalid_timing=False):
     text = text.lstrip('\ufeff').replace('\r\n', '\n').replace('\r', '\n')
-    if not text.strip():
-        return []
-    cues = []
-    for number, block in enumerate(re.split(r'\n[ \t]*\n+', text.strip()), 1):
+    cues = SrtCues()
+    pending_comments = []
+    if not text.strip(): return cues
+    for block in re.split(r'\n[ \t]*\n+', text.strip()):
         lines = block.split('\n')
-        if lines and lines[0].strip().isdigit():
-            lines = lines[1:]
+        # Comments are recognized only before cue numbering/timing. A lyric
+        # line beginning with # after its timestamp remains literal cue text.
+        prefix = []
+        while lines and lines[0].lstrip().startswith('#'):
+            prefix.append(lines.pop(0))
+        if prefix: pending_comments.append('\n'.join(prefix))
+        if not lines: continue
+        if lines[0].strip().isdigit(): lines = lines[1:]
         match = _TIMING.fullmatch(lines[0]) if lines else None
+        number = len(cues)+1
         if not match or len(lines) < 2 or not '\n'.join(lines[1:]).strip():
             raise ValueError(f'Cue {number} is malformed or has unsupported SRT timing/settings.')
         start, end = map(parse_stamp, match.groups())
         cue = Cue(start, end, '\n'.join(lines[1:]))
         if cue.invalid_interval and not allow_invalid_timing:
             raise ValueError(f'Cue {number} ends at or before its start.')
+        for comment in pending_comments: cues.comment_blocks.append((cue, comment))
+        pending_comments.clear()
         cues.append(cue)
+    for comment in pending_comments: cues.comment_blocks.append((None, comment))
     return cues
 
 
 def serialize_srt(cues, newline='\r\n'):
-    blocks = []
+    comments = getattr(cues, 'comment_blocks', [])
+    # Keep comments even when their original cue is deleted.
+    blocks = [text for anchor, text in comments if anchor is not None and not any(anchor is cue for cue in cues)]
     for index, cue in enumerate(cues):
         if cue.start is None or cue.end is None or cue.invalid_interval:
             raise CueValidationError(index, 'needs a start and an end later than its start.')
         text = cue.text.replace('\r\n', '\n').replace('\r', '\n').strip()
         if not text or re.search(r'\n[ \t]*\n', text):
             raise CueValidationError(index, 'needs text without blank lines inside the cue.')
+        blocks.extend(comment for anchor, comment in comments if anchor is cue)
         blocks.append(f'{index + 1}\n{format_stamp(cue.start)} --> {format_stamp(cue.end)}\n{text}')
+    blocks.extend(comment for anchor, comment in comments if anchor is None)
     return ('\n\n'.join(blocks) + ('\n' if blocks else '')).replace('\n', newline)
 
 

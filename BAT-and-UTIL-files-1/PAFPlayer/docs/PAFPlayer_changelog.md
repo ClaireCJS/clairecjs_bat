@@ -1,5 +1,62 @@
 # PAFPlayer changelog
 
+## V809 — December 8, 2026
+
+Accept and preserve standalone # comment blocks in the internal SRT editor,
+without counting them as cues. Retain literal # lyric lines inside timed cues
+and keep existing invalid-interval repair behavior.
+[Release notes](../releases/PAFPlayer_v809_commented_srt_editor.md).
+
+## V808 — December 8, 2026
+
+Show effective PAFPlayer tags and playlist in local/remote tray hover cards,
+compact tooltips and track viewer summaries/tag tables. Publish background
+attribute results with stale-track protection and push changes to clients.
+[Release notes](../releases/PAFPlayer_v808_tray_tags_playlist.md).
+
+## V807 — December 8, 2026
+
+Add Mark as learned to local and remote tray menus. Queue the existing learned
+action on the main player so attrib.lst editing occurs only on the server.
+Gate the remote menu item on server support, connection and current track.
+[Release notes](../releases/PAFPlayer_v807_tray_mark_learned.md).
+
+## V806 — December 8, 2026
+
+Fix floating-lyrics Autosize by reserving outline space before wrapping, then
+balancing line widths at word boundaries. Split only overlong words and keep
+display clusters intact. Correct above-line solution-label spacing.
+[Release notes](../releases/PAFPlayer_v806_balanced_floating_lyrics.md).
+
+## V805 — December 8, 2026
+
+Add Ctrl+Alt+E for the internal subtitle editor while retaining Ctrl+E external
+editing. Distinguish son/daughter and inflections. Remove the six requested
+Emojimaxx mappings: written, singer, volume, fool, finding and bloom.
+[Release notes](../releases/PAFPlayer_v805_subtitle_shortcut_emojimax_curation.md).
+
+## V804 — December 8, 2026
+
+Measure playlist editor geometry from DPI-scaled controls and fonts, reserve
+footer space, and add horizontal scrolling. Show dragged track names and a
+drop-position marker, with Escape/outside-drop cancellation and stale-snapshot
+protection.
+[Release notes](../releases/PAFPlayer_v804_playlist_layout_drag_preview.md).
+
+## V803 — December 7, 2026
+
+Include pinned fontTools in the core runtime and runtime import verification;
+require it in readiness checks so artwork font fallback can detect unsupported
+Emojimaxx arrows. Repair the current runtime dependency.
+[Release notes](../releases/PAFPlayer_v803_artwork_font_coverage_runtime.md).
+
+## V802 — December 7, 2026
+
+Correct misleading missing-PyWinRT status: identify the failed import or actual
+exception and label the optional Windows media-controls publisher separately
+from the Lock Screen companion.
+[Release notes](../releases/PAFPlayer_v802_accurate_windows_media_status.md).
+
 ## V801 — December 6, 2026
 
 Show an eight-cell HUD progress bar while neighboring playlists are checked
