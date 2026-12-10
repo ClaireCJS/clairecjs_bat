@@ -10,6 +10,9 @@
 #include <set>
 #include <vector>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cstdint>
 #include <DirectXPackedVector.h>
 #include <algorithm>
 #include <cmath>
@@ -19,7 +22,9 @@ using namespace winrt::Windows::Graphics::Capture;
 int main(int argc,char **argv) {
     try {
         init_apartment(apartment_type::multi_threaded);
-        HWND w=FindWindowW(L"Claire.AcidWarp2030.View.1",L"AcidWarp 2030");
+        bool raw=argc>=3 && std::strcmp(argv[1],"--raw")==0;
+        HWND w=raw && argc==4 ? reinterpret_cast<HWND>(std::strtoull(argv[3],nullptr,10)) :
+            FindWindowW(L"Claire.AcidWarp2030.View.1",L"AcidWarp 2030");
         if(!w)return 2;
         auto interop=get_activation_factory<GraphicsCaptureItem,IGraphicsCaptureItemInterop>();
         GraphicsCaptureItem item{nullptr};
@@ -45,6 +50,21 @@ int main(int argc,char **argv) {
             check_hresult(gpu->CreateTexture2D(&desc,nullptr,staging.put()));
             context->CopyResource(staging.get(),texture.get());D3D11_MAPPED_SUBRESOURCE map{};
             check_hresult(context->Map(staging.get(),0,D3D11_MAP_READ,0,&map));
+            if(raw){
+                HANDLE file=CreateFileA(argv[2],GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
+                if(file==INVALID_HANDLE_VALUE){context->Unmap(staging.get(),0);return 3;}
+                auto write=[&](const void *data,DWORD size){
+                    DWORD written=0;
+                    return WriteFile(file,data,size,&written,nullptr) && written==size;
+                };
+                const uint32_t shape[]{desc.Width,desc.Height};
+                bool ok=write(shape,sizeof shape);
+                for(UINT y=0;ok&&y<desc.Height;y++)
+                    ok=write(static_cast<const BYTE*>(map.pData)+size_t(y)*map.RowPitch,desc.Width*8);
+                CloseHandle(file);
+                context->Unmap(staging.get(),0);
+                return ok?0:4;
+            }
             if(argc>1){
                 HANDLE file=CreateFileA(argv[1],GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
                 if(file==INVALID_HANDLE_VALUE){context->Unmap(staging.get(),0);return 3;}
