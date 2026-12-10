@@ -4,6 +4,24 @@
 
 Documentation maintenance: keep `album_art_downloader.md` beside the main script and synchronize the same content to `C:\BAT\docs\album_art_downloader.md` on every documentation update. Keep both Markdown copies synchronized in the repository too. Before replacing an existing copy, create and verify the required timestamped sibling backup. Program releases continue to increment by one and retain a descriptive versioned `.py` snapshot.
 
+## Parallel search for one pressing (v46)
+
+Use `--parallel-artwork` to compare artwork sources for one MusicBrainz release at a time. For example, run this from an album folder (omit `--dry-run` to fetch the images and review them):
+
+```powershell
+album_art_downloader.py --root . --parallel-artwork --no-interactive --choose-release --no-recursive --dry-run
+```
+
+For a known edition, add `--release URL_OR_ID` instead of `--choose-release`. Without it, pick the correct pressing from the MusicBrainz candidates. A different pressing is never used to fill a gap in the selected set; asking to retry another release discards the current set's pending approvals. Existing sidecars are not reclassified or assumed to belong to that pressing. They are protected by the normal collision policy.
+
+- The default provider workers are Cover Art Archive, its Internet Archive index mirror, Discogs (configured with `DISCOGS_TOKEN` and an edition-specific release link), Wikimedia Commons (direct file links on this release), and Bandcamp (the explicitly linked digital edition only). They run concurrently with separate HTTP sessions. A failed or unconfigured source is reported and doesn't block the other sources from contributing.
+- Repeat `--art-provider NAME` to select a custom subset. Names: `caa`, `archive`, `discogs`, `commons`, `bandcamp`, `fanart`, `deezer`, `lastfm`, and `itunes`. Fanart.tv (`FANART_API_KEY`), Last.fm (`LASTFM_API_KEY`), Deezer and iTunes are opt-in catalog checks only. Their artwork is not imported from artist/title or release-group matches. These opt-in checks may send artist and album names to those services.
+- The downloader validates actual image bytes and dimensions, deduplicates archive URLs and identical bytes, and prefers clean higher-resolution images within a matching slot. It picks one front and one back, and keeps distinct pages, disc scans, inlays and other assets. `Tray`, `Panel`, and `Liner` become `inlay.*`; standalone `Spine`, `Matrix/Runout`, and `Obi` get their own names. A combined back/spine scan remains one file. Unlabeled packaging stays `other` rather than guessing; PDFs aren't imported as images.
+- Each proposed write is rendered with Chafa. Type `y` to approve; Enter declines. There is no approve-all or skip-review mode for parallel writes. Dry runs don't download image bytes, so their selections are provisional. Non-album tracks with complete same-stem artwork still skip the network lookup.
+- Logs list the provider outcomes, rankings and missing types. `--report PATH` includes source URLs, provider names, original labels and dimensions. The archive mirror is not a new collection of scans: it is another route to the same artwork. A validated result is not a claim that the artwork is freely licensed.
+
+This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.
+
 ## Callable fallback API (v40)
 
 Other Python tools can import `album_art_downloader` and call `download_artwork_for_folder(folder, review=True)`. Importing the module does not open menus, install packages, or scan files. The call checks dependencies, scans the supplied folder, preserves existing art, optionally reviews images in Chafa, and returns a dictionary with `status`, `stats`, and `front_art` (a `Path` or `None`). It raises an exception when required dependencies or review facilities are unavailable. `audit_music_batch.py` uses this only after its existing multi-source artwork search fails; it then embeds the verified Front sidecar using its own embedding workflow. A declined or rejected image does not trigger fallback.
@@ -153,7 +171,7 @@ Change those names with `--cd-name`, `--vinyl-name`, and `--cassette-name`. `--d
 
 ## Artwork selection
 
-When omitted, the downloader searches all available image types, including untyped images. Repeat `--art-type` to build an allow-list instead. Supported values are `front`, `back`, `cd`, `disc` (alias for CD), `vinyl`, `cassette`, `booklet`, `inlay`, `lyrics`, and `other`.
+When omitted, the downloader searches all available image types, including untyped images. Repeat `--art-type` to build an allow-list instead. Supported values are `front`, `back`, `cd`, `disc` (alias for CD), `vinyl`, `cassette`, `booklet`, `inlay`, `lyrics`, `spine`, `matrix`, `obi`, and `other`.
 
 | Flag | Effect |
 |---|---|

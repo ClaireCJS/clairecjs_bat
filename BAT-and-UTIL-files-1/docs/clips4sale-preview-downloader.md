@@ -7,6 +7,10 @@ conversation links in AppData, and reports new items. Run it once with
 `fetlife_inbox_monitor.py --interval 300`. It never sends, deletes, marks, or
 replies to messages.
 
+Version 0.13.9 renders activity timestamps such as `at 12:20PM` in bold gold,
+independently of the surrounding saved/attempt/error line color. Plain text log
+files keep the same readable timestamp without ANSI escape sequences.
+
 Version 0.13.8 gives shared-browser preparation its own colored transient
 progress bar above the normal job bar. It displays the current host and total,
 the remaining eight-second reuse budget, allocation-lock waiting out of 120

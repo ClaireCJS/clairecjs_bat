@@ -48,7 +48,7 @@ FORBIDDEN_CATEGORIES = {
     "sounding", "farting", "belching", "scat", "feces", "faeces", "poo",
     "poop", "urine", "urination", "pee", "piss", "vomit", "vomiting",
 }
-VERSION = "0.13.8"
+VERSION = "0.13.9"
 _ORIGINAL_CONSOLE_TITLE: str | None = None
 
 
@@ -2268,6 +2268,8 @@ class ProgressPanel:
     """Keep one global bar and one reusable per-transfer bar on fixed rows."""
     RESIZE_POLL_SECONDS = 0.2
     ANSI_SEQUENCE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+    ACTIVITY_TIME = re.compile(r"\bat \d{1,2}:\d{2}(?:AM|PM)\b")
+    ACTIVITY_TIME_COLOUR = "1;38;2;255;220;70"  # bold gold
 
     def __init__(self, log_file=None):
         try:
@@ -2421,7 +2423,15 @@ class ProgressPanel:
             colour = "1;38;2;220;150;255"  # clip headings/cache/global: violet
         else:
             colour = "38;2;105;210;255"  # browser/transfer/info: blue
-        return f"\x1b[{colour}m{text}\x1b[0m"
+        # Keep activity timestamps visually stable even though the surrounding
+        # line changes color by message type. Resume the base color afterward
+        # in case a caller later appends text beyond the timestamp.
+        coloured = self.ACTIVITY_TIME.sub(
+            lambda match: (f"\x1b[{self.ACTIVITY_TIME_COLOUR}m{match.group(0)}"
+                           f"\x1b[{colour}m"),
+            text,
+        )
+        return f"\x1b[{colour}m{coloured}\x1b[0m"
 
     def _progress_line(self, label: str, current: float, total: float | None, columns: int,
                        *, eta_seconds: float | None = None) -> str:

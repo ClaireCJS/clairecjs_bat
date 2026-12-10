@@ -150,6 +150,18 @@ class TerminalPanelTests(unittest.TestCase):
             self.assertEqual(len(set(colours)), len(messages))
             self.assertNotIn('\x1b', logfile.getvalue())
 
+    def test_activity_timestamp_is_bold_gold_inside_any_message_colour(self):
+        with self.panel() as (panel, stream, logfile, _):
+            message = '✅ Verified and saved: preview.mp4 at 12:20PM'
+            styled = panel._colour_line(message)
+            gold = f'\x1b[{panel.ACTIVITY_TIME_COLOUR}mat 12:20PM'
+            self.assertIn('\x1b[38;2;100;240;155m', styled)
+            self.assertIn(gold, styled)
+            panel.log(message)
+            self.assertIn(gold, stream.getvalue())
+            self.assertIn(message, logfile.getvalue())
+            self.assertNotIn('\x1b', logfile.getvalue())
+
     def test_resize_watcher_reanchors_idle_panel_without_new_progress(self):
         with self.panel() as (panel, stream, _, dimensions):
             panel.set_total(12)
