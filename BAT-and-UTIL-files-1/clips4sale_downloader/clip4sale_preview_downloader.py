@@ -48,7 +48,7 @@ FORBIDDEN_CATEGORIES = {
     "sounding", "farting", "belching", "scat", "feces", "faeces", "poo",
     "poop", "urine", "urination", "pee", "piss", "vomit", "vomiting",
 }
-VERSION = "0.13.9"
+VERSION = "0.13.10"
 _ORIGINAL_CONSOLE_TITLE: str | None = None
 
 
@@ -2693,8 +2693,19 @@ def goto(page, url: str, headless: bool, pause: bool = False, pacer: DownloadPac
             raise SiteBlocked(f"The page returned HTTP {response.status}: {url}")
 
     navigate()
-    current_url = page.url.casefold()
-    login_redirect = any(token in current_url for token in ("/login", "/signin", "sign-in", "verify-age"))
+    def needs_login():
+        path = urlsplit(page.url).path.casefold()
+        return bool(re.search(r"/(?:login|signin|sign-in|verify-age)(?:/|$)", path))
+
+    login_redirect = needs_login()
+    if login_redirect and not headless and not pause:
+        print(terminal_text("🔐 Login redirect detected; checking whether the saved session recovers automatically..."),
+              file=sys.stderr, flush=True)
+        page.wait_for_timeout(2000)
+        if needs_login():
+            navigate()
+            page.wait_for_timeout(1000)
+        login_redirect = needs_login()
     if pause or (login_redirect and not headless):
         if login_redirect:
             prompt = ("The browser is showing a login/verification page. Complete it in the browser, "

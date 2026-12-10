@@ -141,7 +141,7 @@ rem Manually-selected copies from locations other than C:\BAT\ ——— Step #1
                 set      CLIPS4SALE_DOWNLOADER_FOLDER=%BAT%\clips4sale_downloader
                 set IMAGE_CAPTION_GENDER_FIXER_FOLDER=%BAT%\image_caption_gender_fixer
                 set               AcidWarp2030_FOLDER=%UTIL2%\AcidWarp2030
-                set            CASCLAIREDIA_CODE_FOLDER=%UTIL2%\fonts\Casclairedia Code
+                set          CASCLAIREDIA_CODE_FOLDER=%UTIL2%\fonts\Casclairedia Code
                 set               FL_INBOX_MON_FOLDER=%UTIL2%\fetlife_inbox_monitor
 
 rem Synchronize BAt documentation:
@@ -257,8 +257,8 @@ rem Make sure they’re all added —— any new extensions that we add to our p
                         call git add %tmpFolder%\*.bat LICENSE *.md .gitattributes .gitignore %tmpFolder%\*.exe %tmpFolder%\*.btm %tmpFolder%\*.pl  %tmpFolder%\*.py   %tmpFolder%\*.pm  %tmpFolder%\*.pexdb %tmpFolder%\*.exe %tmpFolder%\*.c   %tmpFolder%\*.ahk %tmpFolder%\*.ini %tmpFolder%\*.zip %tmpFolder%\*.ansi %tmpFolder%\*.dll %tmpFolder%\*.cmd  %tmpFolder%\*.midi  %tmpFolder%\*.wav %tmpFolder%\*.dat %tmpFolder%\*.dll %tmpFolder%\*.json go-to-individual-BAT-files-on-GitHub.bat update-from-BAT-and-push-and-commit.bat
                 )
                 
-        rem Stage the font project together so the TTF and its license are both included:
-                if isdir "%TARGET_MAIN%\Casclairedia Code" call git.bat add -- "%TARGET_MAIN%\Casclairedia Code"
+        rem Stage the copied font project, including the TTF, web WOFF2 files, and OFL.txt:
+                if isdir "%TARGET_MAIN%\Casclairedia_Code" call git.bat add -- "%TARGET_MAIN%\Casclairedia_Code"
 
         rem This secondary folder seems to be having troubles sometimes... Re-add just to be sure.
                 call git.bat add %TARGET_2%\*.bat

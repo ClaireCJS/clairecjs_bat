@@ -92,6 +92,20 @@ class RawSrtHighlightingTests(unittest.TestCase):
         self.assertLess(early.count("\033[1;38;2;95;255;190m"), late.count("\033[1;38;2;95;255;190m") + 1)
         self.assertNotEqual(early, late)
 
+    def test_active_cue_keeps_forward_column_context(self):
+        text = "\n\n".join(
+            f"{i}\n00:00:{i:02},000 --> 00:00:{i:02},900\ncue {i}"
+            for i in range(1, 13)
+        )
+        blocks = APP.parse_raw_srt_blocks(text)
+        pages, cue_pages, _ = APP.layout_raw_srt_blocks(blocks, 160, 8)
+        for cue in blocks:
+            page = pages[cue_pages[cue.cue_index]]
+            columns = sorted({line.column for line in page if line.cue_index is not None})
+            active_column = next(line.column for line in page if line.cue_index == cue.cue_index)
+            if len(pages) > 1 and len(columns) > 1 and cue.cue_index < len(blocks) - 1:
+                self.assertLess(active_column, columns[-1])
+
 
 if __name__ == "__main__":
     unittest.main()
