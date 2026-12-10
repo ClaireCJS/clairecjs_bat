@@ -508,9 +508,9 @@ def validate_audio_decode(source, ffmpeg, *, visible=True):
 # Published releases are deliberately separate from the timestamped safety
 # backups that the auditor makes before replacements. Update both values only
 # when publishing a new named release.
-AUDIT_MUSIC_BATCH_VERSION = "v212"
-AUDIT_MUSIC_BATCH_RELEASE_NAME = "uncapped-audit-prompts"
-AUDIT_MUSIC_BATCH_RELEASE_DATE = "2026-11-25"
+AUDIT_MUSIC_BATCH_VERSION = "v213"
+AUDIT_MUSIC_BATCH_RELEASE_NAME = "sound-effect-filename-marker"
+AUDIT_MUSIC_BATCH_RELEASE_DATE = "2026-12-10"
 
 # Set this to a full executable path only when automatic discovery cannot find
 # your preferred image viewer. The V key first honors openimage.bat, then this
@@ -3506,6 +3506,7 @@ class BatchAudit:
                 "(no vocals)",
                 "[sound effect]",
                 "(sound effect)",
+                " - sound effect - ",
                 "[sound clip]",
                 "(sound clip)",
                 "[chiptune]",

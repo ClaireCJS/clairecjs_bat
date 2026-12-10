@@ -7,6 +7,22 @@ conversation links in AppData, and reports new items. Run it once with
 `fetlife_inbox_monitor.py --interval 300`. It never sends, deletes, marks, or
 replies to messages.
 
+Version 0.13.8 gives shared-browser preparation its own colored transient
+progress bar above the normal job bar. It displays the current host and total,
+the remaining eight-second reuse budget, allocation-lock waiting out of 120
+seconds, and fresh-browser startup out of 60 seconds. Detailed dead/full/live/
+failed-host messages still go to the console log without turning the progress
+updates into scrolling output.
+
+Version 0.13.7 fixes silent stalls at `Preparing the browser session`. Shared
+browser hosts are checked newest-first; records whose owner PID is dead are
+rejected immediately and sent to the Recycle Bin instead of receiving a slow
+CDP connection attempt. Every live-host attempt, full host, startup race, and
+failure is shown in the fixed status row and run log. Individual connections
+are capped at 1.5 seconds and the complete reuse scan at 8 seconds, after which
+a fresh minimized shared browser is opened. Stale host records are recycled;
+their profile directories are left intact by this startup repair.
+
 Version 0.13.6 replaces the generic progress-bar ETA with a studio/category
 workload estimate. It waits for three genuinely processed clips, uses a rolling
 window of up to twenty recent real clip intervals—including long downloads and
