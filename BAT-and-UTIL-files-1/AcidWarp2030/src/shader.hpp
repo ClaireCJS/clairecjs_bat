@@ -20,7 +20,7 @@ cbuffer Frame:register(b0) {
     float4 canvas;
     float4 warp;
     float4 fadeState; // blend, snapshot available
-    float4 toneMap; // display peak ceiling, soft-knee parameter
+    float4 toneMap; // display peak ceiling
     // split, divider, test gradient, quantization comparison
 };
 struct Vertex {float4 pos:SV_POSITION; float2 uv:TEXCOORD;};
@@ -89,22 +89,25 @@ float4 ps(Vertex v):SV_TARGET{
     float peak=options.y>.5?light.x:colorSettings.z;
     float diffuse=min(colorSettings.z,peak);
     float luminance=diffuse*magnitude+(peak-diffuse)*pow(magnitude,4);
-    // A display-aware Reinhard shoulder keeps highlight detail inside the
-    // monitor's reported range. It scales the whole color, preserving hue.
-    if(options.y>.5 && toneMap.y>0){
-        float excess=max(luminance-diffuse,0);
-        luminance=min(luminance,diffuse)+excess*toneMap.y/(toneMap.y+excess);
-    }
-    float3 enhanced=rgb/max(magnitude,.00001)*luminance*options.x;
-    // Interpret the enhanced color volume in Display P3 primaries, then
-    // convert to extended linear sRGB for the desktop compositor.
-    enhanced=mul(float3x3(1.224745,-.224904,0,-.042058,1.042081,0,-.019642,-.078655,1.098537),enhanced);
-    // Wide-gamut conversion can exceed the requested or reported peak in one
-    // scRGB channel. Scale uniformly instead of letting the compositor clip it.
+    // Convert the hue before calculating its shoulder. Saturated P3 hues can
+    // expand beyond 1.0 in scRGB, and clamping after the shoulder flattens them.
+    float3 hue=mul(float3x3(1.224745,-.224904,0,-.042058,1.042081,0,-.019642,-.078655,1.098537),
+                   rgb/max(magnitude,.00001));
     if(options.y>.5){
-        float channelMax=max(enhanced.r,max(enhanced.g,enhanced.b));
-        enhanced*=min(1,toneMap.x/max(channelMax,.00001));
+        float gain=max(hue.r,max(hue.g,hue.b));
+        float huePeak=peak*gain;
+        if(huePeak>toneMap.x){
+            float knee=min(diffuse*gain,.75*toneMap.x);
+            float inputRange=huePeak-knee;
+            float outputRange=toneMap.x-knee;
+            float excess=max(luminance*gain-knee,0);
+            // Slope 1 at the knee, with peak mapping to the selected ceiling.
+            float mapped=excess*outputRange/
+                (outputRange+excess*(huePeak-toneMap.x)/inputRange);
+            luminance=(min(luminance*gain,knee)+mapped)/gain;
+        }
     }
+    float3 enhanced=hue*luminance*options.x;
     bool useEnhanced=colorSettings.x>.5;
     if(comparison.x>.5 && comparison.w<.5) useEnhanced=v.uv.x>=comparison.y;
     float3 nits=useEnhanced?enhanced:original;

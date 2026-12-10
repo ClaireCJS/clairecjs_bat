@@ -86,8 +86,6 @@ int main(){
   require(std::abs(DirectX::PackedVector::XMConvertHalfToFloat(WORD(pqMiddle[w/2]))-expectedPQ)<.002,"PQ crossfade did not blend in linear light");
   u.fadeState[1]=0;u.colorSettings[1]=1;u.light[0]=3000;
   u.toneMap[0]=1500;
-  float sourceRange=3000-203,outputRange=1500-203;
-  u.toneMap[1]=sourceRange*outputRange/(sourceRange-outputRange);
   auto bounded=draw();
   auto redNits=[](uint64_t pixel){return 80*DirectX::PackedVector::XMConvertHalfToFloat(WORD(pixel));};
   require(redNits(bounded[w-1])>1400 && redNits(bounded[w-1])<1510,"HDR white not mapped to reported peak");
@@ -95,9 +93,56 @@ int main(){
   for(int i=0;i<256;i++){float c=float(i)/255;u.linearPalette[i]={c,0,0,1};}
   auto redBounded=draw();
   require(redNits(redBounded[w-1])<=1510,"Wide-gamut red exceeded display peak");
-  u.toneMap[0]=3000;u.toneMap[1]=0;
+  u.toneMap[0]=3000;
   auto redUnbounded=draw();
   require(redNits(redUnbounded[w-1])>redNits(redBounded[w-1])*1.5,"HDR target change had no effect");
+  // Seven fixed chromaticity ramps, sampled in both HDR swap-chain encodings.
+  const float colors[][3]={{1,0,0},{0,1,0},{0,0,1},{0,1,1},{1,0,1},{1,1,0},{1,1,1}};
+  const char* names[]={"red","green","blue","cyan","magenta","yellow","white"};
+  auto toXYZ=[](const std::array<double,3>& s,bool bt2020){
+      const double m709[][3]={{.41239,.35758,.18048},{.21264,.71517,.07219},{.01933,.11919,.95053}};
+      const double m2020[][3]={{.63696,.14462,.16888},{.26270,.67800,.05930},{0,.02807,1.06099}};
+      const auto &m=bt2020?m2020:m709;
+      std::array<double,3> out{};
+      for(int i=0;i<3;i++)for(int j=0;j<3;j++)out[i]+=m[i][j]*s[j];
+      return out;
+  };
+  auto chromaticity=[](const std::array<double,3>& xyz){
+      double sum=xyz[0]+xyz[1]+xyz[2];
+      return std::array<double,2>{xyz[0]/sum,xyz[1]/sum};
+  };
+  auto half=[](uint64_t p,int i){return double(DirectX::PackedVector::XMConvertHalfToFloat(WORD(p>>(16*i))));};
+  std::cout<<"Encoding,Target,Color,Peak,Y at 90%,Distinct codes in last 10%,xy drift from 50% to 100%\n";
+  for(int target:{600,1500,3000}){
+      u.colorSettings[2]=129.2f;u.light[0]=float(target);
+      u.toneMap[0]=std::min(1499.f,float(target));
+      for(int c=0;c<7;c++){
+          for(int i=0;i<256;i++){
+              float v=float(i)/255;
+              u.linearPalette[i]={v*colors[c][0],v*colors[c][1],v*colors[c][2],1};
+          }
+          for(int pq=0;pq<2;pq++){
+              u.colorSettings[1]=pq?0.f:1.f;
+              auto pixels=draw();
+              auto components=[&](int x){
+                  std::array<double,3> rgb{};
+                  for(int i=0;i<3;i++)rgb[i]=pq?decode(half(pixels[x],i)):80*half(pixels[x],i);
+                  return rgb;
+              };
+              auto start=chromaticity(toXYZ(components(w/2),pq));
+              auto finish=chromaticity(toXYZ(components(w-1),pq));
+              auto peak=components(w-1);
+              double drift=std::hypot(start[0]-finish[0],start[1]-finish[1]);
+              auto tail=std::set<uint64_t>(pixels.begin()+w*9/10,pixels.end()).size();
+              require(drift<.0025,"Hue or chroma changed along a fixed-chromaticity ramp");
+              require(tail>(pq?40:120),"Saturated highlights lost gradation near peak");
+              require(toXYZ(peak,pq)[1]>toXYZ(components(w*9/10),pq)[1],"Highlight luma stalled before peak");
+              std::cout<<(pq?"PQ":"scRGB")<<","<<target<<","<<names[c]<<","
+                       <<*std::max_element(peak.begin(),peak.end())<<","
+                       <<toXYZ(components(w*9/10),pq)[1]<<","<<tail<<","<<drift<<"\n";
+          }
+      }
+  }
   std::cout<<"PASS: display-aware highlight shoulder, color peak ceiling and preserved gradient\n";
   std::cout<<"PASS: crossfade source, linear FP16/PQ HDR blend and exact endpoint\n";
   std::cout<<"PASS: fractional generation, FP16 output, split, divider, brightness and adjacent spanning viewports\n"

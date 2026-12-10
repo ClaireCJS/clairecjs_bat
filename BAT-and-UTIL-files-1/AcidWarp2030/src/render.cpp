@@ -441,11 +441,6 @@ bool Render::frame(Scene &scene, double now)
     u.options[1] = hdr ? 1.f : 0.f;
     u.light[0] = float(scene.nits);
     u.toneMap[0] = mappedPeak(scene.nits);
-    float white = std::min(paperWhite, float(scene.nits));
-    float sourceRange = float(scene.nits) - white;
-    float outputRange = u.toneMap[0] - white;
-    u.toneMap[1] = hdr && outputRange > 0 && sourceRange - outputRange > 1.f
-        ? sourceRange * outputRange / (sourceRange - outputRange) : 0.f;
     u.colorSettings[0]=scene.enhanced && scene.modern;
     u.colorSettings[1]=fp16;
     u.colorSettings[2]=paperWhite;

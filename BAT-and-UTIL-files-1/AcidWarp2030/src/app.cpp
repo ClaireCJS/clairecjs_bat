@@ -67,7 +67,7 @@ struct Request
         return (defaultEra >= 0 || defaultFull >= 0 || defaultNits >= 0) && place < 0 && era < 0 && nits < 0 && !action && !status;
     }
 };
-static const wchar_t *help = LR"(AcidWarp 2030 1.15.0
+static const wchar_t *help = LR"(AcidWarp 2030 1.16.0
 
 COMMAND LINE
   AcidWarp2030.exe --mode 1990s|2000s|2010s|2020s|2030s

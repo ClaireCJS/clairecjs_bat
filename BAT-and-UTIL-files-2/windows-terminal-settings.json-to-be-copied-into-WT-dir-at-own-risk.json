@@ -81,7 +81,7 @@
                 "elevate": true,
                 "font": 
                 {
-                    "face": "Cascadia Code",
+                    "face": "Claire Code",
                     "size": 9
                 },
                 "guid": "{dd3810e8-e081-487d-a281-8b3a8c934f95}",
@@ -171,7 +171,7 @@
                 "elevate": true,
                 "font": 
                 {
-                    "face": "Cascadia Code",
+                    "face": "Claire Code",
                     "size": 12
                 },
                 "guid": "{060040c5-6ff5-471a-8cb7-2a65915cd4e4}",
