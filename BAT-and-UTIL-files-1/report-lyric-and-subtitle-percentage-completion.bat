@@ -53,13 +53,13 @@ rem Warn, unless we are in the same folder defined as MP3OFFICIAL in our environ
         :No_warning
 
 rem Fast mode:
+        if not defined filemask_audio_regex set filemask_audio_regex=(\.mp3|\.wav|\.rm|\.voc|\.au|\.mid|\.stm|\.mod|\.vqf|\.ogg|\.mpc|\.wma|\.mp4|\.flac|\.snd|\.aac|\.opus|\.ac3|\.ra)
         if "%1" == "fast"   goto :fast_mode_entry_point
 
 rem Jump straight to our report if we use the “report” parameter:
         if "%1" == "report" goto :report
 
 rem Re-create variable if not included in environment:
-        if not defined filemask_audio_regex set filemask_audio_regex=(\.mp3|\.wav|\.rm|\.voc|\.au|\.mid|\.stm|\.mod|\.vqf|\.ogg|\.mpc|\.wma|\.mp4|\.flac|\.snd|\.aac|\.opus|\.ac3|\.ra)
 
 
 
@@ -129,7 +129,7 @@ rem Count the file types:
                                                           ((dir /b /s /[!%AI_TRASH_FILES%]                  *.srt;*.lrc | trimext | uniq)  >:u8%transcription_filelist) %+ echos %@RANDFG_SOFT[]...
                                 if defined incoming_music ((dir /b /s /[!%AI_TRASH_FILES%] %incoming_music%\*.srt;*.lrc | trimext | uniq) >>:u8%transcription_filelist) %+ echos %@RANDFG_SOFT[]...
                                 if isdir   c:\soulseek    ((dir /b /s /[!%AI_TRASH_FILES%]      c:\soulseek\*.srt;*.lrc | trimext | uniq) >>:u8%transcription_filelist) %+ echos %@RANDFG_SOFT[]...
-                                echo %mover%%@COMMA[%TRANSCRIBED_COUNT%] %faint_on%files%faint_off%
+                                echo %mover%%@COMMA[%@EXECSTR[type %transcription_filelist% | wc -l]] %faint_on%sidecar candidates%faint_off%
 
                         rem Cosmetics
                                 echo %mover%%@ANSI_MOVE_TO_COL[1]%ANSI_ERASE_TO_EOL%%@ANSI_MOVE_UP[1]
@@ -145,17 +145,17 @@ rem Validate environment for what we need to finish:
         endiff
         if not exist "%transcribeable_filelist%" .or. not exist "%full_filelist%" call validate-environment-variables transcribeable_filelist full_filelist
 
-rem Initialize audio file counts, though we trash some of these values so it’s unnecessary:
+rem Count only sidecars that match entries in the transcribeable audio list.
         unset /q *count*
-
-        set          TRANSCRIBED_COUNT=0 %+ set          TRANSCRIBED_COUNT=%@EXECSTR[type %transcription_filelist% | wc -l]
-        set TRANSCRIBEABLE_AUDIO_COUNT=0 %+ set TRANSCRIBEABLE_AUDIO_COUNT=%@EXECSTR[egrep "%@UNQUOTE[%filemask_audio_regex%]" %transcribeable_filelist% | wc -l]
-        set            ALL_AUDIO_COUNT=0 %+ set            ALL_AUDIO_COUNT=%@EXECSTR[egrep "%@UNQUOTE[%filemask_audio_regex%]"           %FULL_FILELIST% | wc -l]
-
-        rem echo ALL_AUDIO_COUNT is %ALL_AUDIO_COUNT% which should be 60619ish as of 20250219ish
-
-rem How many left?
-        set HOW_MANY_LEFT=%@eval[%TRANSCRIBEABLE_AUDIO_COUNT% - %TRANSCRIBED_COUNT%]
+        set sidecar_counts=%@EXECSTR[python.exe "C:\BAT\count-eligible-audio-sidecars.py" "%transcribeable_filelist%" "%text_filelist%" "%transcription_filelist%"]
+        iff 0 == %@REGEX["^[0-9]+ [0-9]+ [0-9]+$","%sidecar_counts%"] then
+                call warning_soft "Could not count sidecars for transcribeable audio. Check the file lists and Python output above."
+                goto :END
+        endiff
+        set TRANSCRIBEABLE_AUDIO_COUNT=%@WORD[0,%sidecar_counts%]
+        set HAVE_LYRIC_COUNT=%@WORD[1,%sidecar_counts%]
+        set HAVE_KARAOKE_COUNT=%@WORD[2,%sidecar_counts%]
+        set HOW_MANY_LEFT=%@eval[%TRANSCRIBEABLE_AUDIO_COUNT% - %HAVE_KARAOKE_COUNT%]
 
 rem Report our totals and percent  progress:
         call divider
@@ -176,11 +176,10 @@ rem Report our totals and percent  progress:
         gosub counttype    "tracker songs" "  -    tracker songs" %ALL_AUDIO_COUNT_PROBED%             "(\.mid|\.midi|\.stm|\.s3m|\.mod|\.cmf\*.rol)"           "%full_filelist%" %+ set                  TRACKER_SONG_COUNT=%COUNT%
         gosub counttype     "sound effect" "  -    sound effects" %ALL_AUDIO_COUNT_PROBED%          "sound.effect.*%@UNQUOTE[%filemask_audio_regex%]"           "%full_filelist%" %+ set                  SOUND_EFFECT_COUNT=%COUNT%  %+ rem echo   %@REPEAT[━,38]
         gosub counttype "untranscribeable" "  - untranscribeable" %ALL_AUDIO_COUNT_PROBED% "\[untranscribe*able\].*%@UNQUOTE[%filemask_audio_regex%]"           "%full_filelist%" %+ set UNTRANSCRIBEABLE_AUDIO_COUNT_PROBED=%COUNT%  %+ echo   %@REPEAT[━,38]
-        gosub counttype   "transcribeable" "  =   transcribeable" %ALL_AUDIO_COUNT_PROBED%                        "%@UNQUOTE[%filemask_audio_regex%]" "%transcribeable_filelist%" %+ set   TRANSCRIBEABLE_AUDIO_COUNT_PROBED=%COUNT%  %+ gosub   lineyline
-        gosub counttype        "audiobook" "          audiobooks" %TRANSCRIBEABLE_AUDIO_COUNT_PROBED%             "AUDIOBOOK"                         "%transcribeable_filelist%" %+ set                     AUDIOBOOK_COUNT=%COUNT%  %+ echo   %@REPEAT[━,38]
-        gosub counttype           "lyrics" "        have  lyrics" %TRANSCRIBEABLE_AUDIO_COUNT_PROBED%             "\.txt"                                       "%text_filelist%" %+ set                    HAVE_LYRIC_COUNT=%COUNT%
-        rem   counttype          "karaoke" "        have karaoke" %TRANSCRIBEABLE_AUDIO_COUNT_PROBED%             "(\.lrc|\.srt)"                      "%transcription_filelist%" %+ set                  HAVE_KARAOKE_COUNT=%COUNT%  %+ echo   %@REPEAT[━,38]
-        gosub counttype          "karaoke" "        have karaoke" %TRANSCRIBEABLE_AUDIO_COUNT_PROBED%             "."                                  "%transcription_filelist%" %+ set                  HAVE_KARAOKE_COUNT=%COUNT%  %+ echo   %@REPEAT[━,38] %+ rem This file is only the base filename, no LRC/SRT is in it, because having each one listed would be double-counted.
+        gosub counttype "transcribeable" "  =   transcribeable" %ALL_AUDIO_COUNT_PROBED% "" "" %TRANSCRIBEABLE_AUDIO_COUNT% %+ gosub lineyline
+        gosub counttype        "audiobook" "          audiobooks" %TRANSCRIBEABLE_AUDIO_COUNT%             "AUDIOBOOK"                         "%transcribeable_filelist%" %+ set                     AUDIOBOOK_COUNT=%COUNT%  %+ echo   %@REPEAT[━,38]
+        gosub counttype "lyrics" "        have  lyrics" %TRANSCRIBEABLE_AUDIO_COUNT% "" "" %HAVE_LYRIC_COUNT%
+        gosub counttype "karaoke" "        have karaoke" %TRANSCRIBEABLE_AUDIO_COUNT% "" "" %HAVE_KARAOKE_COUNT% %+ echo   %@REPEAT[━,38]
         echo        %STAR% %STAR% %STAR% %blink_on%%@COMMA[%HOW_MANY_LEFT%]%blink_off% left! %STAR% %STAR% %STAR% 
         gosub lineyline
         call  divider
@@ -234,7 +233,7 @@ goto :END
                 if not exist %divider%  echo %@REPEAT[%connecting_equals%,%width2use%]
                 
         return
-        :counttype [nature_clean nature FILECOUNT_THAT_EQUALS_100_PERCENT regex filelist_to_use]
+        :counttype [nature_clean nature FILECOUNT_THAT_EQUALS_100_PERCENT regex filelist_to_use precomputed_count]
                 if %DEBUG gt 0 echo CALLED: :counttype [%nature% %FILECOUNT_THAT_EQUALS_100_PERCENT% %regex%]
                 title counttype %nature %FILECOUNT_THAT_EQUALS_100_PERCENT %regex
                 echos %@randfg_soft[]%italics_on%%@UNQUOTE[%Nature%]%italics_off%: %@randfg_soft[]
@@ -250,7 +249,11 @@ goto :END
                         endiff
 
                 rem count from our filelist:
+                iff "%precomputed_count%" == "" then
                         set COUNT=%@EXECSTR[egrep -i "%@unquote[%regex%]" "%filelist_to_use%" | wc -l]
+                else
+                        set COUNT=%precomputed_count%
+                endiff
                         iff "NULL" == "%FILECOUNT_THAT_EQUALS_100_PERCENT%" then
                                 rem FILECOUNT_THAT_EQUALS_100_PERCENT_TO_USE=%ALL_AUDIO_COUNT_PROBED% %+ rem Oops! This dropped the total count from 2025/03 until 2026/03. ChatGPT caught the error when I had it make graphs from my log files 😂
                                 set FILECOUNT_THAT_EQUALS_100_PERCENT_TO_USE=%COUNT%

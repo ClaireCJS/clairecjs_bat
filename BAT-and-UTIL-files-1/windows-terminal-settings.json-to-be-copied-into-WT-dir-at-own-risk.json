@@ -96,6 +96,36 @@
                 "useAcrylic": false
             },
             {
+                "altGrAliasing": false,
+                "antialiasingMode": "cleartype",
+                "bellStyle": 
+                [
+                    "audible",
+                    "window",
+                    "taskbar"
+                ],
+                "closeOnExit": "automatic",
+                "colorScheme": "Campbell",
+                "commandline": "c:\\tcmd\\tcc.exe",
+                "cursorShape": "filledBox",
+                "elevate": true,
+                "font": 
+                {
+                    "face": "Cascadia Code",
+                    "size": 9
+                },
+                "guid": "{8a0f3942-f7b2-4e1c-96cb-15f97f4987da}",
+                "hidden": false,
+                "historySize": 1500,
+                "icon": "ms-appx:///ProfileIcons/{61c54bbd-c2c6-5271-96e7-009a87ff44bf}.png",
+                "name": "TCC Cascadia",
+                "opacity": 100,
+                "padding": "8, 8, 8, 8",
+                "snapOnInput": true,
+                "startingDirectory": "%USERPROFILE%",
+                "useAcrylic": false
+            },
+            {
                 "commandline": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
                 "guid": "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}",
                 "hidden": false,

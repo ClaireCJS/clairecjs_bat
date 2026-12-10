@@ -1,5 +1,12 @@
 # PAFPlayer changelog
 
+## V811 — December 10, 2026
+
+Keep one column of forward context in the raw SRT preview when the subtitle
+content is wider than the terminal. The active cue only reaches the rightmost
+visible column at the end of the column sequence.
+[Release notes](../releases/PAFPlayer_v811_raw_srt_forward_context.md).
+
 ## V810 — December 9, 2026
 
 Upgrade the pinned and bundled fontTools package to 4.60.2 for CVE-2025-66034.

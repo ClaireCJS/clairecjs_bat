@@ -344,12 +344,28 @@ class LogicTests(unittest.TestCase):
             visits = 0
             def goto(self, url, **kwargs):
                 self.visits += 1
-                self.url = 'https://www.clips4sale.com/login' if self.visits == 1 else url
+                self.url = 'https://www.clips4sale.com/login' if self.visits <= 2 else url
                 return SimpleNamespace(status=200)
+            def wait_for_timeout(self, _): pass
         page = Page()
         with patch('builtins.input', return_value='') as prompt:
             d.goto(page, LISTING, headless=False)
         prompt.assert_called_once()
+        self.assertEqual(page.url, LISTING)
+
+    def test_transient_login_redirect_retries_without_prompt(self):
+        class Page:
+            url = ''
+            visits = 0
+            def goto(self, url, **kwargs):
+                self.visits += 1
+                self.url = 'https://www.clips4sale.com/login' if self.visits == 1 else url
+                return SimpleNamespace(status=200)
+            def wait_for_timeout(self, _): pass
+        page = Page()
+        with patch('builtins.input') as prompt:
+            d.goto(page, LISTING, headless=False)
+        prompt.assert_not_called()
         self.assertEqual(page.url, LISTING)
 
     def test_login_redirect_reopens_original_url(self):

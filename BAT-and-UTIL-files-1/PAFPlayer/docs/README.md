@@ -1,7 +1,11 @@
 # PAFPlayer documentation
 
-Current release: **V810** with the signed Windows Lock Screen companion **V532**.
-[Release notes](../releases/PAFPlayer_v810_fonttools_security_update.md).
+Current release: **V811** with the signed Windows Lock Screen companion **V532**.
+[Release notes](../releases/PAFPlayer_v811_raw_srt_forward_context.md).
+
+The raw SRT preview uses overlapping column windows when more columns exist
+than fit on screen. The active cue keeps one later column visible whenever one
+exists, and reaches the right edge only at the final column.
 
 The core runtime pins **fontTools 4.60.2**, fixing CVE-2025-66034. Updating
 requirements alone does not upgrade installed runtimes: deploy the updated

@@ -618,10 +618,10 @@ except ImportError:  # pragma: no cover
 import csv
 from datetime import datetime, timezone, timedelta
 # Set to 0 when the terminal cannot render DEC SIXEL graphics.
-PLAYER_BUILD_ID = '2026-12-09-v810-fonttools-security-update'
+PLAYER_BUILD_ID = '2026-12-10-v811-raw-srt-forward-context'
 PROGRAM_TITLE                   = "PAFplayer"
-PROGRAM_VERSION = 'V810'
-PROGRAM_RELEASE_LABEL = 'V810'
+PROGRAM_VERSION = 'V811'
+PROGRAM_RELEASE_LABEL = 'V811'
 
 # A Discord webhook is a credential, not a setting.  Keep it out of JSON,
 # the registry, logs, browser state, and environment persistence.  Windows
@@ -20147,11 +20147,21 @@ def layout_raw_srt_blocks(
 
     pages: list[tuple[RawSrtPlacedLine, ...]] = []
     cue_pages: dict[int, int] = {}
-    for page_start in range(0, len(columns), chosen_columns):
+    # Use overlapping viewport windows when there are more columns than fit.
+    # A cue should retain one column of forward context: it must not land in
+    # the rightmost visible column unless that column is the final column.
+    if len(columns) <= chosen_columns:
+        page_starts = [0]
+    else:
+        max_start = len(columns) - chosen_columns
+        page_starts = list(range(0, max_start + 1))
+    column_page_index: dict[int, int] = {}
+    for page_start in page_starts:
         page_columns = columns[page_start:page_start + chosen_columns]
         placed: list[RawSrtPlacedLine] = []
         page_index = len(pages)
         for column_index, column_blocks in enumerate(page_columns):
+            column_page_index[page_start + column_index] = page_index
             row = 0
             left = column_index * (chosen_width + 1)
             for block, block_lines in column_blocks:
@@ -20172,6 +20182,20 @@ def layout_raw_srt_blocks(
                     )
                     row += 1
         pages.append(tuple(placed))
+    if len(columns) > chosen_columns:
+        max_start = len(columns) - chosen_columns
+        context_columns = max(0, chosen_columns - 2)
+        for block in cue_blocks:
+            locations = [
+                column_index
+                for column_index, column in enumerate(columns)
+                for candidate, _lines in column
+                if candidate.cue_index == block.cue_index
+            ]
+            if locations:
+                column_index = locations[0]
+                page_start = min(max(0, column_index - context_columns), max_start)
+                cue_pages[block.cue_index] = column_page_index[page_start]
     return tuple(pages or ((),)), cue_pages, cue_lengths
 
 
