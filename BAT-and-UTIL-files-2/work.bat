@@ -122,7 +122,7 @@ rem Handle option “K” / “L” which are for karaoke / lyric work related t
                                 call thorough on
                                 set work_type=karaoke
                                 iff "%2" == "easy" then
-                                        pause "looking for easy karaoke"
+                                        rem pause "looking for easy karaoke"
                                         rem The easier ones to create karaoke for are those that we don’t have lyrics for, because no reconciliation process will ever come up
                                         set work_setup_caller=call convert-playlist-to-only-songs-that-do-not-have-karaoke-and-do-not-have-lyrics.bat  %default_playlist_to_work%
                                         set PLAYLIST_TO_WORK="%MP3OFFICIAL%\lists\%@NAME["%default_playlist_to_work%"]-without txt or lrc or srt.%@EXT["%default_playlist_to_work%"]"
@@ -172,7 +172,7 @@ rem Handle option “K” / “L” which are for karaoke / lyric work related t
                                 endiff
 
                                 call bigecho %ansi_color_important%%STAR2% Calling worker: %worker_call%%ansi_color_normal%
-                                pause
+                                rem  pause
                                 call mp3l
                                 %worker_call%
                         endiff

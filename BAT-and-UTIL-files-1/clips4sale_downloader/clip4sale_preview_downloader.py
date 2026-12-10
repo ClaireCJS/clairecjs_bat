@@ -48,7 +48,7 @@ FORBIDDEN_CATEGORIES = {
     "sounding", "farting", "belching", "scat", "feces", "faeces", "poo",
     "poop", "urine", "urination", "pee", "piss", "vomit", "vomiting",
 }
-VERSION = "0.13.6"
+VERSION = "0.13.8"
 _ORIGINAL_CONSOLE_TITLE: str | None = None
 
 
@@ -373,6 +373,8 @@ PROFILE_CLEANUP_COMPLETE_STATUSES = {
 # persistent launch; a second launcher must clone the login-bearing profile.
 PROFILE_LOCK_NAMES = ("SingletonLock", "SingletonSocket", "SingletonCookie", "lockfile", "LOCK")
 BROWSER_LAUNCH_TIMEOUT_MS = 30_000
+SHARED_BROWSER_REUSE_BUDGET_SECONDS = 8.0
+SHARED_BROWSER_CONNECT_TIMEOUT_MS = 1_500
 PROFILE_CLONE_TIMEOUT_SECONDS = 30.0
 PROFILE_DATABASE_TIMEOUT_SECONDS = 5.0
 VIDEO_PAUSE_RANGE = (0.40, 4.20)
@@ -4115,40 +4117,119 @@ class SharedTabContext:
         return getattr(self.context, name)
 
 
+def recycle_stale_shared_marker(marker: Path, status, recycle=None) -> bool:
+    """Recycle one dead shared-host record; never permanently unlink it."""
+    try:
+        if not marker.is_file() or marker.is_symlink():
+            return False
+        if recycle is None:
+            from send2trash import send2trash
+            recycle = send2trash
+        recycle(str(marker))
+        status(f"♻️ Recycled stale shared-browser record: {marker.name}")
+        return True
+    except Exception as exc:
+        status(f"⚠️ Could not recycle stale shared-browser record {marker.name}: {exc}")
+        return False
+
+
 def open_shared_browser_tab(playwright, args, status):
     """Allocate one tab under a cross-process pool lock; cap each host at ten."""
     preferred = Path(args.profile_dir).expanduser().resolve() if args.profile_dir else DEFAULT_PROFILE_DIR
     pool_id = hashlib.sha256((str(preferred) + args.browser).encode()).hexdigest()[:16]
     pool = APP_DATA_ROOT / 'shared-browsers' / pool_id
     pool.mkdir(parents=True, exist_ok=True)
+    progress = getattr(status, 'progress', None)
+
+    def show_progress(current, total, label):
+        if callable(progress):
+            progress(current, total, label)
+
     lease = None
     started = time.monotonic()
     while lease is None:
         lease = acquire_profile_lease(pool / 'allocation')
         if lease is None:
-            if time.monotonic() - started > 120:
+            waited = time.monotonic() - started
+            if waited > 120:
                 raise DownloadError('Timed out waiting for shared-browser allocation.')
-            status('⏳ Another instance is allocating a browser tab; waiting...')
+            if waited < 1:
+                status('⏳ Another instance is allocating a browser tab; waiting up to 120s...')
+            show_progress(waited, 120, f'⏳ Browser allocation lock • {math.ceil(waited)}/120s')
             time.sleep(1)
     try:
-        for marker in pool.glob('host-*.json'):
+        markers = sorted(pool.glob('host-*.json'), key=lambda item: item.stat().st_mtime,
+                         reverse=True)
+        reuse_started = time.monotonic()
+        for index, marker in enumerate(markers, 1):
             connection = None
             try:
                 metadata = json.loads(marker.read_text(encoding='utf-8'))
-                profile = pool / metadata['profile']
+                pid = int(metadata['pid'])
+                profile = pool / str(metadata['profile'])
+                if profile.is_symlink() or profile.resolve().parent != pool.resolve():
+                    status(f"⚠️ Shared-browser record {index}/{len(markers)} has an unsafe profile path; skipping.")
+                    recycle_stale_shared_marker(marker, status)
+                    show_progress(index, len(markers),
+                                  f"⚠️ Shared browser scan • skipped host {index}/{len(markers)}")
+                    continue
+                if not DownloadDatabase._pid_alive(pid):
+                    status(f"🧹 Shared-browser host {index}/{len(markers)} is no longer running (PID {pid}).")
+                    recycle_stale_shared_marker(marker, status)
+                    show_progress(index, len(markers),
+                                  f"🧹 Shared browser scan • stale host {index}/{len(markers)}")
+                    continue
                 port_file = profile / 'DevToolsActivePort'
+                if not port_file.is_file():
+                    status(f"⏳ Shared-browser host {index}/{len(markers)} (PID {pid}) is still starting; "
+                           "trying another host.")
+                    show_progress(index, len(markers),
+                                  f"⏳ Shared browser scan • starting host {index}/{len(markers)}")
+                    continue
+                remaining_ms = int(max(0, (SHARED_BROWSER_REUSE_BUDGET_SECONDS
+                                           - (time.monotonic() - reuse_started)) * 1000))
+                if remaining_ms <= 0:
+                    status(f"⏱️ Shared-browser reuse scan reached its "
+                           f"{SHARED_BROWSER_REUSE_BUDGET_SECONDS:g}s limit; opening a fresh host.")
+                    break
+                status(f"🌐 Checking shared-browser host {index}/{len(markers)} (PID {pid}; "
+                       f"{remaining_ms / 1000:.1f}s scan budget left)...")
+                show_progress(index - 1, len(markers),
+                              f"🌐 Trying shared host {index}/{len(markers)} • "
+                              f"{remaining_ms / 1000:.1f}s budget")
                 lines = port_file.read_text(encoding='utf-8').splitlines()
                 endpoint = f'ws://127.0.0.1:{int(lines[0])}{lines[1]}'
-                connection = playwright.chromium.connect_over_cdp(endpoint, timeout=3000)
+                connection = playwright.chromium.connect_over_cdp(
+                    endpoint, timeout=min(SHARED_BROWSER_CONNECT_TIMEOUT_MS, remaining_ms))
                 context = connection.contexts[0]
                 if len(context.pages) >= 10:
+                    status(f"↩️ Shared-browser host {index}/{len(markers)} is full "
+                           f"({len(context.pages)}/10 tabs).")
+                    connection.close()
+                    connection = None
+                    show_progress(index, len(markers),
+                                  f"↩️ Shared browser scan • full host {index}/{len(markers)}")
                     continue
                 protect_foreground_focus(profile, browser_pid=metadata.get('pid'))
                 page = context.new_page()
                 status(f'🌐 v{VERSION}: joined shared downloader browser ({len(context.pages)}/10 tabs).')
                 args._shared_browser = True
                 return None, SharedTabContext(context, page, connection)
-            except Exception:
+            except (OSError, KeyError, json.JSONDecodeError) as exc:
+                status(f"⚠️ Shared-browser record {index}/{len(markers)} is invalid: {exc}")
+                recycle_stale_shared_marker(marker, status)
+                show_progress(index, len(markers),
+                              f"⚠️ Shared browser scan • invalid host {index}/{len(markers)}")
+                continue
+            except Exception as exc:
+                status(f"⚠️ Shared-browser host {index}/{len(markers)} did not answer: {exc}")
+                show_progress(index, len(markers),
+                              f"⚠️ Shared browser scan • failed host {index}/{len(markers)}")
+                if connection is not None:
+                    try:
+                        connection.close()
+                    except Exception:
+                        pass
                 continue
         executable = browser_executable_for(args)
         if executable is None:
@@ -4171,6 +4252,7 @@ def open_shared_browser_tab(playwright, args, status):
             json.dump({'profile': profile.name, 'pid': process.pid}, stream)
         connection = None
         for attempt in range(60):
+            show_progress(attempt, 60, f'🌐 Starting fresh shared browser • {attempt}/60s')
             try:
                 lines = (profile / 'DevToolsActivePort').read_text(encoding='utf-8').splitlines()
                 connection = playwright.chromium.connect_over_cdp(
@@ -4179,6 +4261,7 @@ def open_shared_browser_tab(playwright, args, status):
             except Exception:
                 if attempt % 5 == 0:
                     status(f'🌐 Waiting for shared browser to start ({attempt}s)...')
+                    show_progress(attempt, 60, f'🌐 Starting fresh shared browser • {attempt}/60s')
                 time.sleep(1)
         if connection is None:
             raise DownloadError('Shared browser did not become ready within 60 seconds.')
@@ -5118,6 +5201,8 @@ def run(args, output: Path, ffprobe: str) -> int:
         else:
             panel.status = text
             panel.draw()
+    startup_status.progress = lambda current, total, label: panel.transfer_progress(
+        int(current), int(total), label)
     renderer = "ANSI fixed rows" if getattr(panel, "ansi", False) else "plain log mode"
     panel.log(f"🖥️ Status renderer: {renderer}; stdout_tty={getattr(panel, 'stdout_tty', False)}; "
               f"stderr_tty={getattr(panel, 'stderr_tty', False)}")

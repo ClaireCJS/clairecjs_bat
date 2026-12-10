@@ -1,6 +1,7 @@
 """Local headless check: two clients share a host and own separate tabs."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -22,9 +23,24 @@ with sync_playwright() as pw:
     host = pw.chromium.launch_persistent_context(str(profile), channel='chrome', headless=True,
                                                args=['--remote-debugging-port=0'])
     try:
-        (pool / 'host-test.json').write_text(json.dumps({'profile': profile.name}), encoding='utf-8')
-        status = lambda text: print(d.terminal_text(text))
-        _, first = d.open_shared_browser_tab(pw, args, status)
+        (pool / 'host-test.json').write_text(
+            json.dumps({'profile': profile.name, 'pid': os.getpid()}), encoding='utf-8')
+        (pool / 'host-stale.json').write_text(
+            json.dumps({'profile': 'profile-stale', 'pid': 999999999}), encoding='utf-8')
+        progress_events = []
+        def status(text):
+            print(d.terminal_text(text))
+        status.progress = lambda current, total, label: progress_events.append(
+            (current, total, label))
+        recycled = []
+        with patch.object(d, 'recycle_stale_shared_marker',
+                          side_effect=lambda marker, _status: recycled.append(marker.name) or True):
+            _, first = d.open_shared_browser_tab(pw, args, status)
+        assert recycled == ['host-stale.json']
+        assert any(total == 2 and 'stale host 1/2' in label
+                   for _current, total, label in progress_events)
+        assert any(total == 2 and 'Trying shared host 2/2' in label
+                   for _current, total, label in progress_events)
         _, second = d.open_shared_browser_tab(pw, args, status)
         first.page.goto('data:text/html,first')
         second.page.goto('data:text/html,second')

@@ -3185,6 +3185,7 @@ goto /i skip_subroutines
                         set instr_in_filename=%@REGEX["[^\-][iI][nN][sS][tT][rR][uU][mM][eE][nN][tT][aA][lL][\)\]]",%INPUT_FILE%]
                         set chipt_in_foldname=%@REGEX["[\\\[\(][cC][hH][iI][pP][tT][uU][nN][eE][sS]*[\\\]\)]",%@FULL["%INPUT_FILE%"]]
                         set sndfx_in_filename=%@REGEX["[\[\(][sS][oO][uU][nN][dD] [eE][fF][fF][eE][cC][tT][sS]*[\)\]]",%INPUT_FILE%]
+                        set sndfx_delimited_in_filename=%@REGEX[ - SOUND EFFECT - ,%@UPPER[%INPUT_FILE%]]
                         set sndcl_in_filename=%@REGEX["[\[\(][sS][oO][uU][nN][dD] [Cc][Ll][Ii][Pp][sS]*[\)\]]",%INPUT_FILE%]
                         set nolyr_in_filename=%@REGEX["[\[\(][Nn][Oo] [Ll][Yy][Rr][Ii][Cc][sS]*[\)\]]",%INPUT_FILE%]                                                    %+ rem \___To accomodate songs that aren’t instrumentals but which still don’t have lyrics or vocals, for example if they just have moans or grunts
                         set novoc_in_filename=%@REGEX["[\[\(][Nn][Oo] [Vv][Oo][Cc][Aa][Ll][sS]*[\)\]]",%INPUT_FILE%]                                                    %+ rem /
@@ -3202,7 +3203,7 @@ goto /i skip_subroutines
                 rem These definitely happen in this order for the reason of error message precedence:
                         unset /q fail_type fail_point
                         if "1" == "%instr_in_filename%" ( set fail_type=instrumental     %+ set fail_point=filename) 
-                        if "1" == "%sndfx_in_filename%" ( set fail_type=sound effects    %+ set fail_point=filename)
+                        if "1" == "%sndfx_in_filename%" .or. "1" == "%sndfx_delimited_in_filename%" ( set fail_type=sound effects    %+ set fail_point=filename)
                         if "1" == "%sndcl_in_filename%" ( set fail_type=sound clips      %+ set fail_point=filename)
                         if "1" == "%novoc_in_filename%" ( set fail_type=no vocals/lyrics %+ set fail_point=filename)
                         if "1" == "%nolyr_in_filename%" ( set fail_type=no lyrics/vocals %+ set fail_point=filename)

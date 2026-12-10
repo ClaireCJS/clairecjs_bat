@@ -414,6 +414,7 @@ rem —————————————————————————�
                                         rem "1" == "%@RegEx[[\(\[]instrumental[\)\]],%@UNQUOTE[%CFML_AudioFile%]]" then rem Error 2025/07/25
                                         set namey=%@FULL[%@UNQUOTE[%CFML_AudioFile%]]
                                         if "" == "%namey%" set namey=NULL
+                                        set namey_upper=%@UPPER[%namey%]
                                         iff "1" == "%@RegEx[[\(\[]instrumental[\)\]],%namey%]" then
                                              return                                
                                         endiff
@@ -432,7 +433,7 @@ rem —————————————————————————�
                                         iff "1" == "%@RegEx[[\(\[][nN][oO] [vV][oO][cC][aA][lL][sS][\)\]],%namey%]" then
                                              return
                                         endiff
-                                        iff "1" == "%@RegEx[[\(\[\\]sound effect?[\)\]\\],%namey%]" then
+                                        iff "1" == "%@RegEx[[\(\[\\]sound effect?[\)\]\\],%namey%]" .or. "1" == "%@REGEX[ - SOUND EFFECT - ,%namey_upper%]" then
                                              echo %ansi_color_yellow%%@CHAR[10060]%@CHAR[0] songfile is sound effect: %zzzz%%faint_on%%@UNQUOTE[%CFML_AudioFile%]%faint_off%``                        
                                              return                                
                                         endiff

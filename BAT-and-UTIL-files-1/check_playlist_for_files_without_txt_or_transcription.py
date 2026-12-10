@@ -9,6 +9,7 @@ EXCLUDED_FILENAME_MARKERS = (
     "[instrumental]",
     "[sound effects]",
     "[sound effect]",
+    " - sound effect - ",
     "[no lyrics]",
     "[no lyr]",
     "[no vocals]",
