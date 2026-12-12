@@ -118,7 +118,7 @@
                 "hidden": false,
                 "historySize": 1500,
                 "icon": "ms-appx:///ProfileIcons/{61c54bbd-c2c6-5271-96e7-009a87ff44bf}.png",
-                "name": "TCC Cascadia",
+                "name": "TCC (Cascadia)",
                 "opacity": 100,
                 "padding": "8, 8, 8, 8",
                 "snapOnInput": true,

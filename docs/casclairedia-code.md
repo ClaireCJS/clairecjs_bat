@@ -4,6 +4,7 @@ Casclairedia Code is a monospaced font for terminals and code editors. It’s a 
 
 - `**` and `***` display as separate, level asterisks.
 - Other programming ligatures, including `->`, `=>`, and `*/`, still work.
+- In apps that synthesize italics, italic text can look more slanted and be easier to spot. The exact slant depends on the app.
 - This build contains the upright variable TrueType font. It does not bundle a separate italic face, Nerd Font icons, or a color emoji font.
 
 ## Download and install
