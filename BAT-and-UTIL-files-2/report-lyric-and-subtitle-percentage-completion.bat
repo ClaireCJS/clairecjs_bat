@@ -21,6 +21,7 @@ rem CONFIGURATION: COSMETIC ALIGNMENT:
         set lines_to_tail_magic_number=29 %+ rem 2026/04/11 adjustment for a divider line
         set lines_to_tail_magic_number=31 %+ rem 2026/04/11 adjustment for adding how many left
         set lines_to_tail=%@FLOOR[%@EVAL[(%_ROWS - %lines_to_tail_magic_number%) / 2]] %+ rem how many lines from each progress logfile to show with the “tail” command
+        if %lines_to_tail% lt 1 set lines_to_tail=1
         set mover=%@ANSI_MOVE_TO_COL[38]                                               %+ rem How far over to move when displaying file counts
 
 rem CONFIGURATION: FILENAMES:
@@ -28,7 +29,7 @@ rem CONFIGURATION: FILENAMES:
         set             text_filelist=filelist-txt.txt
         set   transcribeable_filelist=filelist-transcribeable.txt
         set untranscribeable_filelist=filelist-untranscribeable.txt
-        set    transcription_filelist=filelist-transcriptions.txt
+        set    transcription_filelist=filelist-karaoke-paths.txt
         set                report_log=lyric-subtitle-compliance.log
         rem If this changes, also update the similar values in clean-up-AI-transcription-trash-files-everywhere.bat:
         set            AI_TRASH_FILES=*._vad_collected_chunks*.wav *._vad_collected_chunks*.log *._vad_collected_chunks*.srt *._vad_original*.srt *._vad_pyannote_*chunks*.wav *._vad_pyannote_v3.txt create-the-missing-karaokes-here-temp*.bat get-the-missing-lyrics-here-temp*.bat get-the-missing-karaoke-here-temp*.bat *._vad_ten.srt *._vad_silero*.srt
@@ -37,7 +38,7 @@ rem CONFIGURATION: FILENAMES:
 
 rem Validate environment (once):
         iff "2" != "%validated_countsoffiletype%" then
-                call validate-in-path               grep egrep uniq wc copy-move-post makefilelist warning_soft set-tmp-file fast_cat clean-up-AI-transcription-trash-files-everywhere.bat wc trimext uniq
+                call validate-in-path               grep egrep uniq wc copy-move-post makefilelist warning_soft set-tmp-file fast_cat clean-up-AI-transcription-trash-files-everywhere.bat wc uniq
                 call validate-is-function           ansi_move_to_col
                 call validate-environment-variables connecting_equals 
                 set  validated_countsoffiletype=2
@@ -53,7 +54,7 @@ rem Warn, unless we are in the same folder defined as MP3OFFICIAL in our environ
         :No_warning
 
 rem Fast mode:
-        if not defined filemask_audio_regex set filemask_audio_regex=(\.mp3|\.wav|\.rm|\.voc|\.au|\.mid|\.stm|\.mod|\.vqf|\.ogg|\.mpc|\.wma|\.mp4|\.flac|\.snd|\.aac|\.opus|\.ac3|\.ra)
+        if not defined filemask_audio_regex set filemask_audio_regex="(\.mp3|\.wav|\.rm|\.voc|\.au|\.mid|\.stm|\.mod|\.vqf|\.ogg|\.mpc|\.wma|\.mp4|\.flac|\.snd|\.aac|\.opus|\.ac3|\.ra|\.cmf|\.dtshd|\.m4a|\.rol|\.s3m)"
         if "%1" == "fast"   goto :fast_mode_entry_point
 
 rem Jump straight to our report if we use the “report” parameter:
@@ -90,6 +91,7 @@ rem Count the file types:
         echo.
         set dir=%_CWD
         set remake=0
+        set rebuild_karaoke_paths=0
         if   not   exist    %transcribeable_filelist% (set remake=1 %+ goto remake)
         if   not   exist  %untranscribeable_filelist% (set remake=1 %+ goto remake)
         if   not   exist              %full_filelist% (set remake=1 %+ goto remake)
@@ -97,6 +99,7 @@ rem Count the file types:
         :remake
         if "%1"=="quick" .or. "%1"=="fast" goto :go_here_from_if_at_64
                 iff "1" == "%remake%" then
+                        set rebuild_karaoke_paths=1
                         rem make main filelist of all audio files:
                                 echos %ansi_color_important%%blink_on%%star2% %blink_off%Making %italics_on%master%italics_off% filelist%@RANDFG_SOFT[]... 
                                                           if "%1" != "quick" .and. "%1" != "fast"  ((dir /b /s /[!%AI_TRASH_FILES%]                   %filemask_audio%  >:u8%full_filelist%)) %+ echos %@RANDFG_SOFT[]...
@@ -124,18 +127,21 @@ rem Count the file types:
                                 if isdir   c:\soulseek    ((dir /b /s /[!%AI_TRASH_FILES% readme*.* *tablature*.txt *tabulature*.txt filelist*.* normalization-report*.* shn.txt dirlist*.txt delme*.* *lyrics*.txt *discography*.txt meaning*songmeaning*.txt dir.txt \lyrics\*.txt \lists*\*.txt foobar*.txt "amg review.txt" names.txt tree.txt "* - README.txt" track_*.txt "dir (?).txt" bridge-??.txt  "lyrics - *.txt"]      c:\soulseek\*.txt >>:u8%text_filelist)) %+ echos %@RANDFG_SOFT[]...
                                 echo %mover%%@COMMA[%@EXECSTR[type %text_filelist% | wc -l]] %faint_on%files%faint_off%
 
-                        rem Make transcribed filelist:
-                                echos %ansi_color_important%%blink_on%%star2% %blink_off%Making %italics_on%transcribed%italics_off% filelist%@RANDFG_SOFT[]... %ansi_color_normal%
-                                                          ((dir /b /s /[!%AI_TRASH_FILES%]                  *.srt;*.lrc | trimext | uniq)  >:u8%transcription_filelist) %+ echos %@RANDFG_SOFT[]...
-                                if defined incoming_music ((dir /b /s /[!%AI_TRASH_FILES%] %incoming_music%\*.srt;*.lrc | trimext | uniq) >>:u8%transcription_filelist) %+ echos %@RANDFG_SOFT[]...
-                                if isdir   c:\soulseek    ((dir /b /s /[!%AI_TRASH_FILES%]      c:\soulseek\*.srt;*.lrc | trimext | uniq) >>:u8%transcription_filelist) %+ echos %@RANDFG_SOFT[]...
-                                echo %mover%%@COMMA[%@EXECSTR[type %transcription_filelist% | wc -l]] %faint_on%sidecar candidates%faint_off%
-
                         rem Cosmetics
                                 echo %mover%%@ANSI_MOVE_TO_COL[1]%ANSI_ERASE_TO_EOL%%@ANSI_MOVE_UP[1]
                                 repeat 2 echo.
                 endiff
         :go_here_from_if_at_64
+
+        rem Store full paths so punctuation before the final extension survives.
+        if not exist "%transcription_filelist%" set rebuild_karaoke_paths=1
+        iff "%rebuild_karaoke_paths%" == "1" then
+                echos %ansi_color_important%%blink_on%%star2% %blink_off%Making %italics_on%transcribed%italics_off% filelist%@RANDFG_SOFT[]... %ansi_color_normal%
+                                          ((dir /b /s /[!%AI_TRASH_FILES%]                  *.srt;*.lrc)  >:u8%transcription_filelist) %+ echos %@RANDFG_SOFT[]...
+                if defined incoming_music ((dir /b /s /[!%AI_TRASH_FILES%] %incoming_music%\*.srt;*.lrc) >>:u8%transcription_filelist) %+ echos %@RANDFG_SOFT[]...
+                if isdir   c:\soulseek    ((dir /b /s /[!%AI_TRASH_FILES%]      c:\soulseek\*.srt;*.lrc) >>:u8%transcription_filelist) %+ echos %@RANDFG_SOFT[]...
+                echo %mover%%@COMMA[%@EXECSTR[type %transcription_filelist% | wc -l]] %faint_on%sidecar candidates%faint_off%
+        endiff
 
 
 rem Validate environment for what we need to finish:
@@ -147,9 +153,9 @@ rem Validate environment for what we need to finish:
 
 rem Count only sidecars that match entries in the transcribeable audio list.
         unset /q *count*
-        set sidecar_counts=%@EXECSTR[python.exe "C:\BAT\count-eligible-audio-sidecars.py" "%transcribeable_filelist%" "%text_filelist%" "%transcription_filelist%"]
-        iff 0 == %@REGEX["^[0-9]+ [0-9]+ [0-9]+$","%sidecar_counts%"] then
-                call warning_soft "Could not count sidecars for transcribeable audio. Check the file lists and Python output above."
+        set sidecar_counts=%@EXECSTR[C:\Windows\py.exe -3 -I "C:\BAT\count-eligible-audio-sidecars.py" "%transcribeable_filelist%" "%text_filelist%" "%transcription_filelist%" --full-paths]
+        iff 0 == %@REGEX["^[0-9]+ [0-9]+ [0-9]+$",%sidecar_counts%] then
+                call warning_soft "Expected three sidecar counts from Python. Received [%sidecar_counts%]."
                 goto :END
         endiff
         set TRANSCRIBEABLE_AUDIO_COUNT=%@WORD[0,%sidecar_counts%]

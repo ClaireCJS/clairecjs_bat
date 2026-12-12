@@ -4,6 +4,26 @@
 
 Documentation maintenance: keep `album_art_downloader.md` beside the main script and synchronize the same content to `C:\BAT\docs\album_art_downloader.md` on every documentation update. Keep both Markdown copies synchronized in the repository too. Before replacing an existing copy, create and verify the required timestamped sibling backup. Program releases continue to increment by one and retain a descriptive versioned `.py` snapshot.
 
+## Default Sixel in TCC (v48)
+
+With the default `--chafa-format auto`, the downloader chooses audit-style Sixel when it detects TCC attached to the same interactive console, even if Windows Terminal's environment marker is missing. Use `--chafa-format symbols` or `AUDIT_MUSIC_ART_PREVIEW=ansi` if that session cannot display Sixel. Explicit command-line choices take precedence; redirected output does not receive Sixel bytes.
+
+To review staged files directly from the same terminal, without running a scan, pass one or more paths with `--preview-image`:
+
+```powershell
+album_art_downloader.py --no-bootstrap --preview-image cover.jpg back.jpg cd.jpg
+```
+
+Each image renders before its own approval prompt. Type `y` to approve the preview, Enter/`n` to decline, or `q` to stop. Preview decisions are printed only: they don't save images, tags, logs or decisions to the collection, and they don't make artwork lookups. Normal download review and approval still work as before.
+
+## Audit-quality console previews (v47)
+
+Artwork review uses the same renderer source as the active `audit_music_batch` launcher, frozen from v213 for this release. It prefers the installed ClaireCJS renderer, uses the live terminal viewport and audit's high-quality Chafa settings, and sends Sixel directly to a capable console. Other terminals use full-color ANSI symbols; the renderer can fall back to built-in rendering if Chafa fails. Approval is still per image in parallel mode.
+
+The standalone downloader includes a SHA-256-checked copy. If no compatible shared module is installed, it unpacks that copy without a download beneath `%LOCALAPPDATA%\album_art_downloader\runtime\artwork-preview\` (or under `--bootstrap-dir`). The hash-named directory keeps releases separate and avoids overwriting older fallback copies. If the runtime is read-only, it uses the same bundled copy in memory. This does not require importing the audit application.
+
+For every downloader release, run `py -3 -B build_album_art_renderer.py` in the checkout before testing or making the versioned snapshot. The builder reads `C:\BAT\audit_music_batch\audit_music_batch.py` by default, refreshes the shared leaf and embeds those exact bytes. Run it with `--check` to detect drift without writing, then sync the leaf to `C:\clairecjs_utils` and `C:\BAT\clairecjs_utils`. `--audit-source` can point at a different audit build when preparing a release.
+
 ## Parallel search for one pressing (v46)
 
 Use `--parallel-artwork` to compare artwork sources for one MusicBrainz release at a time. For example, run this from an album folder (omit `--dry-run` to fetch the images and review them):
@@ -278,7 +298,7 @@ Keep image? [Y/n/o=open source/skip-album/retry/stop]:
 - `retry`: try the next MusicBrainz release and discard approvals from this release. If smart search shortened the list, exhausting it triggers the remaining searches first. If there is still no next candidate, the folder is reported as skipped without writing those images.
 - `stop` or `S`: keep the current image, then stop asking for the rest of the run.
 
-The review controls are `--chafa-command`, `--chafa-size`, `--chafa-format`, and `--chafa-clear` / `--no-chafa-clear`.
+The review controls are `--chafa-command`, `--chafa-size` (default `auto`; a value like `80x30` caps the preview), `--chafa-format auto|symbols|sixels`, and `--chafa-clear` / `--no-chafa-clear` (default: keep the previous preview and labels visible). Auto mode honors the audit renderer's `AUDIT_MUSIC_ART_PREVIEW` override. Redirected output never receives a Sixel raster.
 
 ## Logging and audit
 
