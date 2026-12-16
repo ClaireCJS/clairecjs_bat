@@ -7,6 +7,26 @@ conversation links in AppData, and reports new items. Run it once with
 `fetlife_inbox_monitor.py --interval 300`. It never sends, deletes, marks, or
 replies to messages.
 
+Version 0.13.16 adds F=FetLife and C=Clips4Sale to the resume menu. A, F,
+and C ask for random, newest, oldest, highest-error-rate, or lowest-error-rate
+order before reserving jobs. Unknown error rates sort last.
+
+Version 0.13.15 also splits directly adjoining URLs at `http://` or `https://`
+when multiple URLs are pasted into a `--later` command without spaces.
+
+Version 0.13.14 accepts multiple URLs after `--later` (or any enqueue alias),
+including pasted non-breaking-space separators. Duplicate scopes within the
+same command are skipped; all URLs are validated before jobs are added.
+
+Version 0.13.13 checks the account's saved FetLife images for byte-identical
+duplicates at the end of a job, reports matches, and preserves all files.
+
+Version 0.13.12 checks direct response lengths when available and occasionally
+uses a longer muted video viewing interval, capped at the video's duration.
+
+Version 0.13.11 retries HTTP 416 range failures as full downloads while preserving
+the previous partial file. It also prints running job success/error/skip counts.
+
 Version 0.13.10 waits briefly and retries the requested URL once after an
 apparent login redirect, prompting only if the login page persists.
 

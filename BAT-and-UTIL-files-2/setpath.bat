@@ -36,6 +36,7 @@ rem DOCUMENTATION:
                 :osub AddFolderToPathEndOnlyIfItExists  c:\perl\perl\bin
                 gosub AddFolderToPathBegOnlyIfItExists  c:\perl\perl\site\bin
                 :osub AddFolderToPathEndOnlyIfItExists  c:\perl\perl\site\bin
+                gosub AddFolderToPathEndOnlyIfItExists  %LocalAppData%\Python\pythoncore-3.14-64\Scripts
 		gosub AddFolderToPathEndOnlyIfItExists  c:\python23
 		gosub AddFolderToPathEndOnlyIfItExists  c:\python
         rem Unixy stuff                

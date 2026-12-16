@@ -265,6 +265,18 @@ def display_comparison(texts, files, plain, hide_identical, blink_all_difference
         return
     from txt_comparator_dividers import print_divider
     print_divider()
+    subtitle_inputs = [Path(path).suffix.lower() in ('.srt', '.vtt') for path in files]
+    if len(files) == 2 and subtitle_inputs.count(True) == 1:
+        from txt_comparator_reconcile import subtitle_order_reference
+
+        subtitle = subtitle_inputs.index(True)
+        reference = 1 - subtitle
+        ordered, swaps = subtitle_order_reference(texts[reference], texts[subtitle])
+        if swaps:
+            lines = ', '.join(f'{a} ↔ {b}' for a, b in swaps)
+            print(f'Paired swapped lines in subtitle order ({num_label(reference)} lines {lines}).')
+            texts = list(texts)
+            texts[reference] = ordered
     rows = align_files([tokenize(text) for text in texts])
     blinking = blink_variants(rows)
     if blink_all_differences:

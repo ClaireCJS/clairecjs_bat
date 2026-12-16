@@ -247,6 +247,7 @@ REM values set from parameters:
         setdos /x0
         set ELRC_FILE=%SONGDIR%%SONGBASE%.elrc
         set  LRC_FILE=%SONGDIR%%SONGBASE%.lrc
+        unset /q CSFF_SKIP_IF_DONE CSFF_COMPLETED_SIDECAR CSFF_LAUNCH_LOCK_VERIFIED
         set  SRT_FILE=%SONGDIR%%SONGBASE%.srt
         set  TXT_FILE=%SONGDIR%%SONGBASE%.txt
         set  JSN_FILE=%SONGDIR%%SONGBASE%.json
@@ -267,13 +268,6 @@ rem BRANCH CONDITIONS: Only postprocess files, or only make the LRC, if we’ve 
         endiff
 
 
-REM Pre-run announce:
-        gosub divider
-        call  bigecho "%STAR% Creating karaoke for %left_quotes%%@ansi_rgb[170,170,244]%italics_on%%songfile%%italics_off%%ansi_color_normal%”"
-        gosub DisplayAudioDirectory
-        gosub DisplayAudioFilename "%SONGFILE%"
-
-
 REM Pre-run header:
         rem got 2 in a row so removed this 2024/12/11: gosub divider
         echos %ansi_color_unimportant%
@@ -281,8 +275,6 @@ REM Pre-run header:
         unset /q LYRIC_ATTEMPT_MADE
         unset /q OKAY_THAT_WE_HAVE_SRT_ALREADY
         unset /q ANSWER
-        if exist *collected_chunks*.wav (*del /q *collected_chunks*.wav)
-        if exist     *vad_original*.srt (*del /q     *vad_original*.srt)
         
 REM Cosmetics:
         rem Remove any leftover banners from previous runs, then
@@ -293,10 +285,6 @@ REM Cosmetics:
 
 
 :start_from_the_top
-
-REM Before we ask, check that we don’t have an LRC already:
-        gosub abort_if_lrc_file_exists
-
 
 REM Set flags and default values:
 
@@ -394,6 +382,20 @@ rem Process command line parameters:
                 goto /i process_for_mode_variants
         endiff    
         if "1" == "%CLEANUP%" (goto /i just_do_the_cleanup)
+
+        set CSFF_SKIP_IF_DONE=1
+        if "%FORCE_REGEN%" == "1" .or. "%PROMPT_ANALYSIS_ONLY%" == "1" .or. "%SRT_QUICK_LRC%" == "1" set CSFF_SKIP_IF_DONE=0
+        gosub check_for_completed_karaoke
+        if defined CSFF_COMPLETED_SIDECAR goto /i csff_skip_completed
+
+        if exist *collected_chunks*.wav (*del /q *collected_chunks*.wav)
+        if exist     *vad_original*.srt (*del /q     *vad_original*.srt)
+REM Pre-run announce:
+        gosub divider
+        call  bigecho "%STAR% Creating karaoke for %left_quotes%%@ansi_rgb[170,170,244]%italics_on%%songfile%%italics_off%%ansi_color_normal%”"
+        gosub DisplayAudioDirectory
+        gosub DisplayAudioFilename "%SONGFILE%"
+
 
         set MAKING_KARAOKE=1
 
@@ -1038,7 +1040,8 @@ rem Mandatory review of lyrics
 :AI_generation
 
 rem Before we ask, check that we don’t have an LRC already:
-        gosub abort_if_lrc_file_exists
+        gosub check_for_completed_karaoke
+        if defined CSFF_COMPLETED_SIDECAR goto /i csff_skip_completed
 
 rem DEBUG:
         @gosub divider
@@ -1057,6 +1060,7 @@ rem Only include the “--language” part of the prompt if %OUR_LANGUAGE% is se
 
 REM if a text file of the lyrics exists, we need to engineer our AI transcription prompt with it to get better results
         :reassemble_prompt
+        unset /q FINAL_LYRICS WHISPER_PROMPT CSFF_USED_BATCH_HINT
         rem 2023 version: set CLI_OPS=
         rem Not adding txt to output_format in case there were hand-edited lyrics that we don’t want to overwrite already there
         rem CLI_OPS=--model large-v2 --output_dir "%OUTPUT_DIR%" --output_format srt --highlight_words True  --beep_off --check_files --sentence --standard       --max_line_width 99 --ff_mdx_kim2 --verbose True
@@ -1161,12 +1165,14 @@ REM if a text file of the lyrics exists, we need to engineer our AI transcriptio
         rem NOTE: We also have --batch_recursive - {automatically sets --output_dir} but you can’t prompt each file with individual lyrics that way
 
         if "1" == "%DEBUG_TRACE_CSFF%"    pause "did we get here 1088"
+        if not isfile "%TXT_FILE%" goto /i No_Text
+        if %@FILESIZE["%TXT_FILE%"] == 0 goto /i No_Text
         if "1" == "%AUTO_LYRIC_APPROVAL%" goto /i use_text
 
         rem DEBUG: echo    Sometimes lyrics aren’t getting integrated into the AI prompt for some reason, and it seems to be after somethingsomethingsomething⁉️⁉️⁉️⁉️
         rem DEBUG: echo    if not exist %TXT_FILE% .or. "1" == "%SKIP_TXTFILE_PROMPTING%" .or. ("1" == "%SOLELY_BY_AI%" .and. "1" != "%AUTO_LYRIC_APPROVAL%") goto /i endiff_no_text_1017  %+ pause
 
-        if not exist %TXT_FILE% .or. "1" == "%SKIP_TXTFILE_PROMPTING%" .or. ("1" == "%SOLELY_BY_AI%" .and. "1" != "%AUTO_LYRIC_APPROVAL%") goto /i endiff_no_text_1017
+        if "1" == "%SKIP_TXTFILE_PROMPTING%" .or. ("1" == "%SOLELY_BY_AI%" .and. "1" != "%AUTO_LYRIC_APPROVAL%") goto /i endiff_no_text_1017
                 :reassemble_prompt_lyrics
                 :use_text
 
@@ -1235,7 +1241,7 @@ REM if a text file of the lyrics exists, we need to engineer our AI transcriptio
 
                 rem Add the lyrics to our existing whisper prompt:
                         *setdos /x-5
-                        set WHISPER_PROMPT=--initial_prompt "%FINAL_LYRICS%"
+                        if defined FINAL_LYRICS set WHISPER_PROMPT=--initial_prompt "%FINAL_LYRICS%"
                         setdos /x0
                         if "1" == "%DEBUG_TRACE_CSFF%" pause "we are here: 1159"
 
@@ -1243,15 +1249,30 @@ REM if a text file of the lyrics exists, we need to engineer our AI transcriptio
                         set WHISPER_PROMPT_ADVICE_NOTE_TO_SELF______________________________=*********** FOR RECURSIVE: do %%whisper_prompt%% but instead of the filename do --batch_recursive *.mp3
 
                 rem Preface our whisper prompt with our hard-coded default command line options from above:
-                        *setdos /x-5
-                        set CLI_OPS=%CLI_OPS% %WHISPER_PROMPT%
-                        setdos /x0
+
                         if "1" == "%DEBUG_TRACE_CSFF%" pause "we are here: 1168"
 
                 setdos /x0
         if "1" == "%DEBUG_TRACE_CSFF%" pause "we are here: 1168"
         :endiff_no_text_1017
         :No_Text
+        rem A tab can supply vocabulary for clips without a usable song lyric prompt.
+        iff not defined WHISPER_PROMPT then
+                set CSFF_CONTEXT=%@EXECSTR[C:\Windows\py.exe -3 -I "C:\BAT\whisper-fallback-context.py"]
+                iff defined CSFF_CONTEXT then
+                        *setdos /x-5
+                        set WHISPER_PROMPT=--initial_prompt "%CSFF_CONTEXT%"
+                        echo Using fallback context: "%CSFF_CONTEXT%"
+                        setdos /x0
+                        set CSFF_USED_BATCH_HINT=1
+                endiff
+                unset /q CSFF_CONTEXT
+        endiff
+        iff defined WHISPER_PROMPT then
+                *setdos /x-5
+                set CLI_OPS=%CLI_OPS% %WHISPER_PROMPT%
+                setdos /x0
+        endiff
         rem if "1" == "%goto_end%" goto /i END
         if "1" == "%come_back_to_1504%" (unset /q come_back_to_1504 %+ goto /i come_back_to_1504)
 
@@ -1373,17 +1394,8 @@ rem Ask if we should proceed:
         :proceed_prompt
 
 
-        rem Before we ask, check that we don’t have an LRC already:
-                gosub abort_if_lrc_file_exists
-
-        rem Before we ask, check that the target doesn’t exist yet:
-                iff exist "%SRT_FILE%" then 
-                        gosub say_if_exists SRT_FILE
-                        call warning "Aborting because the %bold_on%%italics_on%SRT_FILE%italics_off%%bold_off% already exists: %italics_on%%faint_on%%SRT_FILE%%faint_off%%italics_off%"
-                else
-                        rem call debug "SRT file does not exist" 
-                endiff
-
+        gosub check_for_completed_karaoke
+        if defined CSFF_COMPLETED_SIDECAR goto /i csff_skip_completed
 
         unset /q answer stored_answer
         @call AskYn "Do the transcription%ADDITIONAL_OPTIONS_TEXT%" yes %PROCEED_WITH_AI_CONSIDERATION_TIME% %ADDITIONAL_OPTIONS_LETTERS% %ADDITIONAL_OPTIONS_MEANINGS%
@@ -1705,6 +1717,7 @@ rem We have to then READ the lockfile for it’s process
                 call less_important "This is another process’s lockfile"
                 goto /i concurrency_checks
         else
+                set CSFF_LAUNCH_LOCK_VERIFIED=1
                 if "1" == "%DEBUG_LOCKFILE%" call less_important "This is our lockfile"
         endiff
 
@@ -1785,6 +1798,8 @@ call debug "not unsetting karaoke_edit_already_asked, karaoke_approval_asked, PR
 
 
 rem ACTUALLY DO IT!!!:
+        gosub check_for_completed_karaoke
+        if defined CSFF_COMPLETED_SIDECAR goto /i csff_skip_completed
                %LAST_WHISPER_COMMAND% |:u8 copy-move-post whisper -t"%OUR_LOGFILE%"  
 
 rem Title the window that we are done:
@@ -2075,7 +2090,7 @@ rem Preliminary success SRT-generation message:
         @call success "%blink_on%Karaoke created%blink_off% at: %blink_on%%italics_on%%emphasis%%SRT_FILE%%deemphasis%%ANSI_RESET%" 
         title %check% %BASE_TITLE_TEXT% generated successfully! %check% 
         iff "%SOLELY_BY_AI%" == "1" then
-                call warning_soft "%double_underline_on%%italics_on%ONLY%italics_off%%double_underline_off% AI was used. Lyrics were %underline_on%%italics_on%not%italics_off%%underline_off% used for transcription prompting." silent
+                if not defined CSFF_USED_BATCH_HINT call warning_soft "%double_underline_on%%italics_on%ONLY%italics_off%%double_underline_off% AI was used. Lyrics were %underline_on%%italics_on%not%italics_off%%underline_off% used for transcription prompting." silent
                 set JUST_GENERATED_LYRICS=1
         endiff
 
@@ -2207,12 +2222,13 @@ rem Full-endeavor success message:
         @call  bigecho "%check%%check%%check% File %faint_on%%ansi_color_green%“%bold_off%%italics_on%%@NAME[%SRT_FILE%].%@EXT[%SRT_FILE%]%italics_off%”%faint_off% %ansi_color_bright_green%generated successfully!%ansi_color_normal% %check%%check%%check%%party_popper%%emoji_birthday_cake%" 
         set SUCCESSFUL_GENERATION=1
         echos %TAB%%TAB%%TAB%%TAB%%ansi_color_less_important%%star2% %italics_on%``
-        iff "1" == "%SOLELY_BY_AI%" then
-                echos %italics_on%NOT%italics_off% u``
+        iff defined CSFF_USED_BATCH_HINT then
+                echo Using fallback context%italics_off%%ansi_color_normal%
+        elseiff defined WHISPER_PROMPT then
+                echo Using a lyric prompt%italics_off%%ansi_color_normal%
         else
-                echos U
+                echo Transcribed without an initial prompt%italics_off%%ansi_color_normal%
         endiff
-        echo sing%italics_off% a lyric prompt%faint_off%%ansi_color_normal%
         echo %TAB%%TAB%%TAB%%TAB%%ansi_color_less_important%%star2% in dir: %faint_on%%italics_on%%[_CWP]%italics_off%%faint_off%%ansi_color_normal%
         @gosub divider
 
@@ -2430,7 +2446,7 @@ rem Full-endeavor success message:
                 set MSG=%CHECK% %SRT_FILE% generated successfully! %check%      
                 title %MSG%
                 echo %ansi_color_success%%star% %msg%%ansi_color_normal%
-                if "%SOLELY_BY_AI%" == "1" (call warning "ONLY AI WAS USED. Lyrics were not used for prompting")
+                if not defined CSFF_USED_BATCH_HINT .and. "%SOLELY_BY_AI%" == "1" (call warning "ONLY AI WAS USED. Lyrics were not used for prompting")
 
         rem If we deleted/unapproved our karaoke, we should end up here:
                 :skip_asking_to_edit_karaoke_file
@@ -2443,19 +2459,17 @@ rem ━━━━━━━━━━━━━━━━━━━━━━━━━�
 goto /i skip_subroutines
 
 
-        :abort_if_lrc_file_exists []
-                iff exist "%LRC_FILE%" then 
-                        rem gosub say_if_exists LRC_FILE
-                        call warning "%bold_on%LRC file%bold_off% %italics_on%already%italics_off% exists: %italics_off%%faint_on%%LRC_FILE%%faint_off%%italics_off%"
-                        call AskYN   "Abort, or continue" yes 10 C C:continue
-                        if "Y" != "%ANSWER%" return
-                        call bigecho "%BANG%%BANG%%BANG% Aborted!%BANG%%BANG%%BANG%  %faint_on%(LRC file exists now)%faint_off%"
-                        gosub divider
-                        exit /b
-                        goto :aborted_because_lrc_already_exists
-                else
-                        rem call debug "SRT file does not exist"  silent
-                endiff
+        :check_for_completed_karaoke
+                unset /q CSFF_COMPLETED_SIDECAR
+                if "%CSFF_SKIP_IF_DONE%" != "1" return
+                for %csff_ext in (srt lrc) do (
+                        iff isfile "%SONGDIR%%SONGBASE%.%csff_ext%" then
+                                iff %@FILESIZE["%SONGDIR%%SONGBASE%.%csff_ext%"] gt 0 then
+                                        set CSFF_COMPLETED_SIDECAR=%csff_ext%
+                                        leavefor
+                                endiff
+                        endiff
+                )
         return
         :ask_about_instrumental [opt opt2 opt3]
                 gosub "%BAT%\get-lyrics-for-file.btm" ask_about_instrumental %opt% %opt2% %opt3%
@@ -3270,6 +3284,21 @@ goto /i skip_subroutines
 
 
 
+:csff_skip_completed
+        echo Skipping transcription (karaoke already exists): "%SONGDIR%%SONGBASE%.%CSFF_COMPLETED_SIDECAR%"
+        iff "%CSFF_LAUNCH_LOCK_VERIFIED%" == "1" then
+                iff isfile "%TRANSCRIBER_LOCK_FILE%" then
+                        unset /q lockfile_pid
+                        gosub lockfile_read_lockfile_values
+                        if "%lockfile_pid%" == "%_PID%" gosub lockfile_delete_transcriber_lock_file
+                endiff
+                call status-bar unlock
+        endiff
+        option //UnicodeOutput=%UnicodeOutputDefault%
+        on break cancel
+        timer /5 off >nul
+        goto /i The_Very_END
+
 :skip_subroutines
 
 rem ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -3342,6 +3371,7 @@ rem ━━━━━━━━━━━━━━━━━━━━━━━━━�
                 if "" != "%OVERRIDE_LANGUAGE%"       (call warning "%ITALICS_ON%％OVERRIDE_LANGUAGE％%ZZZ%%italics_off% is still set (value=“%OVERRIDE_LANGUAGE%”)"      big %+ sleep 3)
 
 :Unset_Variables
+        unset /q CSFF_SKIP_IF_DONE CSFF_COMPLETED_SIDECAR CSFF_LAUNCH_LOCK_VERIFIED
         rem The big list of vars to unset:
                 unset /q failure_ads_result PROMPT_CONSIDERATION_TIME PROMPT_EDIT_CONSIDERATION_TIME JUST_APPROVED_LYRICLESSNESS goto_forcing_ai_generation LYRICS_SHOULD_BE_CONSIDERED_ACCEPTIBLE ABANDONED_SEARCH LYRICLESSNESS_STATUS AUTO_LYRIC_APPROVAL        ALREADY_HAND_EDITED FORCE_AI_ENCODE_FROM_LYRIC_GET JUST_RENAMED_TO_INSTRUMENTAL  goto_end abort_karaoke_kreation MAYBE_SRT* karaoke_status audio_file input_file postprocessed_lyrics LAUNCHING_AI_DISPLAYED WAITING_ON_LOCKFILE_ROW WAITING_ON_LOCKFILE_COL WAITING_FOR_COMPL_ROW WAITING_FOR_COMPL_COL  ALREADY_ASKED_TO_DELETE_LOCKEFILE SONG_PROBED_VIA_CALL_FROM_CREATE_SRT LOCKFILE_NOT_FOR_THIS_PROCESS_MENTIONED JUST_CONVERTED_SRT_TO_TEXT JUST_CONVERTED_LRC_TO_TEXT LYRICS_ACCEPTABLE OKAY_THAT_WE_HAVE_SRT_ALREADY UNFORTUNATELY_WE_COULD_NOT_CREATE_SAID JUST_RENAMED PROBED_OR_REFUSED_ALREADY_709 
                 rem DEBUG: call debug "CREATE_SRT_PARENT_BAT2=“%CREATE_SRT_PARENT_BAT%”"  silent
