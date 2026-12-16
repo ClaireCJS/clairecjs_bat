@@ -380,7 +380,7 @@ def video_duration(path: Path, ffprobe: str):
         return None
 
 
-def watch_video(page, path: Path, panel, ffprobe: str):
+def watch_video(page, path: Path, panel, ffprobe: str, *, long_watch: bool = False):
     """Seek and play a random share of the saved video's duration, always muted."""
     duration = video_duration(path, ffprobe)
     if not duration:
@@ -394,7 +394,13 @@ def watch_video(page, path: Path, panel, ffprobe: str):
         share = random.uniform(0.04, 0.11)
         if random.random() < 0.12:
             share = random.uniform(0.02, 0.04) if random.random() < 0.5 else random.uniform(0.11, 0.16)
-        remaining = duration * share
+        if long_watch:
+            requested = random.uniform(180, 900) if random.randrange(8) == 0 else random.uniform(120, 240)
+            remaining = min(duration, requested)
+            share = remaining / duration
+        else:
+            remaining = duration * share
+        watch_total = remaining
         watched = 0.0
         panel.log(f"🔇 Watching muted video for {remaining:.1f}s ({share:.1%} of {duration:.1f}s).")
         while remaining > 0:
@@ -403,7 +409,7 @@ def watch_video(page, path: Path, panel, ffprobe: str):
             video.evaluate("(v, position) => { v.muted = true; v.defaultMuted = true; v.volume = 0; v.currentTime = position; const playing = v.play(); if (playing?.catch) playing.catch(() => {}); }", position)
             try:
                 panel.wait(segment, pump=page.wait_for_timeout,
-                           label=f"🔇 muted watch {watched + segment:.1f}/{duration * share:.1f}s • seek {position:.1f}s",
+                           label=f"🔇 muted watch {watched + segment:.1f}/{watch_total:.1f}s • seek {position:.1f}s",
                            title="FetLife Downloader")
             finally:
                 video.evaluate("v => { v.muted = true; v.volume = 0; v.pause(); }")
@@ -574,6 +580,14 @@ def download_media(context, media_urls, kind, user, item_id, details, folder, pa
                     os.fsync(stream.fileno())
                 if size == 0:
                     raise RuntimeError("empty response")
+                expected = response.headers.get("Content-Length")
+                if expected and not response.headers.get("Content-Encoding"):
+                    try:
+                        expected_size = int(expected)
+                    except ValueError:
+                        expected_size = None
+                    if expected_size is not None and size != expected_size:
+                        raise RuntimeError(f"Incomplete response: received {size:,} of {expected_size:,} bytes; partial preserved at {part}")
                 if kind == "pictures" and digest.hexdigest() in (reject_hashes or set()):
                     from send2trash import send2trash
                     send2trash(str(part))
@@ -612,6 +626,7 @@ def process_kind(page, context, owner, owners, user, kind, links, folder, histor
     remaining = set(pending)
     panel.set_total(len(pending), f"{kind.title()} • {user}")
     done = errors = 0
+    videos_until_long_watch = random.randint(10, 20)
     while remaining:
         current = random.choice(tuple(remaining))
         chain_length = random.randint(0, 15)
@@ -696,7 +711,11 @@ def process_kind(page, context, owner, owners, user, kind, links, folder, histor
                             except Exception as exc:
                                 panel.log(f"⚠️ Could not recycle old placeholder {stale.name}: {exc}")
                     if kind == "videos":
-                        watch_video(page, saved, panel, ffprobe)
+                        videos_until_long_watch -= 1
+                        long_watch = videos_until_long_watch <= 0
+                        if long_watch:
+                            videos_until_long_watch = random.randint(10, 20)
+                        watch_video(page, saved, panel, ffprobe, long_watch=long_watch)
                 except Exception as exc:
                     errors += 1
                     panel.log(f"⚠️ {kind} {key[1]}: {exc}")
@@ -718,6 +737,32 @@ def process_kind(page, context, owner, owners, user, kind, links, folder, histor
                 break
             current = nxt
     return done, errors
+
+
+def report_duplicate_images(folder, user, panel):
+    """Report byte-identical images belonging to this account without changing history."""
+    extensions = {'.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif'}
+    prefix = f'{user}@fetlife_'.casefold()
+    files = [path for path in folder.iterdir()
+             if path.is_file() and not path.is_symlink()
+             and path.name.casefold().startswith(prefix) and path.suffix.casefold() in extensions]
+    sizes = Counter(path.stat().st_size for path in files)
+    candidates = [path for path in files if sizes[path.stat().st_size] > 1]
+    groups = {}
+    panel.log(f'🔎 Checking {len(files)} account images for exact duplicates ({len(candidates)} same-size candidates).')
+    for index, path in enumerate(candidates, 1):
+        panel.transfer_progress(index, len(candidates), f'🖼️ Checking duplicate images {index}/{len(candidates)}')
+        try:
+            groups.setdefault(hash_file(path), []).append(path)
+        except OSError as exc:
+            panel.log(f'⚠️ Could not check {path.name}: {exc}')
+    duplicates = [paths for paths in groups.values() if len(paths) > 1]
+    for paths in duplicates:
+        panel.log(f'♻️ Exact duplicate image group ({len(paths)} files):')
+        for path in paths:
+            panel.log(f'   {path.name}')
+    panel.log(f'✅ Duplicate-image check finished: {len(duplicates)} exact duplicate groups. Files preserved.')
+    return duplicates
 
 
 def run(args, parent):
@@ -797,6 +842,7 @@ def run(args, parent):
                     index += 1
                 if not total_found:
                     raise RuntimeError("No picture or video links were found on this account; check the gallery URLs and browser login.")
+                report_duplicate_images(folder, user, panel)
                 panel.log(f"🌈 FetLife finished for {user}: {folder}")
                 return 1 if total_errors else 0
             finally:

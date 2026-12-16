@@ -48,7 +48,7 @@ FORBIDDEN_CATEGORIES = {
     "sounding", "farting", "belching", "scat", "feces", "faeces", "poo",
     "poop", "urine", "urination", "pee", "piss", "vomit", "vomiting",
 }
-VERSION = "0.13.10"
+VERSION = "0.13.16"
 _ORIGINAL_CONSOLE_TITLE: str | None = None
 
 
@@ -3380,7 +3380,8 @@ def download_media(session, media: Media, output: Path, stem: str, referer: str,
 
 def _download_media_one(session, media: Media, output: Path, stem: str, referer: str,
                         panel: ProgressPanel, *, video_category: str = "", ffmpeg: str = "ffmpeg",
-                        ffprobe: str = "ffprobe", pacer: DownloadPacer | None = None) -> Path:
+                        ffprobe: str = "ffprobe", pacer: DownloadPacer | None = None,
+                        fresh_after_416: bool = False) -> Path:
     # Stream in bounded chunks. Exclusive file creation prevents overwrite races.
     hinted_ext = Path(unquote(urlsplit(media.url).path)).suffix.lower()
     if hinted_ext == ".jpeg":
@@ -3388,13 +3389,18 @@ def _download_media_one(session, media: Media, output: Path, stem: str, referer:
     hinted_partial = (output / (stem + hinted_ext)).with_name(
         (output / (stem + hinted_ext)).name + ".part"
     ) if hinted_ext else None
-    resume_from = hinted_partial.stat().st_size if hinted_partial and hinted_partial.is_file() else 0
+    resume_from = hinted_partial.stat().st_size if not fresh_after_416 and hinted_partial and hinted_partial.is_file() else 0
     headers = {"Referer": referer}
     if resume_from:
         headers["Range"] = f"bytes={resume_from}-"
     if pacer is not None:
         pacer.shared_turn("media request")
     with session.get(media.url, headers=headers, stream=True, timeout=(20, 60)) as response:
+        if response.status_code == 416 and resume_from:
+            panel.log(f"🔁 HTTP 416 for a {resume_from:,}-byte partial; preserving it and retrying the full file.")
+            return _download_media_one(session, media, output, stem, referer, panel,
+                                       video_category=video_category, ffmpeg=ffmpeg, ffprobe=ffprobe,
+                                       pacer=pacer, fresh_after_416=True)
         if response.status_code in (401, 403, 429):
             raise SiteBlocked(f"Media returned HTTP {response.status_code}; stopping this run.")
         response.raise_for_status()
@@ -3403,6 +3409,8 @@ def _download_media_one(session, media: Media, output: Path, stem: str, referer:
         ext = file_extension(response.url, response.headers.get("Content-Type", ""))
         target = collision_path(output / (stem + ext))
         partial = target.with_name(target.name + ".part")
+        if fresh_after_416:
+            partial = collision_path(partial)
         if response.status_code == 206:
             content_range = response.headers.get("Content-Range", "")
             match = re.match(r"bytes\s+(\d+)-\d+/(\d+|\*)", content_range, re.I)
@@ -4838,7 +4846,7 @@ def job_menu_input(prompt: str) -> str:
                 characters.pop()
                 print('\b \b', end='', flush=True)
         elif key.isprintable():
-            if not characters and key.casefold() in {'p', 'a'}:
+            if not characters and key.casefold() in {'p', 'a', 'f', 'c'}:
                 print(key, flush=True)
                 return key.casefold()
             characters.append(key)
@@ -4851,6 +4859,42 @@ def choose_resumable_run(database: Path | None = None) -> list[dict] | None:
         result = _choose_resumable_run_once(database)
         if result != 'refresh':
             return result
+
+
+def order_bulk_jobs(rows, choice):
+    """Sort selected jobs; missing error-rate information always goes last."""
+    result = list(rows)
+    if choice == '1':
+        random.shuffle(result)
+    elif choice in {'2', '3'}:
+        result.sort(key=lambda row: str(row.get('started_at') or ''), reverse=choice == '2')
+    elif choice in {'4', '5'}:
+        def rate(row):
+            total = row.get('selected') or row.get('discovered')
+            errors = row.get('errors')
+            if not total or errors is None:
+                return (1, 0.0)
+            value = max(0.0, min(1.0, float(errors) / float(total)))
+            return (0, -value if choice == '4' else value)
+        result.sort(key=rate)
+    return result
+
+
+def choose_bulk_job_order(rows):
+    print('\n📋 Choose the order for selected jobs:')
+    print('  1. 🎲 Random')
+    print('  2. 🆕 Newest first (default)')
+    print('  3. 🕰️ Oldest first')
+    print('  4. 🔴 Highest error rate first')
+    print('  5. 🟢 Lowest error rate first')
+    print('  0. Cancel')
+    while True:
+        choice = job_menu_input('Order [1–5, Enter=2, 0=cancel]: ').strip()
+        if choice == '0':
+            return None
+        if choice in {'', '1', '2', '3', '4', '5'}:
+            return order_bulk_jobs(rows, choice or '2')
+        print('Choose 1–5, or 0 to cancel.')
 
 
 def _choose_resumable_run_once(database: Path | None = None):
@@ -4895,7 +4939,7 @@ def _choose_resumable_run_once(database: Path | None = None):
                   f"{errors} ({error_pct}%) error")
         print(f"     \x1b[94mURL: {row.get('listing_url')}\x1b[0m\n     \x1b[92mSave: {row.get('destination') or '(choose destination again)'}\x1b[0m")
     while True:
-        answer = job_menu_input("Resume which job? (number/range/list, A=all, P=prune, L/?/F5/Ctrl+R=list jobs, Enter=cancel): ").strip().casefold()
+        answer = job_menu_input("Resume which job? (number/range/list, A=all, F=FetLife, C=Clips4Sale, P=prune, L/?/F5/Ctrl+R=list jobs, Enter=cancel): ").strip().casefold()
         if answer in {'l', '?', '\x12', '\x1b[15~'}:
             return 'refresh'
         if answer == 'p':
@@ -4903,8 +4947,18 @@ def _choose_resumable_run_once(database: Path | None = None):
             return 'refresh'
         if not answer:
             return None
-        if answer in {"a", "all"}:
-            reserved = reserve_job_selection(rows)
+        if answer in {"a", "all", "f", "fetlife", "c", "clips4sale"}:
+            filtered = [row for row in rows if answer in {'a', 'all'} or
+                        (urlsplit(str(row.get('listing_url') or '')).hostname or '').casefold()
+                        in ({'fetlife.com', 'www.fetlife.com'} if answer in {'f', 'fetlife'}
+                            else {'clips4sale.com', 'www.clips4sale.com'})]
+            if not filtered:
+                print('No listed jobs match that selection.')
+                continue
+            ordered = choose_bulk_job_order(filtered)
+            if ordered is None:
+                continue
+            reserved = reserve_job_selection(ordered)
             if reserved:
                 return reserved
             print('All listed jobs are already running or queued. Press L to refresh.')
@@ -5386,6 +5440,8 @@ def run(args, output: Path, ffprobe: str) -> int:
                         entry["assets"] = [{"role": item["role"], "path": item["path"]}
                                             for item in completed]
                         panel.log(f"↩️ Already complete; skipped detail/media discovery for {clip.id}.")
+                        errors_so_far = sum(bool(item.get('errors')) for item in report['clips'])
+                        panel.log(f"📊 This job: {len(report['clips']) - errors_so_far} successful, {errors_so_far} with errors so far.")
                         panel.advance_total(representative=False)
                         continue
                     try:
@@ -5550,6 +5606,10 @@ def run(args, output: Path, ffprobe: str) -> int:
                         ledger.mark_clip_failed(clip, str(exc))
                         panel.log(f"⚠️ Clip error: {exc}")
                     finally:
+                        errors_so_far = sum(bool(item.get('errors')) for item in report['clips'])
+                        skipped_so_far = sum(item.get('skipped') == 'forbidden-category' for item in report['clips'])
+                        panel.log(f"📊 This job: {len(report['clips']) - errors_so_far - skipped_so_far} successful, "
+                                  f"{errors_so_far} with errors, {skipped_so_far} forbidden skips so far.")
                         panel.advance_total()
                     if controls.restart_requested.is_set():
                         report["restart_requested"] = True
@@ -5697,6 +5757,7 @@ def parser(config: dict | None = None) -> argparse.ArgumentParser:
                    dest="enqueue", action="store_true",
                    help="Add this URL to the durable job list without downloading it")
     p.add_argument("url", nargs="?", help="Clips4Sale listing/clip or FetLife member/gallery/item URL")
+    p.add_argument("extra_urls", nargs="*", metavar="URL", help="Additional URLs when using --later / --enqueue")
     p.add_argument("--output", type=Path, help="Add this destination to the mandatory numbered menu")
     p.add_argument("--confirmed-output", dest="confirmed_output", type=Path, help=argparse.SUPPRESS)
     p.add_argument("--retry-failures", "--rerun-failures", type=Path, metavar="REPORT_OR_DB",
@@ -5828,6 +5889,8 @@ def _main_impl(argv=None) -> int:
     config = load_config(create=False)
     p = parser(config)
     args = p.parse_args(argv)
+    if not args.enqueue and args.extra_urls:
+        p.error("Multiple URLs require --later / --enqueue.")
     config = load_config(create=True)
     configured_prefixes = config.get("category_prefixes")
     if isinstance(configured_prefixes, dict):
@@ -5880,18 +5943,43 @@ def _main_impl(argv=None) -> int:
         if not args.url:
             p.error("--enqueue requires a listing, clip, or FetLife URL")
         try:
-            if urlsplit(args.url).hostname in {"fetlife.com", "www.fetlife.com"}:
-                scope = ListingScope("fetlife:" + hashlib.sha256(args.url.encode()).hexdigest()[:24],
-                                     "studio", "fetlife", None, "")
-            else:
-                scope = listing_scope(args.url)
+            # Windows command shells may pass pasted non-breaking spaces as
+            # part of one argument rather than splitting the URLs.
+            urls = [url for argument in [args.url, *args.extra_urls]
+                    for word in argument.split()
+                    for url in re.split(r'(?=https?://)', word, flags=re.I) if url]
+            prepared = []
+            seen = set()
+            for url in urls:
+                parsed = urlsplit(url)
+                if parsed.scheme != 'https' or parsed.hostname not in {
+                    'fetlife.com', 'www.fetlife.com', 'clips4sale.com', 'www.clips4sale.com'
+                }:
+                    raise DownloadError(f'Unsupported or invalid HTTPS URL: {url}')
+                if parsed.hostname in {'fetlife.com', 'www.fetlife.com'}:
+                    from modes import fetlife
+                    fetlife.account_url_parts(url)
+                    identity = (parsed.path.rstrip('/') or '/').casefold()
+                    key = 'fetlife:' + hashlib.sha256(url.encode()).hexdigest()[:24]
+                    scope = ListingScope(key, 'studio', 'fetlife', None, '')
+                    dedup_key = 'fetlife:' + identity
+                else:
+                    scope = listing_scope(url)
+                    dedup_key = scope.key
+                if dedup_key in seen:
+                    print(terminal_text(f'↪️ Duplicate URL in this batch skipped: {url}'))
+                    continue
+                seen.add(dedup_key)
+                prepared.append((scope, url))
             destination = (args.output or DEFAULT_DESTINATION).expanduser().resolve()
             ledger = DownloadDatabase(PRIVATE_DATABASE_PATH)
             try:
-                run_id = ledger.enqueue_scope_run(scope, args.url, destination)
+                for scope, url in prepared:
+                    run_id = ledger.enqueue_scope_run(scope, url, destination)
+                    print(terminal_text(f"📌 Queued job {run_id[:12]} for later: {url}"))
             finally:
                 ledger.close()
-            print(terminal_text(f"📌 Queued job {run_id[:12]} for later: {args.url}"))
+            print(terminal_text(f"✅ Queued {len(prepared)} job(s)."))
             print(terminal_text(f"📁 Save folder when run: {destination}"))
             return 0
         except Exception as exc:

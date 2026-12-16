@@ -618,10 +618,10 @@ except ImportError:  # pragma: no cover
 import csv
 from datetime import datetime, timezone, timedelta
 # Set to 0 when the terminal cannot render DEC SIXEL graphics.
-PLAYER_BUILD_ID = '2026-12-10-v811-raw-srt-forward-context'
+PLAYER_BUILD_ID = '2026-12-15-v813-web-layout-scale'
 PROGRAM_TITLE                   = "PAFplayer"
-PROGRAM_VERSION = 'V811'
-PROGRAM_RELEASE_LABEL = 'V811'
+PROGRAM_VERSION = 'V813'
+PROGRAM_RELEASE_LABEL = 'V813'
 
 # A Discord webhook is a credential, not a setting.  Keep it out of JSON,
 # the registry, logs, browser state, and environment persistence.  Windows
@@ -20470,6 +20470,23 @@ def _lyrics_are_timed(entries: list[tuple[float, float | None, str]]) -> bool:
     return bool(timed)
 
 
+def _estimated_lyric_duration(text: str) -> float:
+    """Estimate how long an untimed lyric cue should remain visible.
+
+    LRC files often provide starts without ends.  A fixed 15-second hold makes
+    short final lines look stuck, while using the next cue alone makes long
+    instrumental gaps hold stale text.  Estimate from spoken-word density and
+    keep a bounded, readable interval.
+    """
+    words = re.findall(r"\S+", str(text))
+    if not words:
+        return 1.5
+    chars = len("".join(words))
+    # Roughly 2.2 words/sec, with a small allowance for punctuation and pauses.
+    estimate = 1.25 + (len(words) * 0.43) + (chars * 0.012)
+    return max(1.8, min(float(LYRIC_MAX_UNTIMED_SECONDS), estimate))
+
+
 def lyric_at(
     entries: list[tuple[float, float | None, str]],
     position: float,
@@ -20501,7 +20518,7 @@ def lyric_at(
         fade_start = min(explicit_end, start + LYRIC_MAX_UNTIMED_SECONDS)
         fade_end = fade_start + fade_seconds
     elif next_start is not None:
-        maximum_fade_start = start + LYRIC_MAX_UNTIMED_SECONDS
+        maximum_fade_start = start + _estimated_lyric_duration(text)
         if next_start > maximum_fade_start + fade_seconds:
             fade_start = maximum_fade_start
             fade_end = fade_start + fade_seconds
@@ -20510,7 +20527,7 @@ def lyric_at(
             fade_start = next_start
             fade_end = next_start + fade_seconds
     else:
-        fade_start = start + LYRIC_MAX_UNTIMED_SECONDS
+        fade_start = start + _estimated_lyric_duration(text)
         fade_end = fade_start + fade_seconds
     if position > fade_end:
         return None
@@ -20543,7 +20560,7 @@ def lyric_emphasis_progress_at(
         # words across a long instrumental gap: infer at most one second of
         # emphasis time per whitespace-delimited word, also respecting the next cue.
         word_count = max(1, len(re.findall(r"\S+", str(text))))
-        inferred_end = start + min(float(LYRIC_MAX_UNTIMED_SECONDS), float(word_count))
+        inferred_end = start + _estimated_lyric_duration(text)
         end = min(next_start, inferred_end) if next_start is not None and next_start > start else inferred_end
     duration = max(0.05, float(end) - float(start))
     return max(0.0, min(1.0, (position - float(start)) / duration))
@@ -20586,7 +20603,7 @@ def lyric_title_text_at(
     cue_end = min(
         explicit_end if explicit_end is not None else
         next_any_start if next_any_start is not None else
-        start + LYRIC_MAX_UNTIMED_SECONDS,
+        start + _estimated_lyric_duration(text),
         start + LYRIC_MAX_UNTIMED_SECONDS,
     )
 
@@ -20622,7 +20639,7 @@ def karaoke_title_timeline(entries: list[tuple[float, float | None, str]]) -> li
         for index, (start, end, _text) in enumerate(entries):
             boundaries.add(max(0.0, float(start)))
             if end is None:
-                end = entries[index + 1][0] if index + 1 < len(entries) else start + LYRIC_MAX_UNTIMED_SECONDS
+                end = entries[index + 1][0] if index + 1 < len(entries) else start + _estimated_lyric_duration(_text)
             boundaries.add(max(0.0, min(float(end), float(start) + LYRIC_MAX_UNTIMED_SECONDS)))
     else:
         boundaries.update(float(index) * 4.0 for index in range(len(entries)))
@@ -41458,7 +41475,7 @@ main{display:contents}
 h1{
   margin:.12em 0 .18em;
   padding:.12em .22em .16em;
-  font-size:clamp(2.6rem,6vw,4.8rem);
+  font-size:clamp(1.8rem,3.2vw,3.4rem);
   line-height:1.08;font-weight:800;letter-spacing:.005em;
   text-wrap:balance;overflow-wrap:break-word;word-break:normal;
   border:1px solid rgba(255,255,255,.22);border-radius:9px;
@@ -41476,7 +41493,7 @@ h1{
 #lyric{
   min-height:1.35em;
   margin:.28em 0 .18em;
-  font-size:clamp(2.6rem,6vw,4.8rem);
+  font-size:clamp(1.6rem,3vw,3rem);
   line-height:1.08;
   font-weight:700;
   letter-spacing:.01em;

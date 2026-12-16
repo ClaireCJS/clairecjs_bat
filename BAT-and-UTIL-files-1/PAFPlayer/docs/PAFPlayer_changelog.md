@@ -1,5 +1,15 @@
 # PAFPlayer changelog
 
+## V813 — December 15, 2026
+
+- Reduced the web player’s title and karaoke lyric scaling so the live interface stays compact and usable on wide screens instead of expanding into an oversized banner.
+- [Release notes](../releases/PAFPlayer_v813_web_layout_scale.md).
+
+## V812 — December 14, 2026
+
+- Untimed lyric cues now estimate their display duration from line length, then fade and expire instead of remaining stuck for the fixed maximum interval. The same estimate is used by console, title, browser timeline, and emphasis timing.
+- [Release notes](../releases/PAFPlayer_v812_untimed_lyric_expiry.md).
+
 ## V811 — December 10, 2026
 
 Keep one column of forward context in the raw SRT preview when the subtitle

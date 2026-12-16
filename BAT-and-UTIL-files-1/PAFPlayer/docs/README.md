@@ -1,7 +1,7 @@
 # PAFPlayer documentation
 
-Current release: **V811** with the signed Windows Lock Screen companion **V532**.
-[Release notes](../releases/PAFPlayer_v811_raw_srt_forward_context.md).
+Current release: **V813** with the signed Windows Lock Screen companion **V532**.
+[Release notes](../releases/PAFPlayer_v813_web_layout_scale.md).
 
 The raw SRT preview uses overlapping column windows when more columns exist
 than fit on screen. The active cue keeps one later column visible whenever one
