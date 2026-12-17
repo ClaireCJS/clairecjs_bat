@@ -7,6 +7,12 @@ conversation links in AppData, and reports new items. Run it once with
 `fetlife_inbox_monitor.py --interval 300`. It never sends, deletes, marks, or
 replies to messages.
 
+Version 0.13.17 saves FetLife downloads under `%PRN%\accounts` (or `%PRN1%`,
+then `M:\p\accounts`) in per-account folders, including batch resumes. On
+interactive startup it offers to move misplaced `@fetlife` media from known
+preview folders. Copies are hash-verified, existing names receive suffixes,
+and originals go to the Recycle Bin only after successful copying.
+
 Version 0.13.16 adds F=FetLife and C=Clips4Sale to the resume menu. A, F,
 and C ask for random, newest, oldest, highest-error-rate, or lowest-error-rate
 order before reserving jobs. Unknown error rates sort last.

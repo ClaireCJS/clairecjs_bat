@@ -152,10 +152,18 @@ def profile_gallery_urls(page, owner: str, profile_url: str):
             for kind in ("pictures", "videos")}
 
 
+def account_library_root():
+    for name in ('PRN', 'PRN1'):
+        value = os.environ.get(name, '').strip().strip('"')
+        if value:
+            return Path(os.path.expandvars(value)).expanduser() / 'accounts'
+    return Path(r'M:\p\accounts')
+
+
 def destination_for(user: str, requested: Path | None, input_fn=input):
     """Offer only existing account roots as defaults, then require a choice."""
     roots = []
-    env = os.environ.get("PRN1", "").strip()
+    env = (os.environ.get("PRN", "") or os.environ.get("PRN1", "")).strip()
     if env:
         p = Path(os.path.expandvars(env)).expanduser() / "accounts"
         if p.is_dir():
@@ -522,6 +530,73 @@ def record_history(path: Path, record: dict):
         os.fsync(stream.fileno())
 
 
+def review_misplaced_downloads(sources, history_path, input_fn=input):
+    """Offer to copy verified misplaced files to their account and recycle originals."""
+    root = account_library_root().expanduser().resolve()
+    candidates = []
+    seen = set()
+    for source in sources:
+        source = Path(source).expanduser()
+        if not source.is_dir() or source.is_symlink():
+            continue
+        for directory, subdirs, files in os.walk(source, followlinks=False):
+            base = Path(directory)
+            subdirs[:] = [name for name in subdirs if not (base / name).is_symlink()
+                         and not getattr((base / name), 'is_junction', lambda: False)()]
+            for name in files:
+                match = re.match(r'^(.+?)@fetlife_', name, re.I)
+                path = base / name
+                if (not match or path.is_symlink() or not path.is_file()
+                        or path.suffix.casefold() not in {'.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif', '.mp4', '.webm', '.mov', '.ogv'}):
+                    continue
+                user = match.group(1)
+                if user in {'.', '..'} or re.search(r'[\\/:*?"<>|]', user):
+                    continue
+                resolved = path.resolve()
+                if resolved in seen or root in resolved.parents:
+                    continue
+                seen.add(resolved)
+                candidates.append((path, user))
+    if not candidates:
+        return 0
+    say(f'\n📦 Found {len(candidates)} FetLife file(s) in preview folders; destination: {root}')
+    if input_fn('Move these into their account folders? [y/N]: ').strip().casefold() not in {'y', 'yes'}:
+        say('↩️ Files left in place.')
+        return 0
+    from send2trash import send2trash
+    records = read_history(history_path)
+    moved = 0
+    for index, (source, user) in enumerate(candidates, 1):
+        try:
+            folder = root / f'{user}@fetlife'
+            folder.mkdir(parents=True, exist_ok=True)
+            target = folder / source.name
+            number = 1
+            while target.exists():
+                target = folder / f'{Path(source.name).stem} ({number}){source.suffix}'
+                number += 1
+            say(f'📦 [{index}/{len(candidates)}] Copying {source.name} → {folder}')
+            with source.open('rb') as reader, target.open('xb') as writer:
+                shutil.copyfileobj(reader, writer, 1024 * 1024)
+                writer.flush()
+                os.fsync(writer.fileno())
+            digest = hash_file(source)
+            if target.stat().st_size != source.stat().st_size or hash_file(target) != digest:
+                raise RuntimeError('Copy verification failed; both copies preserved')
+            for record in list(records.values()):
+                if (str(record.get('key', '')).casefold().startswith(user.casefold() + ':')
+                        and record.get('file') == source.name and record.get('sha256') == digest):
+                    updated = dict(record, file=target.name)
+                    record_history(history_path, updated)
+                    records[updated['key']] = updated
+            send2trash(str(source))
+            moved += 1
+        except Exception as exc:
+            say(f'⚠️ Could not move {source}: {exc}; any existing copies were preserved.')
+    say(f'✅ Moved {moved}/{len(candidates)} files; originals went to the Recycle Bin.')
+    return moved
+
+
 def choose_extension(content_type, url, kind):
     mime = content_type.partition(";")[0].strip().lower()
     ext = EXTENSIONS.get(mime)
@@ -799,9 +874,8 @@ def run(args, parent):
             user = (parent.safe_filename(vanity.group(1)) if vanity and vanity.group(1).casefold() != "users"
                     else username_from_page(page, owner, parent.safe_filename))
             gallery_urls = profile_gallery_urls(page, owner, profile_url)
-            folder = (args.confirmed_output.expanduser().resolve()
-                      if getattr(args, "confirmed_output", None)
-                      else destination_for(user, args.output))
+            # A batch's confirmed Clips4Sale folder is not a FetLife destination.
+            folder = account_library_root() / (parent.safe_filename(user) + '@fetlife')
             folder.mkdir(parents=True, exist_ok=True)
             history_path = parent.HISTORY_ROOT / "fetlife-downloads.jsonl"
             panel = parent.ProgressPanel()
