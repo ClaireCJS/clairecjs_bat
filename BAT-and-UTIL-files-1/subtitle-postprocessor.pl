@@ -219,6 +219,7 @@ if ($USE_WORDS_MODE) {                                                          
     foreach $_ (@fixed) {																			   # Read the file line by line
         chomp;                                                                                         # Remove the newline for safer processing
 		$tmpLine = &whisper_ai_postprocess($_,$LEAVE_CENSORSHIP,$REMOVE_PERIODS);
+		$tmpLine = normalize_clock_times($tmpLine);
         print $out  "$tmpLine\n";                                                                      # Print the modified line to the output file
     }																							 	   
 } else {                                                                                               # Default mode: blind period removal
@@ -230,6 +231,7 @@ if ($USE_WORDS_MODE) {                                                          
         chomp;                                                                                         # Remove the newline for safer processing
 		#maybe not anymore!: $tmpLine = &whisper_ai_postprocess($_,$LEAVE_CENSORSHIP,$REMOVE_PERIODS); # don’t do our special WhisperAI-specific processing!
 		$tmpLine = $_;
+		$tmpLine = normalize_clock_times($tmpLine);
         $tmpLine =~ s/\.\s*$//;                                                                        # Remove exactly one trailing period —— because these are the “invisible periods” we add to the end of each line of downloaded lyrics, which cause WhisperAI’s --sentence parameter to work properly [vs improperly if you don’t add the “invisible” periods to the end of each line]																									   # do nothing else!
         print $out "$tmpLine\n";                                                                       # Print the modified line to the output file
     }
@@ -237,6 +239,12 @@ if ($USE_WORDS_MODE) {                                                          
 
 close $out or die "Cannot finish processing subtitles: $!\n";
 replace_subtitle($filename, $document->{bytes}, subtitle_bytes($document, $processed));
+
+sub normalize_clock_times {
+	my ($text) = @_;
+	$text =~ s/(?<![\w.])(\d{1,2})\.(\d{2})(\s*[ap]\.?m\.?)(?!\w)/$1:$2$3/gi;
+	return $text;
+}
 
 sub read_bytes {
     my ($path) = @_;

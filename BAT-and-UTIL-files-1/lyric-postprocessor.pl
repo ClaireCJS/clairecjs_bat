@@ -207,6 +207,7 @@ while (my $raw = <$INPUT>) {
 	my $repeat_count = 1;
 
 	if ($SMART_QUOTE_CONVERT) {  $line = &replace_quotes_with_smart_quotes($line); }		# convert dumb quotes ("") to smart quotes (“”)
+	$line = normalize_clock_times($line);
 	if ($LYRICS_MODE) {
 		#pre-processing
 		$line =~ s/ +$//;					    #remove trailing spaces
@@ -430,6 +431,12 @@ sub extract_trailing_repeat_marker {
 	}
 
 	return ($original_line, 1);
+}
+
+sub normalize_clock_times {
+	my ($text) = @_;
+	$text =~ s/(?<![\w.])(\d{1,2})\.(\d{2})(\s*[ap]\.?m\.?)(?!\w)/$1:$2$3/gi;
+	return $text;
 }
 
 sub show_usage {

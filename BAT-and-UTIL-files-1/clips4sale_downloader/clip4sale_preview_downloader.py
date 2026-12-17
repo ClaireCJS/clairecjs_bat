@@ -48,7 +48,7 @@ FORBIDDEN_CATEGORIES = {
     "sounding", "farting", "belching", "scat", "feces", "faeces", "poo",
     "poop", "urine", "urination", "pee", "piss", "vomit", "vomiting",
 }
-VERSION = "0.13.16"
+VERSION = "0.13.17"
 _ORIGINAL_CONSOLE_TITLE: str | None = None
 
 
@@ -5904,6 +5904,21 @@ def _main_impl(argv=None) -> int:
     print(terminal_text(f"🌈 Clips4Sale preview downloader v{VERSION}"))
     print(terminal_text(f"⚙️ Portable config: {CONFIG_PATH}"))
     print(terminal_text(f"🔐 Portable history: {PRIVATE_DATABASE_PATH}"))
+    if _MAIN_DEPTH == 1 and sys.stdin.isatty() and not (args.doctor or args.kill_browsers or args.history is not None):
+        try:
+            from modes import fetlife
+            print(terminal_text('🔎 Checking known preview folders for misplaced FetLife downloads...'), flush=True)
+            sources = [DEFAULT_DESTINATION, Path(r'T:\new\p\clips4sale_previews')]
+            if PRIVATE_DATABASE_PATH.is_file():
+                connection = sqlite3.connect(PRIVATE_DATABASE_PATH.resolve().as_uri() + '?mode=ro', uri=True, timeout=2)
+                try:
+                    sources.extend(Path(row[0]) for row in connection.execute(
+                        "SELECT DISTINCT destination FROM run_history WHERE destination IS NOT NULL AND lower(destination) LIKE '%clips4sale_previews%'") if row[0])
+                finally:
+                    connection.close()
+            fetlife.review_misplaced_downloads(sources, HISTORY_ROOT / 'fetlife-downloads.jsonl')
+        except (OSError, sqlite3.Error, ImportError) as exc:
+            print(terminal_text(f'⚠️ FetLife file review skipped: {exc}'), file=sys.stderr)
     try:
         cleanup_parent = ((Path(args.profile_dir).expanduser().resolve().parent)
                           if args.profile_dir else DEFAULT_PROFILE_DIR.parent)

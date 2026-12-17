@@ -221,7 +221,7 @@ rem Start our processing of command line parameters with giving USAGE if no comm
         endiff
 
 rem Pre-Cleanup:
-        unset /q JUST_APPROVED_LYRICLESSNESS goto_forcing_ai_generation ABANDONED_SEARCH LYRICLESSNESS_STATUS FAILURE_ADS_RESULT LYRIC_APPROVAL LYRICS_APPROVAL LYRICLESSNESS_APPROVAL  MAYBE_SRT_1 MAYBE_SRT_2 WAITING_ON_LOCKFILE_ROW WAITING_ON_LOCKFILE_COL WAITING_FOR_COMPL_ROW WAITING_FOR_COMPL_COL LYRIC_STATUS our_lyrics* tmppromptfile file_title file_song just_renamed GOTO_END PROBED_OR_REFUSED_ALREADY_709 SUCCESSFUL_GENERATION AUDIO_FILE_LENGTH
+        unset /q JUST_APPROVED_LYRICLESSNESS goto_forcing_ai_generation ABANDONED_SEARCH LYRICLESSNESS_STATUS FAILURE_ADS_RESULT LYRIC_APPROVAL LYRICS_APPROVAL LYRICLESSNESS_APPROVAL LYRICS_EDITED_FOR_RETRY MAYBE_SRT_1 MAYBE_SRT_2 WAITING_ON_LOCKFILE_ROW WAITING_ON_LOCKFILE_COL WAITING_FOR_COMPL_ROW WAITING_FOR_COMPL_COL LYRIC_STATUS our_lyrics* tmppromptfile file_title file_song just_renamed GOTO_END PROBED_OR_REFUSED_ALREADY_709 SUCCESSFUL_GENERATION AUDIO_FILE_LENGTH
         rem DEBUG: pause "calling bat is “%CREATE_SRT_PARENT_BAT%”"
         rem 
         unset /q karaoke_approval_asked karaoke_edit_already_asked karaoke_edit_refused already_asked_about_*
@@ -2817,7 +2817,9 @@ goto /i skip_subroutines
                                                 call AskYN "Edit lyrics" no 0
                                                         iff "Y" == "%ANSWER%" then
                                                                 unset /q our_lyrics*
+                                                                if not exist "%txt_file%" echo. > "%txt_file%"
                                                                 gosub check_for_answer_of_E "%txt_file%" "%srt_file%" 
+                                                                set LYRICS_EDITED_FOR_RETRY=1
                                                         else
                                                                 echo %star2% Current lyrics are: %lq%%italics_on%%our_lyrics%%italics_on%%rq%
                                                                 rem  AskYN "Try again with unsetting the lyrics so there are no lyrics"   no   0
@@ -2830,8 +2832,12 @@ goto /i skip_subroutines
                                                 gosub check_for_answer_of_I "%@UNQUOTE["%INPUT_FILE%"]"
                                                 gosub check_for_answer_of_S "%@UNQUOTE["%INPUT_FILE%"]"
                                                 iff "Y" == "%ANSWER%" then
-                                                        echo %ansi_color_removal%%emoji_axe% Unsetting lyrics...%ansi_color_normal%
-                                                        unset our_lyrics*
+                                                        iff "1" != "%LYRICS_EDITED_FOR_RETRY%" then
+                                                                echo %ansi_color_removal%%emoji_axe% Unsetting lyrics...%ansi_color_normal%
+                                                                unset our_lyrics*
+                                                        else
+                                                                echo %ansi_color_success%%star% Keeping edited lyrics for the retry prompt.%ansi_color_normal%
+                                                        endiff
                                                         set goto_try_again=1
                                                 endiff
                                                 iff "N" == "%ANSWER%" then
