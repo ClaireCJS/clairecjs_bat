@@ -486,7 +486,10 @@ def print_line(line_buffer, r, g, b, additional_beginning_ansi=""):
         line = line.replace("* Log probability threshold is not"                      ,f"{FAINT_OFF}{spacer}{FAINT_ON}{COLOR_GREY}⭐ Log probability threshold is not"  ) + FAINT_OFF
         line = line.replace("* No speech threshold is met"                            ,f"{FAINT_OFF}{spacer}{FAINT_ON}{COLOR_GREY}⭐ No speech threshold is met")         + FAINT_OFF
         line = line.replace("Audio filtering finished in: "                           ,f"{FAINT_OFF}⏱  Audio filtering finished in: {ITALICS_ON}")
-        line = line.replace("Audio filtering is in progress"                          ,f"{FAINT_OFF}{MOVE_UP_1}🔊 {COLOR_BRIGHT_GREEN}Audio filtering is {ANSI_RESET}{ITALICS_ON}in progress{ITALICS_OFF}{COLOR_BRIGHT_GREEN}") + "\n"
+        # This status line can arrive while the cursor is on the terminal's last
+        # row.  Do not use reverse-index (ESC M) there: it can combine with a
+        # stale DEC double-height state and leave only half of the glyph visible.
+        line = line.replace("Audio filtering is in progress"                          ,f"{BIG_OFF}{FAINT_OFF}🔊 {COLOR_BRIGHT_GREEN}Audio filtering is {ANSI_RESET}{ITALICS_ON}in progress{ITALICS_OFF}{COLOR_BRIGHT_GREEN}") + "\n"
         line = line.replace("CUDA"                                                    ,f"{FAINT_OFF}{ITALICS_ON}CUDA{ITALICS_OFF}")
         line = line.replace("Estimating duration from bitrate"                        ,f"{FAINT_OFF}🤔 Estimating duration from bitrate {FAINT_ON}") + "\n"
         line = line.replace("invalid new backstep"                                    ,f"{FAINT_OFF}⚠ Invalid new backstep" + "\n")
@@ -522,7 +525,9 @@ def print_line(line_buffer, r, g, b, additional_beginning_ansi=""):
     for myline in lines_to_print:                                                                             #print our line, but do it double-height if we're supposed to
         if myline != '\n' and myline != '':
             if not double or not DOUBLE_LINES_ENABLED or not whisper_ai:
-                msg = myline
+                # External tools can leave DEC double-height mode enabled;
+                # explicitly return to normal height before every ordinary line.
+                msg = BIG_OFF + myline
                 set_cursor_column(0)
                 with output_mutex:
                     column_target = screen_columns - 5
@@ -543,7 +548,7 @@ def print_line(line_buffer, r, g, b, additional_beginning_ansi=""):
                 #2024/12/12 — not sure why we weren’t inserting additional-begining-ansi into the top-line... but this section had to be updated anyway because TCC v33 “fixes” the /G option on the copy command so that it outputs, which leaves screen destritus, so we have to  add ansi-clear-to-eol at the end of these 2 lines.. then we made them 1 line of code
                 with output_mutex:
                     set_cursor_column(0)
-                    sys.stdout.write(f'{CR}{MOVE_TO_COL_1}{BIG_TOP}\033[38;2;{r};{g};{b}m{additional_beginning_ansi}{myline}{ERASE_TO_EOL}{PRENEWLINE}\n{CR}{MOVE_TO_COL_1}{BIG_BOT}\033[38;2;{r};{g};{b}m{additional_beginning_ansi}{myline}{ERASE_TO_EOL}{PRENEWLINE}\n')
+                    sys.stdout.write(f'{CR}{MOVE_TO_COL_1}{BIG_TOP}\033[38;2;{r};{g};{b}m{additional_beginning_ansi}{myline}{ERASE_TO_EOL}{PRENEWLINE}\n{CR}{MOVE_TO_COL_1}{BIG_BOT}\033[38;2;{r};{g};{b}m{additional_beginning_ansi}{myline}{ERASE_TO_EOL}{PRENEWLINE}\n{BIG_OFF}')
                     set_cursor_column(0)
                     flush()
     with output_mutex:

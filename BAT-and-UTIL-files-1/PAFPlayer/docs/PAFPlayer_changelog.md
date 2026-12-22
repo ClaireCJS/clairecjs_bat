@@ -1,5 +1,75 @@
 # PAFPlayer changelog
 
+## V830 - December 21, 2026
+
+- Retain the last usable YouTube picture while the same browser window is in the background, reject near-black captures, and tolerate brief window detection failures. [Release notes](../releases/PAFPlayer_v830_youtube_frame_retention.md).
+
+## V829 — December 21, 2026
+
+- Show periodic foreground YouTube browser screenshots on the Waveshare, with VLC taking precedence. [Release notes](../releases/PAFPlayer_v829_youtube_waveshare_frames.md).
+
+## V828 — December 21, 2026
+
+- Waveshare 7B firmware v1.0.25 gives the title the full header width, wraps long titles, places the clock at the lower right, and shifts the header colors toward magenta. [Release notes](../integrations/waveshare-7b/releases/PAFPlayer_Waveshare_7B_v1.0.25_release_notes.md).
+
+## V827 — December 21, 2026
+
+- Send local time to the Waveshare clock. [Release notes](../releases/PAFPlayer_v827_waveshare_local_clock.md).
+
+## V826 — December 21, 2026
+
+- Verify the FFmpeg cover fallback with a JPEG marker check. [Release notes](../releases/PAFPlayer_v826_waveshare_artwork_compatibility.md).
+
+## V825 — December 21, 2026
+
+- Filter near-black VLC frames in FFmpeg and prepare upcoming artwork when Pillow is unavailable. [Release notes](../releases/PAFPlayer_v825_waveshare_movie_frame_filter.md).
+
+## V824 — December 21, 2026
+
+- Prefetch upcoming Waveshare artwork, report VLC duration and skip near-black samples. [Release notes](../releases/PAFPlayer_v824_waveshare_movie_and_playlist.md).
+
+## V823 — December 21, 2026
+
+- Support older FFmpeg builds for VLC stills and refresh the still after smaller seeks while paused. [Release notes](../releases/PAFPlayer_v823_vlc_waveshare_frames.md).
+
+## V822 — December 21, 2026
+
+- Show a new still from a local VLC video on the Waveshare about every five seconds, alongside synced subtitles. [Release notes](../releases/PAFPlayer_v822_vlc_waveshare_frames.md).
+
+## V821 — December 20, 2026
+
+- Show subtitles from local VLC movies on the Waveshare and restore PAFPlayer lyrics when VLC stops. [Release notes](../releases/PAFPlayer_v821_vlc_waveshare_subtitles.md).
+
+## V820 — December 20, 2026
+
+- Add a session toggle and color emoji sprites for the Waveshare reverse Emojimaxx experiment. [Release notes](../releases/PAFPlayer_v820_waveshare_reverse_emojimaxx.md).
+
+## V819 — December 20, 2026
+
+- Serve the Waveshare a full-size artwork composition using the spectrogram cover and related images. [Release notes](../releases/PAFPlayer_v819_waveshare_artwork.md).
+
+## V818 — December 20, 2026
+
+- Add the Waveshare Frame Integration tab with a reverse Emojimaxx browser preview. [Release notes](../releases/PAFPlayer_v818_waveshare_frame_preview.md).
+
+## V817 — December 19, 2026
+
+- Answer Waveshare display discovery broadcasts while the LAN web player is running on port 666. [Release notes](../releases/PAFPlayer_v817_display_discovery.md).
+
+## V816 — December 19, 2026
+
+- `#shuffle` and `#historicalshuffle` explicitly enable historical shuffle and immediately save it, including while paused and after temporary CLI overrides. `#shufflenext` retains cycling behavior.
+- Add `--raw-lrc-highlighting`, `--lrc`, and `--srt`, using the existing raw column renderer. Add persistent `--set-raw-srt-highlighting=on|off` and `--set-raw-lrc-highlighting=on|off`; both default on in simple previews, preferring SRT then LRC.
+- [Release notes](../releases/PAFPlayer_v816_historical_shuffle_raw_lyrics.md).
+
+## V815 — December 18, 2026
+
+- Added `#learned` and `#l` as aliases for the existing Ctrl+Alt+L mark-learned action. [Release notes](../releases/PAFPlayer_v815_hash_learned_aliases.md).
+
+## V814 — December 18, 2026
+
+- Add curated romanized Japanese Emojimaxx mappings. [Release notes](../releases/PAFPlayer_v814_romanized_japanese_emojimaxx.md).
+
 ## V813 — December 15, 2026
 
 - Reduced the web player’s title and karaoke lyric scaling so the live interface stays compact and usable on wide screens instead of expanding into an oversized banner.

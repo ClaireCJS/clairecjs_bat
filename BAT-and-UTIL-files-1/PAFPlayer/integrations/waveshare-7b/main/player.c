@@ -93,9 +93,18 @@ bool player_parse_status(const char *json, double transit_seconds, double server
         return true;
     }
     out->state = TRACK_ACTIVE;
+    out->reverse_emoji = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root, "waveshare_reverse_emoji"));
     out->art_generation = (int)get_number(root, "art_generation", 0.0);
     out->art_count = (int)get_number(root, "art_count", 0.0);
     out->track_visit = (int)get_number(root, "track_visit", 0.0);
+    out->movie = strcmp(get_text(root, "source"), "vlc_subtitles") == 0;
+    const char *path = get_text(cJSON_GetObjectItemCaseSensitive(root, "track"), "path");
+    if (*path) {
+        out->art_key = UINT32_C(2166136261);
+        for (const unsigned char *p = (const unsigned char *)path; *p; ++p) {
+            out->art_key = (out->art_key ^ *p) * UINT32_C(16777619);
+        }
+    }
     read_track(root, out);
 
     out->speed = cJSON_IsTrue(playing) && !cJSON_IsTrue(paused)
@@ -103,20 +112,33 @@ bool player_parse_status(const char *json, double transit_seconds, double server
     const double clock = get_number(root, "lyric_clock_epoch", server_time);
     const double sample_age = server_time > 0.0 && clock > 0.0
         ? fmin(2.0, fmax(0.0, server_time - clock)) : 0.0;
-    out->position = fmax(0.0, get_number(root, "lyric_position_seconds",
-        get_number(root, "position_seconds", 0.0)) + get_number(root, "karaoke_offset_seconds", 0.0)
-        + out->speed * (sample_age + fmin(0.25, fmax(0.0, transit_seconds))));
+    const double advance = out->speed * (sample_age + fmin(0.25, fmax(0.0, transit_seconds)));
+    const double media_clock = get_number(root, "position_seconds",
+        get_number(root, "lyric_position_seconds", 0.0));
+    out->media_position = fmax(0.0, media_clock + advance);
+    out->duration = get_number(root, "duration_seconds", 0.0);
+    out->position = fmax(0.0, get_number(root, "lyric_position_seconds", media_clock)
+        + get_number(root, "karaoke_offset_seconds", 0.0) + advance);
 
     const cJSON *timeline = cJSON_GetObjectItemCaseSensitive(root, "lyric_timeline");
     if (cJSON_IsArray(timeline) && cJSON_GetArraySize(timeline)) {
+        out->timed_text = true;
         const cJSON *cue;
+        size_t used = 0;
         cJSON_ArrayForEach(cue, timeline) {
             const cJSON *time = cJSON_GetArrayItem(cue, 0);
             const cJSON *text = cJSON_GetArrayItem(cue, 1);
             if (!cJSON_IsNumber(time) || !isfinite(time->valuedouble) || !cJSON_IsString(text)) continue;
             if (time->valuedouble > out->position) {
-                out->cue_end = time->valuedouble;
-                break;
+                if (!out->future_count) out->cue_end = time->valuedouble;
+                size_t length = strlen(text->valuestring) + 1;
+                if (out->future_count == 32 || length > sizeof(out->future_text) - used) break;
+                unsigned index = out->future_count++;
+                out->future_time[index] = time->valuedouble;
+                out->future_offset[index] = used;
+                memcpy(out->future_text + used, text->valuestring, length);
+                used += length;
+                continue;
             }
             out->cue_start = time->valuedouble;
             copy_display_text(out->lyric, sizeof(out->lyric), text->valuestring);
@@ -129,10 +151,51 @@ bool player_parse_status(const char *json, double transit_seconds, double server
     return true;
 }
 
+double player_advance_lyrics(player_frame_t *frame, double elapsed)
+{
+    const double position = frame->position + frame->speed * fmax(0.0, elapsed);
+    while (frame->future_index < frame->future_count &&
+           frame->future_time[frame->future_index] <= position) {
+        const unsigned index = frame->future_index++;
+        frame->cue_start = frame->future_time[index];
+        frame->cue_end = frame->future_index < frame->future_count
+            ? frame->future_time[frame->future_index] : frame->cue_start + 4.0;
+        copy_display_text(frame->lyric, sizeof(frame->lyric),
+                          frame->future_text + frame->future_offset[index]);
+    }
+    return position;
+}
+
+const char *player_next_lyric(const player_frame_t *frame)
+{
+    if (frame->state != TRACK_ACTIVE) return "";
+    for (unsigned index = frame->future_index; index < frame->future_count; ++index) {
+        const char *text = frame->future_text + frame->future_offset[index];
+        while (isspace((unsigned char)*text)) ++text;
+        if (*text) return text;
+    }
+    return "";
+}
+
+const char *player_caption(const player_frame_t *frame, double position)
+{
+    if (*frame->lyric) return frame->lyric;
+    if (!frame->movie) return "";
+    if (frame->movie && frame->timed_text && position - frame->cue_start < 10.0) return "";
+    return frame->title;
+}
+
+double player_media_fraction(const player_frame_t *frame, double elapsed)
+{
+    if (frame->state != TRACK_ACTIVE || frame->duration <= 0.0) return 0.0;
+    const double position = frame->media_position + frame->speed * fmax(0.0, elapsed);
+    return fmin(1.0, fmax(0.0, position / frame->duration));
+}
+
 size_t player_highlight_bytes(const player_frame_t *frame, double elapsed)
 {
     if (frame->cue_end <= frame->cue_start) return strlen(frame->lyric);
-    const double position = frame->position + frame->speed * fmin(2.0, fmax(0, elapsed));
+    const double position = frame->position + frame->speed * fmax(0, elapsed);
     const double fraction = fmin(1.0, fmax(0.0,
         (position - frame->cue_start) / (frame->cue_end - frame->cue_start)));
     // The source supplies cue timings. Like the raw SRT preview, advance across

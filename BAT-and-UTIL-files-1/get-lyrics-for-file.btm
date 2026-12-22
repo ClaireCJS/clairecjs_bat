@@ -3096,7 +3096,8 @@ rem Download the lyrics using the currently-selected provider: BEGIN: ———�
                                 rem NEW:
                                 call set-tmp-file "genius-lyric-maybe"
                                 (echo y | %LYRIC_RETRIEVAL_COMMAND%) >:u8%TMPFILE1%
-                                call errorlevel "Problem retrieving lyrics in %0"
+                                set GENIUS_SEARCH_EXIT_CODE=%_?
+                                if "%GENIUS_SEARCH_EXIT_CODE%" != "0" call warning_soft "LyricsGenius search failed (exit %GENIUS_SEARCH_EXIT_CODE%). Continuing. You can retry lyrics after the search finishes."
                                 iff exist %TMPFILE1% then
                                         set GENIUS_FRESH_LYRICS=%TMPFILE1%
                                         type "%GENIUS_FRESH_LYRICS%" |:u8 %BAT%\insert-before-each-line.py "           "   |:u8 %BAT%\strip-ansi |:u8 %BAT%\highlight "[A-Za-z0-9_]*.json"
@@ -3637,6 +3638,18 @@ rem ━━━━━━━━━━━━━━━━━━━━━━━━━�
                 gosub maybe_switch_lyric_provider_and_restart_from_top
                 if "1" == "%RESTARTED_WITH_OTHER_LYRIC_PROVIDER%" goto /i download_with_lyric_downloader_init
 
+        rem Both providers have finished. Only repeat searches on an explicit retry.
+                if "1" == "%GOTO_END%" goto /i END_OF_GET_LYRICS
+                iff "" == "%PROVIDER_ONLY%" .and. "1" != "%QUICK_LRC_MODE%" then
+                        call AskYN "Try the lyrics search again?" no 30
+                        iff "Y" == "%ANSWER%" then
+                                unset /q already_searched_for_* PROVIDER_PASS_DONE_GENIUS PROVIDER_PASS_DONE_SYNCEDLYRICS
+                                gosub reset_full_lyric_search_state_for_new_provider
+                                goto /i download_with_lyric_downloader_init
+                        endiff
+                        goto /i requestion_1325
+                endiff
+
         rem If we were running in single-provider-only mode, or if both providers have now had their full pass, we are done switching:  TODO not so sure about this
                 if ""  != "%PROVIDER_ONLY%" .or. "1" == "%GOTO_END%" goto /i END_OF_GET_LYRICS
 
@@ -4094,7 +4107,7 @@ rem ━━━━━━━━━━━━━━━━━━━━━━━━━�
                                 endiff
 
                         rem Skip sound effects:
-                                iff "1" == "%@REGEX[SOUND EFFECT,%@UPPER[%@full["%tmpFileForXAnswer_copy%"]]]" .or. "1" == "%@REGEX[SOUND CLIP,%@UPPER[%@full["%tmpFileForXAnswer_copy%"]]]" then
+                                iff "1" == "%@REGEX["[\[\(]SOUND EFFECTS*[\)\]]",%@UPPER[%@full["%tmpFileForXAnswer_copy%"]]]" .or. "1" == "%@REGEX[ - SOUND EFFECT - ,%@UPPER[%@full["%tmpFileForXAnswer_copy%"]]]" .or. "1" == "%@REGEX["[\[\(]SOUND CLIPS*[\)\]]",%@UPPER[%@full["%tmpFileForXAnswer_copy%"]]]" then
                                         set value=True
                                         echo     %ansi_color_warning_soft%%star4% “%italics_on%%@UNQUOTE["%tmpFileForXAnswer_copy%"]%italics_off%” is a %italics_on%sound effect%italics_off% and thus not transcribeable!
                                         echo     %ansi_color_warning_soft%%star5% Tagging “%italics_on%is_instrumental%italics_off%” ADS as “%italics_on%%value%%italics_off%” since sound effects don’t have words
@@ -5254,7 +5267,9 @@ rem ━━━━━━━━━━━━━━━━━━━━━━━━━�
                         else
                                 set already_marked_as=0
                                 rem Try again without brackets:
-                                iff "%@Regex[sound effect,"%filename_to_rename_as_instrumental_or_whatever%"]" == "1" .or. "%@Regex[sound clip,"%filename_to_rename_as_instrumental_or_whatever%"]" == "1" then
+                                rem Only explicit classification markers count here.  A descriptive phrase such as
+                                rem “with sound effects” must remain a normal/theme-song filename.
+                                iff "%@Regex["[\[\(]SOUND EFFECTS*[\)\]]",%@UPPER["%filename_to_rename_as_instrumental_or_whatever%"]]" == "1" .or. "%@Regex[ - SOUND EFFECT - ,%@UPPER["%filename_to_rename_as_instrumental_or_whatever%"]]" == "1" .or. "%@Regex["[\[\(]SOUND CLIPS*[\)\]]",%@UPPER["%filename_to_rename_as_instrumental_or_whatever%"]]" == "1" then
                                         echo %ansi_color_warning_soft%%star2% %italics_on%Already marked%italics_off% as a sound effect: “%faint_on%%filename_to_rename_as_instrumental_or_whatever%%faint_off%”
                                         set already_marked_as=1
                                 endiff

@@ -1,5 +1,7 @@
 #include "board.h"
 
+#include <string.h>
+#include <stdatomic.h>
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
 #include "esp_check.h"
@@ -9,11 +11,42 @@
 #include "esp_lv_adapter.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "lvgl.h"
 
 // Pin assignments and 7B timing are documented in THIRD-PARTY-NOTICES.md.
 static const char *TAG = "waveshare_7b";
 static const gpio_num_t touch_interrupt = GPIO_NUM_4;
 static i2c_master_dev_handle_t control_chip;
+static const lv_draw_buf_t *last_scanout;
+static lv_display_t *display_handle;
+static esp_lcd_panel_handle_t panel_handle;
+static atomic_uint flush_count;
+
+static void remember_scanout(lv_event_t *event)
+{
+    lv_display_t *display = lv_event_get_target(event);
+    if (lv_display_flush_is_last(display)) {
+        last_scanout = lv_display_get_buf_active(display);
+        atomic_fetch_add_explicit(&flush_count, 1, memory_order_relaxed);
+    }
+}
+
+bool display_board_copy_frame(uint8_t *pixels)
+{
+    if (esp_lv_adapter_lock(500) != ESP_OK) return false;
+    const lv_draw_buf_t *frame = last_scanout;
+    const size_t row_bytes = SCREEN_WIDTH * sizeof(uint16_t);
+    const bool valid = frame && frame->header.w == SCREEN_WIDTH
+        && frame->header.h == SCREEN_HEIGHT && frame->header.cf == LV_COLOR_FORMAT_RGB565
+        && frame->header.stride >= row_bytes;
+    if (valid) {
+        for (size_t y = 0; y < SCREEN_HEIGHT; ++y) {
+            memcpy(pixels + y * row_bytes, frame->data + y * frame->header.stride, row_bytes);
+        }
+    }
+    esp_lv_adapter_unlock();
+    return valid;
+}
 
 enum {
     CONTROL_ADDRESS = 0x24,
@@ -80,7 +113,8 @@ esp_err_t display_board_start(void)
     const esp_lcd_rgb_panel_config_t panel_config = {
         .clk_src = LCD_CLK_SRC_DEFAULT,
         .timings = {
-            .pclk_hz = 30000000,
+            // Leave scanout headroom while Wi-Fi and LVGL access PSRAM.
+            .pclk_hz = 24000000,
             .h_res = SCREEN_WIDTH,
             .v_res = SCREEN_HEIGHT,
             .hsync_pulse_width = 162,
@@ -120,6 +154,9 @@ esp_err_t display_board_start(void)
     display_config.profile.use_psram = true;
     lv_display_t *display = esp_lv_adapter_register_display(&display_config);
     ESP_RETURN_ON_FALSE(display, ESP_FAIL, TAG, "register RGB display");
+    display_handle = display;
+    panel_handle = panel;
+    lv_display_add_event_cb(display, remember_scanout, LV_EVENT_FLUSH_FINISH, NULL);
     esp_lv_adapter_touch_config_t touch_config = ESP_LV_ADAPTER_TOUCH_DEFAULT_CONFIG(display, touch);
     ESP_RETURN_ON_FALSE(esp_lv_adapter_register_touch(&touch_config), ESP_FAIL, TAG, "register touch");
     return esp_lv_adapter_start();
@@ -130,4 +167,41 @@ esp_err_t display_board_enable_backlight(void)
     // The 7B controller's backlight duty is inverted. 0 means full brightness.
     ESP_RETURN_ON_ERROR(write_control(REGISTER_PWM, 0), TAG, "backlight duty");
     return write_control(REGISTER_OUTPUT, 0xff);
+}
+
+static void recover_display(void *context)
+{
+    unsigned previous = atomic_load_explicit(&flush_count, memory_order_relaxed);
+    bool requested_refresh = false;
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(5000));
+        // A reset of the panel controller can leave Wi-Fi and rendering alive.
+        // Reapply the same output configuration used at boot.
+        if (write_control(REGISTER_MODE, 0xff) != ESP_OK ||
+                display_board_enable_backlight() != ESP_OK) {
+            ESP_LOGW(TAG, "Panel control did not respond. Will retry.");
+        }
+
+        const unsigned rendered = atomic_load_explicit(&flush_count, memory_order_relaxed);
+        const bool idle = rendered == previous;
+        if (idle && requested_refresh) {
+            const esp_err_t result = esp_lcd_rgb_panel_restart(panel_handle);
+            ESP_LOGW(TAG, "Display refresh stalled. Requested RGB restart: %s", esp_err_to_name(result));
+        }
+        previous = rendered;
+        requested_refresh = idle;
+        // A busy display already refreshes itself. Avoid an extra full-frame
+        // redraw while the LCD and artwork decoder are competing for PSRAM.
+        if (idle && esp_lv_adapter_lock(40) == ESP_OK) {
+            lv_obj_invalidate(lv_display_get_screen_active(display_handle));
+            esp_lv_adapter_unlock();
+        }
+    }
+}
+
+void display_board_start_recovery(void)
+{
+    if (xTaskCreate(recover_display, "paf_panel", 3072, NULL, 2, NULL) != pdPASS) {
+        ESP_LOGW(TAG, "Could not start display recovery task");
+    }
 }

@@ -1167,6 +1167,7 @@ REM if a text file of the lyrics exists, we need to engineer our AI transcriptio
         if "1" == "%DEBUG_TRACE_CSFF%"    pause "did we get here 1088"
         if not isfile "%TXT_FILE%" goto /i No_Text
         if %@FILESIZE["%TXT_FILE%"] == 0 goto /i No_Text
+        if "1" == "%LYRICS_EDITED_FOR_RETRY%" goto /i use_text
         if "1" == "%AUTO_LYRIC_APPROVAL%" goto /i use_text
 
         rem DEBUG: echo    Sometimes lyrics aren’t getting integrated into the AI prompt for some reason, and it seems to be after somethingsomethingsomething⁉️⁉️⁉️⁉️
@@ -1236,6 +1237,7 @@ REM if a text file of the lyrics exists, we need to engineer our AI transcriptio
                         *setdos /x-256                                                                                  
                         set OUR_LYRICS_3a=%@EXECSTR[type %tmppromptfile%]                                               
                         set FINAL_LYRICS=%@unquote["%@LEFT[%MAXIMUM_PROMPT_SIZE%,"%our_lyrics_3a"]"]                    
+                        unset /q LYRICS_EDITED_FOR_RETRY
                         setdos /x0
                         if "1" == "%DEBUG_TRACE_CSFF%" pause "we are here: 1152"
 
@@ -1256,8 +1258,13 @@ REM if a text file of the lyrics exists, we need to engineer our AI transcriptio
         if "1" == "%DEBUG_TRACE_CSFF%" pause "we are here: 1168"
         :endiff_no_text_1017
         :No_Text
-        rem A tab can supply vocabulary for clips without a usable song lyric prompt.
+        rem Filename inference is optional. Timeout always defaults to No.
         iff not defined WHISPER_PROMPT then
+                set INFER_FILENAME_WAIT=15
+                if "1" == "%LYRIC_KARAOKE_ALIGNMENT_THOROUGH_MODE%" set INFER_FILENAME_WAIT=8
+                call AskYN "Infer lyrics from filename" no %INFER_FILENAME_WAIT%
+        endiff
+        iff not defined WHISPER_PROMPT .and. "Y" == "%ANSWER%" then
                 set CSFF_CONTEXT=%@EXECSTR[C:\Windows\py.exe -3 -I "C:\BAT\whisper-fallback-context.py"]
                 iff defined CSFF_CONTEXT then
                         *setdos /x-5
@@ -1513,28 +1520,29 @@ REM Updated Concurrency Check: wait on lock file
                 goto /i lockfile_again
         endiff
         if "%lockfile_pid%" == "%_pid" goto :nevermind_its_the_same_pid
-                iff "1" == "%LOCKFILE_NOT_FOR_THIS_PROCESS_MENTIONED%" then
+                if "1" != "%LOCKFILE_NOT_FOR_THIS_PROCESS_MENTIONED%" goto /i :lockfile_check_other
                         echos %NO% %@randfg_soft[]Lockfile is not for this process...%@ANSI_MOVE_TO_COL[0]
                         set LOCKFILE_NOT_FOR_THIS_PROCESS_MENTIONED=1
                         sleep 1
-                else
+                        goto /i :nevermind_its_the_same_pid
+                :lockfile_check_other
                         gosub clear_rows_for_lockfile_messages %LOCKFILE_MESSAGE_ROWS_TO_CLEAR%                             %+ rem equivalent to: repeat 8 echo. %+ echo %@ANSI_MOVE_TO_ROW[%@EVAL[%_ROWS-9]]
-                        iff exist %TRANSCRIBER_LOCK_FILE% then
+                        if not exist %TRANSCRIBER_LOCK_FILE% goto /i :lockfile_check_missing
                                 set lockfile_initially_detected=1
                                 call warning_soft "Lockfile detected..."
                                 type %TRANSCRIBER_LOCK_FILE%
                                 set my_question=Delete the lockfile
                                 set my_wait_time=45
                                 unset /q ANSWER
-                        endiff
-                        iff not exist %TRANSCRIBER_LOCK_FILE% then
+                        :lockfile_check_missing
+                        if exist %TRANSCRIBER_LOCK_FILE% goto /i :lockfile_ask_delete
                                 if "1" == "%lockfile_initially_detected%" call warning_soft "But now it’s gone, so something must have %italics_on%just%italics_off% finished..."
-                        else
+                        goto /i :lockfile_check_done
+                        :lockfile_ask_delete
                                 call AskYN "%my_question" no %my_wait_time%
                                 if "Y" == "%ANSWER%" gosub lockfile_delete_transcriber_lock_file
-                        endiff
+                        :lockfile_check_done
                         unset /q lockfile_initially_detected                                            %+ rem this flag only briefly used
-                endiff
         :nevermind_its_the_same_pid
         if %DEBUG_LOCKFILE% gt 0 echos [DBLF:we got through the first check]
 
@@ -2818,8 +2826,8 @@ goto /i skip_subroutines
                                                         iff "Y" == "%ANSWER%" then
                                                                 unset /q our_lyrics*
                                                                 if not exist "%txt_file%" echo. > "%txt_file%"
-                                                                gosub check_for_answer_of_E "%txt_file%" "%srt_file%" 
                                                                 set LYRICS_EDITED_FOR_RETRY=1
+                                                                gosub check_for_answer_of_E "%txt_file%" "%srt_file%" 
                                                         else
                                                                 echo %star2% Current lyrics are: %lq%%italics_on%%our_lyrics%%italics_on%%rq%
                                                                 rem  AskYN "Try again with unsetting the lyrics so there are no lyrics"   no   0

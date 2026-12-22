@@ -116,6 +116,10 @@ _PAF_BUNDLED_SOURCES['PAFPlayer_matter'] = '"""Opt-in Matter.js provisioning and
 
 _PAF_BUNDLED_SOURCES['PAFPlayer_matter_ui'] = '"""Local-only controls for PAFPlayer\'s optional experimental Matter bridge."""\n\nHTML = r\'\'\'\n<section class="group" id="matterSection">\n <h3>🏠 Matter smart home · Experimental</h3>\n <p class="workflow-note">Control playback through virtual outlets and a Matter Speaker volume control. This is a development device, not a certified consumer Matter product. Google Home requires a developer integration for test VID <b>0xFFF1</b>, PID <b>0x8000</b>. A compatible Matter hub and IPv6 local network are required. <a href="https://developers.home.google.com/matter/integration/pair" target="_blank" rel="noopener">Google pairing requirements</a></p>\n <p class="workflow-note">Disabled by default. First enable downloads a private portable Node runtime and Matter.js. Pairing data stays on this computer. Disabling retains it.</p>\n <div class="workflow-tools"><label>Matter UDP port <input id="matterPort" type="number" min="1024" max="65535" value="5540"></label><button data-matter-op="enable">Enable / install</button><button data-matter-op="disable">Disable</button><button data-matter-op="restart">Restart</button></div>\n <progress id="matterProgress" max="100" value="0" aria-label="Matter installation progress"></progress>\n <pre id="matterStatus" class="workflow-status" role="status">Disabled</pre>\n <div class="workflow-tools"><button data-matter-op="pairing">Show pairing code locally</button><button data-matter-op="commission">Open pairing window</button></div>\n <pre id="matterPairing" class="workflow-secret" hidden></pre>\n <p class="workflow-note">After pairing, try “turn on PAF Playback,” “turn off PAF Playback,” “turn on PAF Next,” or “set PAF Volume to 35 percent.” Next / Previous / Stop / Toggle / Louder / Quieter reset automatically. PAF Shuffle and PAF Mute report player state. PAF Favorite and PAF Rating save local song preferences; they do not change audio tags. Voice behavior depends on your controller. Custom phrases can use Google Home automations to operate these endpoints.</p>\n <details><summary>Maintenance and custom commands</summary>\n <p class="workflow-note">Custom endpoint definitions belong in integrations/matter/data/private/commands.json. Use the shipped commands.json as a template, keep endpoint IDs stable, and restart after editing. External programs require an explicit local allowlist and opt-in. See the player manual for examples.</p>\n <div class="workflow-tools"><button data-matter-op="uninstall">Uninstall Matter runtime</button><button data-matter-op="reset-pairing">Reset pairing</button></div>\n <p class="workflow-note">Uninstall recycles the Matter runtime and retains the shared Node runtime and pairing. Reset pairing recycles fabric storage and device identity; remove the old bridge from your controller and pair again.</p>\n </details>\n</section>\n\'\'\'\n\nSCRIPT = r\'\'\'\n<script>(()=>{\n const section=document.getElementById(\'matterSection\'),status=document.getElementById(\'matterStatus\'),pairing=document.getElementById(\'matterPairing\');let token=\'\',local=false,busy=false;\n async function api(payload){const r=await fetch(\'/api/workflows/matter\',payload===undefined?{cache:\'no-store\'}:{method:\'POST\',headers:{\'Content-Type\':\'application/json\',\'X-PAF-Workflow-Token\':token},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw Error(d.error||r.statusText);return d}\n function render(d){if(d.token)token=d.token;if(d.local!==undefined)local=d.local;status.textContent=(d.running?\'Running · \':\'\')+d.phase+\'\\n\'+(d.progress||[]).slice(-8).join(\'\\n\');document.getElementById(\'matterProgress\').value=d.percent||0;if(document.activeElement!==document.getElementById(\'matterPort\'))document.getElementById(\'matterPort\').value=d.port;for(const b of section.querySelectorAll(\'button\'))b.disabled=busy||!local;if(d.manual){pairing.hidden=false;pairing.textContent=\'Keep private. Pairing code: \'+d.manual+\'\\nQR payload: \'+d.qr}}\n async function poll(){if(busy||document.hidden)return;try{render(await api())}catch(e){status.textContent=String(e);for(const b of section.querySelectorAll(\'button\'))b.disabled=true}}\n for(const button of section.querySelectorAll(\'[data-matter-op]\'))button.onclick=async()=>{if(busy)return;const op=button.dataset.matterOp;const payload={op};if(op===\'enable\'){const port=Number(document.getElementById(\'matterPort\').value);if(!Number.isInteger(port)||port<1024||port>65535){status.textContent=\'Enter a port from 1024 to 65535\';return}payload.port=port}if(op===\'reset-pairing\'||op===\'uninstall\'){const required=op===\'reset-pairing\'?\'RESET PAIRING\':\'UNINSTALL MATTER\';payload.confirm=prompt(\'Type \'+required+\' to confirm.\');if(payload.confirm!==required)return}busy=true;try{render(await api(payload));if([\'disable\',\'reset-pairing\',\'uninstall\'].includes(op)){pairing.hidden=true;pairing.textContent=\'\'}}catch(e){status.textContent=String(e)}finally{busy=false;for(const b of section.querySelectorAll(\'button\'))b.disabled=!local}};\n poll();setInterval(poll,2000);\n})();</script>\n\'\'\'\n\n\ndef augment(page):\n    marker = \'<div class="group section-global-config" id="globalConfigSection">\'\n    return page.replace(marker,HTML+marker,1).replace(\'</body>\',SCRIPT+\'</body>\',1)\n'
 
+_PAF_BUNDLED_SOURCES['PAFPlayer_vlc_subtitles'] = '"""Follow a local VLC session for the Waveshare timed-text and artwork feeds."""\nfrom __future__ import annotations\n\nfrom base64 import b64encode\nfrom bisect import bisect_right\nfrom collections import defaultdict\nfrom http.client import HTTPConnection, HTTPException\nimport json\nimport math\nimport os\nfrom pathlib import Path\nimport re\nimport subprocess\nimport threading\nimport time\nfrom urllib.parse import unquote, urlsplit\n\n\n_CLOCK = re.compile(r"(\\d+):(\\d{2}):(\\d{2})[,.](\\d{3})")\n_TEXT_CODECS = {"subrip", "ass", "ssa", "mov_text", "webvtt", "text", "sami", "microdvd"}\n_VIDEO_SUFFIXES = {".mkv", ".mp4", ".m4v", ".avi", ".mov", ".webm", ".mpg", ".mpeg", ".ts", ".m2ts", ".wmv"}\n_MAX_BYTES = 8 * 1024 * 1024\n_FRAME_INTERVAL = 5.0\n\n\ndef subtitle_timeline(data):\n    if data.startswith((b"\\xff\\xfe", b"\\xfe\\xff")):\n        text = data.decode("utf-16", errors="replace")\n    else:\n        try:\n            text = data.decode("utf-8-sig")\n        except UnicodeDecodeError:\n            text = data.decode("cp1252", errors="replace")\n    events = defaultdict(list)\n    for index, block in enumerate(re.split(r"\\n[ \\t]*\\n", text.replace("\\r\\n", "\\n").replace("\\r", "\\n"))):\n        lines = block.splitlines()\n        for line_index, line in enumerate(lines[:2]):\n            if "-->" in line:\n                bounds = [_CLOCK.search(piece) for piece in line.split("-->", 1)]\n                break\n        else:\n            continue\n        if not all(bounds):\n            continue\n        start, end = (int(h)*3600 + int(m)*60 + int(s) + int(ms)/1000\n                      for h, m, s, ms in (match.groups() for match in bounds))\n        caption = re.sub(r"</?(?:i|b|u|font)(?:\\s[^>]*)?>", "", "\\n".join(lines[line_index+1:]), flags=re.I).strip()\n        if caption and end > start:\n            events[start].append((index, caption))\n            events[end].append((index, None))\n    timeline, active = [], {}\n    for instant in sorted(events):\n        for index, caption in events[instant]:\n            if caption is None:\n                active.pop(index, None)\n            else:\n                active[index] = caption\n        caption = "\\n".join(dict.fromkeys(active[index] for index in sorted(active)))\n        if not timeline or timeline[-1][1] != caption:\n            timeline.append((instant, caption))\n    return timeline\n\n\ndef _local_video(uri):\n    parts = urlsplit(uri)\n    if parts.scheme != "file" or parts.netloc not in ("", "localhost"):\n        return None\n    name = unquote(parts.path)\n    if os.name == "nt" and re.match(r"^/[A-Za-z]:/", name):\n        name = name[1:]\n    path = Path(name)\n    return path if path.is_absolute() and path.suffix.lower() in _VIDEO_SUFFIXES and path.is_file() else None\n\n\ndef _playlist_uri(tree, expected):\n    pending = [tree]\n    while pending:\n        item = pending.pop()\n        if str(item.get("id")) == expected and isinstance(item.get("uri"), str):\n            return item["uri"]\n        pending.extend(item.get("children", ()))\n    return ""\n\n\ndef _run(executable, arguments, *, timeout=12):\n    return subprocess.run(\n        [executable, *arguments], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,\n        timeout=timeout, check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)\n    ).stdout\n\n\ndef load_subtitles(video, tool_path):\n    sidecar = video.with_suffix(".srt")\n    timeline, duration = [], 0.0\n    if sidecar.is_file():\n        with sidecar.open("rb") as source:\n            data = source.read(_MAX_BYTES + 1)\n        if len(data) <= _MAX_BYTES:\n            timeline = subtitle_timeline(data)\n    probe = tool_path("ffprobe")\n    if not probe:\n        return timeline, duration\n    try:\n        report = json.loads(_run(probe, ["-v", "error", "-protocol_whitelist", "file",\n                                         "-show_format", "-show_streams", "-of", "json", str(video)]))\n        duration = float(report.get("format", {}).get("duration", 0))\n    except (OSError, ValueError, subprocess.SubprocessError):\n        return timeline, duration\n    if timeline:\n        return timeline, duration\n    streams = [stream for stream in report.get("streams", ())\n               if stream.get("codec_type") == "subtitle" and stream.get("codec_name") in _TEXT_CODECS]\n    converter = tool_path("ffmpeg")\n    if not streams or not converter:\n        return [], duration\n    selected = next((stream for stream in streams if stream.get("disposition", {}).get("default")), streams[0])\n    data = _run(converter, ["-nostdin", "-v", "error", "-protocol_whitelist", "file", "-i", str(video),\n                            "-map", f"0:{selected[\'index\']}", "-f", "srt", "pipe:1"])\n    return (subtitle_timeline(data) if len(data) <= _MAX_BYTES else []), duration\n\n\ndef clock_position(status, duration):\n    whole = float(status.get("time", 0))\n    fraction = float(status.get("position", 0))\n    length = float(status.get("length", 0))\n    # VLC 3 truncates both time and length to seconds. Use precise file duration\n    # when it agrees with VLC, and keep the estimate inside VLC\'s reported second.\n    if length > 0 and length <= duration < length + 1 and 0 <= fraction <= 1:\n        return max(whole, min(whole + 0.999, fraction * duration))\n    return max(0.0, whole)\n\n\ndef video_frame(video, position, tool_path):\n    converter = tool_path("ffmpeg")\n    if not converter:\n        return None\n    sample = subprocess.run(\n        [converter, "-nostdin", "-v", "info", "-ss", f"{position:.3f}",\n         "-protocol_whitelist", "file", "-i", str(video), "-map", "0:V:0",\n         "-frames:v", "1", "-vf", "scale=1024:600:force_original_aspect_ratio=decrease,"\n         "scale=trunc(iw/2)*2:trunc(ih/2)*2,blackframe=amount=98:threshold=30",\n         "-c:v", "mjpeg", "-pix_fmt", "yuvj420p", "-q:v", "5", "-f", "image2pipe", "pipe:1"],\n        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=4, check=True,\n        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),\n    )\n    # The filter logs a match only when at least 98% of this frame is black.\n    if re.search(rb"\\bframe:\\s*0\\s+pblack:", sample.stderr):\n        return None\n    data = sample.stdout\n    return data if 4 <= len(data) <= 1024 * 1024 and data.startswith(b"\\xff\\xd8") else None\n\n\nclass VLCSubtitleFeed:\n    def __init__(self, password, tool_path, port=8080):\n        self.auth = "Basic " + b64encode((":" + password).encode()).decode()\n        self.port = port\n        self.tool_path = tool_path\n        self.lock = threading.Lock()\n        self.worker = None\n        self.last_request = 0.0\n        self.frame = None\n        self.visit = -1\n        self.picture = None\n        self.picture_generation = -1\n        self.capture_worker = None\n        self.capture_epoch = 0\n\n    def _get(self, endpoint):\n        connection = HTTPConnection("127.0.0.1", self.port, timeout=0.45)\n        try:\n            connection.request("GET", "/requests/" + endpoint, headers={"Authorization": self.auth})\n            response = connection.getresponse()\n            if response.status != 200:\n                return {}\n            raw = response.read(_MAX_BYTES + 1)\n            return json.loads(raw) if len(raw) <= _MAX_BYTES else {}\n        finally:\n            connection.close()\n\n    def snapshot(self):\n        with self.lock:\n            self.last_request = time.monotonic()\n            if self.worker is None:\n                self.worker = threading.Thread(target=self._watch, name="paf-vlc-subtitles", daemon=True)\n                self.worker.start()\n            frame, picture = self._recent()\n            if picture:\n                return dict(frame, art_count=1, art_generation=self.picture_generation)\n            return frame if frame and frame["lyric_timeline"] else None\n\n    def artwork(self):\n        """Return None for music, empty bytes while waiting for a VLC frame."""\n        with self.lock:\n            frame, picture = self._recent()\n            if picture:\n                return picture\n            return b"" if frame and frame["lyric_timeline"] else None\n\n    def _recent(self):\n        if self.frame and time.time() - self.frame["lyric_clock_epoch"] < 1.0:\n            return self.frame, self.picture\n        return None, None\n\n    def _capture(self, video, position, epoch):\n        picture = None\n        try:\n            picture = video_frame(video, position, self.tool_path)\n        except (ImportError, OSError, ValueError, subprocess.SubprocessError):\n            pass\n        finally:\n            with self.lock:\n                if picture and self.frame and epoch == self.capture_epoch:\n                    self.picture = picture\n                    self.picture_generation -= 1\n                self.capture_worker = None\n\n    def _clear_picture(self):\n        self.capture_epoch += 1\n        self.picture = None\n\n    def _watch(self):\n        previous_id, video, timeline, times, duration = None, None, [], [], 0.0\n        last_clock, next_capture = None, 0.0\n        try:\n            while True:\n                with self.lock:\n                    if time.monotonic() - self.last_request > 5:\n                        return\n                frame, wait = None, 0.25\n                try:\n                    part = self._get("status.json")\n                    sampled = time.time()\n                    state = part.get("state")\n                    item = str(part.get("currentplid", -1))\n                    if state not in ("playing", "paused") or item == "-1":\n                        previous_id = None\n                        wait = 0.6\n                    elif item != previous_id:\n                        with self.lock:\n                            self.frame = None\n                            self._clear_picture()\n                        last_clock, next_capture = None, 0.0\n                        video = _local_video(_playlist_uri(self._get("playlist.json"), item))\n                        previous_id = item\n                        timeline, times, duration = [], [], 0.0\n                        timeline, duration = load_subtitles(video, self.tool_path) if video else ([], 0.0)\n                        times = [instant for instant, _ in timeline]\n                        self.visit -= 1\n                        # Subtitle discovery may take time. Fetch a fresh clock next pass.\n                        continue\n                    elif video:\n                        rate = float(part.get("rate", 1))\n                        delay = float(part.get("subtitledelay", 0))\n                        position = clock_position(part, duration)\n                        if all(map(math.isfinite, (rate, delay, position))) and rate > 0:\n                            cue = bisect_right(times, position - delay)\n                            # Include the active cue and enough future cues for local scheduling.\n                            start = max(0, cue - 1)\n                            window = [(max(0, instant + delay), caption)\n                                      for instant, caption in timeline[start:cue+24]]\n                            frame = {\n                                "playing": state == "playing", "paused": state == "paused",\n                                "speed": rate, "lyric_position_seconds": position, "lyric_clock_epoch": sampled,\n                                "position_seconds": position,\n                                "duration_seconds": duration if math.isfinite(duration) and duration > 0 else part.get("length", 0),\n                                "lyric_timeline": window, "karaoke_offset_seconds": 0,\n                                "track_visit": self.visit, "metadata": {"Song": video.stem, "Artist": "VLC"},\n                                "art_count": 0, "waveshare_reverse_emoji": False,\n                                "source": "vlc_subtitles",\n                            }\n                except (OSError, ValueError, TypeError, KeyError, HTTPException, subprocess.SubprocessError):\n                    wait = 0.6\n                with self.lock:\n                    self.frame = frame\n                    if frame is None:\n                        if last_clock is not None:\n                            self._clear_picture()\n                        last_clock, next_capture = None, 0.0\n                    else:\n                        now = time.monotonic()\n                        moving = frame["playing"]\n                        if last_clock is not None:\n                            previous_time, previous_position, previous_speed = last_clock\n                            expected = previous_position + (now - previous_time) * previous_speed\n                            tolerance = 0.05 if not moving and previous_speed == 0 else 1.25\n                            if abs(position - expected) > tolerance:\n                                self.capture_epoch += 1\n                                next_capture = 0.0\n                        last_clock = (now, position, rate if moving else 0.0)\n                        if not self.capture_worker and now >= next_capture and (moving or next_capture == 0.0):\n                            next_capture = now + (_FRAME_INTERVAL if self.picture else 1.0)\n                            self.capture_worker = threading.Thread(target=self._capture, name="paf-vlc-frame",\n                                args=(video, position, self.capture_epoch), daemon=True)\n                            self.capture_worker.start()\n                time.sleep(wait)\n        finally:\n            with self.lock:\n                self.frame = None\n                self._clear_picture()\n                self.worker = None\n'
+
+_PAF_BUNDLED_SOURCES['PAFPlayer_youtube_frames'] = '"""Follow a foreground YouTube browser window for the Waveshare artwork feed."""\nfrom __future__ import annotations\n\nimport ctypes\nimport io\nimport os\nimport ntpath\nimport re\nimport threading\nimport time\n\n\n_BROWSERS = {"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "vivaldi.exe", "opera.exe"}\n_TITLE = re.compile(r"^(.+?)\\s+[-–—]\\s+YouTube(?:\\s+[-–—]\\s+.+)?$", re.I)\n\n\ndef youtube_title(title, executable):\n    """Accept a video-style YouTube title only in a recognized browser."""\n    if ntpath.basename(executable).casefold() not in _BROWSERS:\n        return None\n    match = _TITLE.fullmatch(title.strip())\n    return match.group(1).strip() if match else None\n\n\ndef window_info(hwnd):\n    """Return a recognized browser window\'s title and bounds on Windows."""\n    if os.name != "nt":\n        return None\n    from ctypes import wintypes\n    user = ctypes.WinDLL("user32", use_last_error=True)\n    kernel = ctypes.WinDLL("kernel32", use_last_error=True)\n    user.GetForegroundWindow.restype = wintypes.HWND\n    user.GetWindowTextLengthW.argtypes = [wintypes.HWND]\n    user.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]\n    user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]\n    user.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]\n    kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]\n    kernel.OpenProcess.restype = wintypes.HANDLE\n    kernel.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR,\n                                                  ctypes.POINTER(wintypes.DWORD)]\n    kernel.CloseHandle.argtypes = [wintypes.HANDLE]\n    if not hwnd:\n        return None\n    size = min(4096, user.GetWindowTextLengthW(hwnd) + 1)\n    title = ctypes.create_unicode_buffer(max(1, size))\n    user.GetWindowTextW(hwnd, title, len(title))\n    if not _TITLE.fullmatch(title.value.strip()):\n        return None\n    pid = wintypes.DWORD()\n    user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))\n    process = kernel.OpenProcess(0x1000, False, pid.value)\n    if not process:\n        return None\n    try:\n        path = ctypes.create_unicode_buffer(32768)\n        length = wintypes.DWORD(len(path))\n        if not kernel.QueryFullProcessImageNameW(process, 0, path, ctypes.byref(length)):\n            return None\n        name = youtube_title(title.value, path.value)\n    finally:\n        kernel.CloseHandle(process)\n    rect = wintypes.RECT()\n    if not name or not user.GetWindowRect(hwnd, ctypes.byref(rect)):\n        return None\n    bounds = (rect.left, rect.top, rect.right, rect.bottom)\n    if bounds[2] <= bounds[0] or bounds[3] <= bounds[1]:\n        return None\n    return hwnd, name, bounds\n\n\ndef foreground_window():\n    if os.name != "nt":\n        return None\n    from ctypes import wintypes\n    user = ctypes.WinDLL("user32", use_last_error=True)\n    user.GetForegroundWindow.restype = wintypes.HWND\n    return window_info(user.GetForegroundWindow())\n\n\ndef open_youtube_windows():\n    """Find previously observed browser windows even when they lose focus."""\n    if os.name != "nt":\n        return []\n    from ctypes import wintypes\n    user = ctypes.WinDLL("user32", use_last_error=True)\n    callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)\n    user.EnumWindows.argtypes = [callback_type, wintypes.LPARAM]\n    user.IsWindowVisible.argtypes = [wintypes.HWND]\n    windows = []\n\n    @callback_type\n    def visit(hwnd, unused):\n        if user.IsWindowVisible(hwnd):\n            info = window_info(hwnd)\n            if info:\n                windows.append(info)\n        return True\n\n    user.EnumWindows(visit, 0)\n    return windows\n\n\ndef usable_picture(picture):\n    """Reject nearly black captures, including black fullscreen video surfaces."""\n    from PIL import Image\n    with Image.open(io.BytesIO(picture)) as image:\n        width, height = image.size\n        center = image.crop((width // 5, height // 5, width - width // 5, height - height // 5))\n        histogram = center.convert("L").histogram()\n    return sum(histogram[:17]) < sum(histogram) * 0.98\n\n\ndef waiting_picture(title):\n    """Provide a readable frame while the browser surface cannot be captured."""\n    from PIL import Image, ImageDraw, ImageFont\n    image = Image.new("RGB", (1024, 600), "#21132c")\n    draw = ImageDraw.Draw(image)\n    try:\n        heading = ImageFont.truetype("segoeui.ttf", 44)\n        body = ImageFont.truetype("segoeui.ttf", 26)\n    except OSError:\n        heading = body = ImageFont.load_default()\n    draw.text((48, 180), "YouTube", font=heading, fill="#e77bff")\n    draw.text((48, 250), "Waiting for a usable video image", font=body, fill="#e8d9ee")\n    draw.text((48, 300), title[:55], font=body, fill="#c2a8ce")\n    output = io.BytesIO()\n    image.save(output, "JPEG", quality=85)\n    return output.getvalue()\n\n\ndef capture_window(window):\n    """Capture only the foreground window, and discard it if focus changed."""\n    from PIL import ImageGrab\n    if foreground_window() != window:\n        return None\n    image = ImageGrab.grab(bbox=window[2], all_screens=True)\n    if foreground_window() != window:\n        return None\n    image.thumbnail((1024, 600))\n    output = io.BytesIO()\n    image.convert("RGB").save(output, "JPEG", quality=85)\n    return output.getvalue()\n\n\ndef retained_window(previous, windows):\n    """Keep only the same observed window and title while it is in the background."""\n    if previous is None:\n        return None\n    return next((window for window in windows if window[:2] == previous), None)\n\n\nclass YouTubeFrameFeed:\n    def __init__(self):\n        self.lock = threading.Lock()\n        self.worker = None\n        self.last_request = 0.0\n        self.frame = None\n        self.picture = None\n        self.generation = -10**9\n        self.visit = -10**9\n\n    def snapshot(self):\n        with self.lock:\n            self.last_request = time.monotonic()\n            if self.worker is None:\n                self.worker = threading.Thread(target=self._watch, name="paf-youtube-frames", daemon=True)\n                self.worker.start()\n            if self.frame and time.monotonic() - self.frame[0] < 8:\n                return dict(self.frame[1], art_generation=self.generation)\n            return None\n\n    def artwork(self):\n        with self.lock:\n            if self.frame and time.monotonic() - self.frame[0] < 8:\n                return self.picture\n            return None\n\n    def _watch(self):\n        previous = None\n        next_capture = 0.0\n        missing = 0\n        try:\n            while True:\n                with self.lock:\n                    if time.monotonic() - self.last_request > 30:\n                        return\n                window, picture = None, None\n                try:\n                    foreground = foreground_window()\n                    if foreground:\n                        window = foreground\n                        if window[:2] != previous:\n                            next_capture = 0.0\n                        if time.monotonic() >= next_capture:\n                            next_capture = time.monotonic() + 5\n                            candidate = capture_window(window)\n                            if candidate and usable_picture(candidate):\n                                picture = candidate\n                    elif previous:\n                        window = retained_window(previous, open_youtube_windows())\n                except (ImportError, OSError, ValueError, RuntimeError):\n                    pass\n                if window and not picture and window[:2] != previous:\n                    try:\n                        picture = waiting_picture(window[1])\n                    except (ImportError, OSError, ValueError):\n                        pass\n                with self.lock:\n                    if window:\n                        missing = 0\n                        identity = window[:2]\n                        if identity != previous:\n                            self.visit -= 1\n                            self.picture = None\n                        if picture:\n                            self.generation -= 1\n                            self.picture = picture\n                        if self.picture:\n                            self.frame = (time.monotonic(), {\n                                "playing": True, "paused": False, "position_seconds": 0,\n                                "duration_seconds": 0, "lyric_timeline": [], "track_visit": self.visit,\n                                "metadata": {"Song": window[1], "Artist": "YouTube"},\n                                "art_count": 1, "source": "youtube_frames",\n                            })\n                        else:\n                            self.frame = None\n                        previous = identity\n                    elif previous and missing < 3:\n                        missing += 1\n                        if self.frame:\n                            self.frame = (time.monotonic(), self.frame[1])\n                    else:\n                        self.frame, self.picture, previous = None, None, None\n                        missing = 0\n                time.sleep(1)\n        finally:\n            with self.lock:\n                self.frame, self.picture, self.worker = None, None, None\n'
+
 class _PAFBundledFeatures(_paf_import_abc.MetaPathFinder, _paf_import_abc.Loader):
     def find_spec(self, fullname, path=None, target=None):
         if fullname in _PAF_BUNDLED_SOURCES:
@@ -618,10 +622,10 @@ except ImportError:  # pragma: no cover
 import csv
 from datetime import datetime, timezone, timedelta
 # Set to 0 when the terminal cannot render DEC SIXEL graphics.
-PLAYER_BUILD_ID = '2026-12-15-v813-web-layout-scale'
+PLAYER_BUILD_ID = '2026-12-21-v830-youtube-frame-retention'
 PROGRAM_TITLE                   = "PAFplayer"
-PROGRAM_VERSION = 'V813'
-PROGRAM_RELEASE_LABEL = 'V813'
+PROGRAM_VERSION = 'V830'
+PROGRAM_RELEASE_LABEL = 'V830'
 
 # A Discord webhook is a credential, not a setting.  Keep it out of JSON,
 # the registry, logs, browser state, and environment persistence.  Windows
@@ -1645,6 +1649,7 @@ REPEAT_NEXT = "repeat-next"
 REPEAT_PREVIOUS = "repeat-prev"
 REPEAT_DOUBLE = "repeat-double"
 SHUFFLE_NEXT = "shuffle-next"
+HISTORICAL_SHUFFLE_ENABLE = "historical-shuffle-enable"
 SHUFFLE_PREVIOUS = "shuffle-prev"
 SHUFFLE_DOUBLE = "shuffle-double"
 RANDOMIZE_PLAYLIST = "randomize-playlist"
@@ -12045,6 +12050,13 @@ for _v805_removed in ("written", "singer", "volume", "fool", "finding", "bloom")
     semantic.pop(_v805_removed, None)
     SEMANTIC_PHRASES.pop(_v805_removed, None)
 
+# Romanized Japanese lyric words. Avoid short particles and English homographs.
+semantic.update({
+    "sora": "🌌", "kumo": "☁️", "kanashimi": "😢", "asa": "🌅",
+    "tori": "🐦", "koe": "🗣️", "namida": "😭", "hohoemu": "😊",
+    "aishite": "❤️ me", "tsumetasa": "❄️", "mado": "🪟",
+})
+
 # Explicit inflections track their base mapping; do not infer arbitrary verbs.
 EMOJIMAX_BASE_SUFFIX = {
     "praying": ("pray", "ing"), "speaking": ("speak", "ing"),
@@ -12777,6 +12789,8 @@ PLAYER_SETTING_DEFAULTS: dict[str, int] = {
     "Shuffle": 1,
     "RepeatMode": 0,
     "ShuffleMode": 1,
+    "RawSrtHighlighting": 1,
+    "RawLrcHighlighting": 1,
     "ShuffleExpirationMinutes": int(round(SHUFFLE_EXPIRATION_IN_HOURS * 60.0)),
     "DrcsEnabled": int(bool(ENABLE_DRCS_VISUALIZER)),
     "VisualizerBarsEnabled": 1,
@@ -20199,10 +20213,30 @@ def layout_raw_srt_blocks(
     return tuple(pages or ((),)), cue_pages, cue_lengths
 
 
+def raw_lrc_preview_srt(text: str) -> str:
+    """Adapt start-only LRC cues for the shared column renderer, in memory only."""
+    cues = parse_timed_lyrics_text(text, "lrc")
+    def stamp(value):
+        milliseconds = max(0, round(value * 1000))
+        seconds, milliseconds = divmod(milliseconds, 1000)
+        minutes, seconds = divmod(seconds, 60)
+        hours, minutes = divmod(minutes, 60)
+        return f"{hours:02}:{minutes:02}:{seconds:02},{milliseconds:03}"
+    blocks = []
+    for index, (start, end, lyric) in enumerate(cues):
+        if end is None:
+            end = start + _estimated_lyric_duration(lyric)
+            if index + 1 < len(cues): end = min(end, cues[index + 1][0])
+        blocks.append(f"{index + 1}\n{stamp(start)} --> {stamp(end)}\n{lyric}")
+    return "\n\n".join(blocks)
+
+
 class RawSrtHighlighter:
     """Anchored raw-SRT columns with timestamp-driven progressive cue color."""
 
-    def __init__(self, text: str, width: int, rows: int):
+    def __init__(self, text: str, width: int, rows: int, format_hint: str = "srt"):
+        if format_hint == "lrc":
+            text = raw_lrc_preview_srt(text)
         self.blocks = parse_raw_srt_blocks(text)
         if not any(block.cue_index is not None for block in self.blocks):
             raise ValueError("The selected SRT contains no complete timed cues")
@@ -20340,6 +20374,27 @@ def raw_srt_sidecar_for_audio(
         return Path(override_path) if kind == "srt" else None
     candidate = _find_timed_lyric_sidecar(audio_path)
     return candidate if candidate is not None and candidate.suffix.casefold() == ".srt" else None
+
+
+def raw_lyric_sidecar_for_audio(audio_path, override_path, override_format, srt_enabled, lrc_enabled):
+    """Prefer SRT when both previews are enabled; respect explicit lyric sources."""
+    if override_path is not None:
+        kind = str(override_format or override_path.suffix).casefold().lstrip('.')
+        return Path(override_path) if ((kind == 'srt' and srt_enabled) or
+                                       (kind == 'lrc' and lrc_enabled)) else None
+    if srt_enabled:
+        srt = raw_srt_sidecar_for_audio(audio_path, None, None)
+        if srt is not None: return srt
+    if lrc_enabled:
+        candidate = audio_path.with_suffix('.lrc')
+        if candidate.is_file(): return candidate
+        try:
+            wanted = unicodedata.normalize('NFC', audio_path.stem).casefold()
+            return next((p for p in audio_path.parent.iterdir() if p.suffix.casefold() == '.lrc'
+                         and unicodedata.normalize('NFC', p.stem).casefold() == wanted and p.is_file()), None)
+        except OSError:
+            return None
+    return None
 
 
 def _find_timed_lyric_sidecar(audio_path: Path) -> Path | None:
@@ -27484,7 +27539,8 @@ _HASH_COMMAND_ACTIONS = {
     'reset': VOLUME_AND_SPEED_RESET, 'speedup': SPEED_UP, 'speeddown': SPEED_DOWN,
     'speedreset': SPEED_RESET, 'repeat': REPEAT_NEXT, 'repeatnext': REPEAT_NEXT,
     'repeatprevious': REPEAT_PREVIOUS, 'repeatdouble': REPEAT_DOUBLE,
-    'shuffle': SHUFFLE_NEXT, 'shufflenext': SHUFFLE_NEXT,
+    'shuffle': HISTORICAL_SHUFFLE_ENABLE, 'historicalshuffle': HISTORICAL_SHUFFLE_ENABLE,
+    'shufflenext': SHUFFLE_NEXT,
     'shuffleprevious': SHUFFLE_PREVIOUS, 'shuffledouble': SHUFFLE_DOUBLE,
     'randomize': RANDOMIZE_PLAYLIST, 'loop': LOOP_TOGGLE, 'urls': BROWSE_URLS,
     'url': OPEN_PRIMARY_URL, 'playlist': PLAYLIST_WINDOW_TOGGLE,
@@ -27494,6 +27550,7 @@ _HASH_COMMAND_ACTIONS = {
     'treatmentprevious': KARAOKE_TREATMENT_PREVIOUS, 'emoji': KARAOKE_EMOJI_TOGGLE,
     'artwork': EXTERNAL_ALBUM_ART_TOGGLE, 'floatinglyrics': FLOATING_LYRICS_TOGGLE,
     'sixel': DRCS_VISUALIZER_TOGGLE, 'fps': FPS_HUD_TOGGLE,
+    'learned': MARK_SONG_LEARNED, 'l': MARK_SONG_LEARNED,
 }
 
 
@@ -41727,6 +41784,15 @@ details{margin-top:18px}pre{white-space:pre-wrap;word-break:break-word;backgroun
   <div class="toggle-grid" id="artworkPopupControls"><button id="artworkPopupConfigButton" class="secondary-button web-only-button" title="Configure artwork lyric coloring">Configure</button><label class="toggle web-only-button" title="Keep the artwork pop-up above other windows"><input type="checkbox" id="artworkPopupTopmostButton"><span>Always On Top</span></label><button id="artworkPopupBringTopButton" class="secondary-button web-only-button" title="Bring the artwork pop-up to the top without changing its saved always-on-top setting">Bring to Top</button><button id="artworkPopupBringCenterButton" class="secondary-button web-only-button" title="Show this window in the center of the active screen">Bring to Center</button><label class="toggle web-only-button" title="Display-only: restore recognized asterisk-masked profanity in artwork karaoke"><input type="checkbox" id="artworkPopupDecensorButton"><span>De-censor profanity</span></label></div>
   <div class="emojimax-config-row" id="artworkEmojimaxOptions"><label class="tiny-toggle" title="Apply Emojimaxx to artwork and floating lyrics"><input type="checkbox" id="artworkPopupEmojiMaxxButton">Emojimaxx</label><button id="artworkPopupEmojiMaxxConfigButton" class="secondary-button web-only-button" title="Jump to Web Emojimaxx controls">EmojiMaxx config</button><span class="emojimax-solution-controls" id="artworkSolutionOptions"></span></div>
 </div>
+<div class="group" id="waveshareFrameSection">
+  <h3>Waveshare Frame Integration</h3>
+  <label class="toggle"><input type="checkbox" id="frameReverseEmoji"> Tiny emoji under lyric words on the frame</label>
+  <span id="frameReverseEmojiStatus" aria-live="polite"></span>
+  <p class="note">For discovery, connect the frame and player to the same network. The frame can also connect to a PC address entered in its Settings.</p>
+  <label>Reverse Emojimaxx browser preview <input id="framePreviewText" value="The dog is on fire"></label>
+  <button type="button" id="framePreviewButton">Preview</button>
+  <div id="framePreviewResult" aria-live="polite" style="font-size:1.6em;white-space:pre-wrap"></div>
+</div>
 <div class="group section-idle" id="idleBehaviorSection">
   <h3>🌙 Idle Behavior</h3>
   <p class="note">Controls automatic artwork motion after Windows input becomes idle. Music mode uses the same actual beat/onset analysis and timestamp correction as progress-bar coloration.</p>
@@ -43029,11 +43095,63 @@ function setupConfigPanelToggle(){
   apply(localStorage.getItem('paf-config-panel-enabled')==='1');
   button.onclick=()=>apply(document.body.classList.contains('config-panel-disabled'));
 }
+const frameReverseEmoji=document.getElementById('frameReverseEmoji');
+const frameReverseEmojiStatus=document.getElementById('frameReverseEmojiStatus');
+frameReverseEmoji.disabled=true;
+fetch('/api/waveshare-options').then(r=>{
+  if(!r.ok)throw Error();
+  return r.json();
+}).then(data=>{
+  frameReverseEmoji.checked=data.reverse_emoji;
+  frameReverseEmoji.disabled=false;
+}).catch(()=>{frameReverseEmojiStatus.textContent='Frame settings unavailable';});
+frameReverseEmoji.onchange=async ()=>{
+  const enabled=frameReverseEmoji.checked;
+  frameReverseEmoji.disabled=true;
+  try{
+    const response=await fetch('/api/waveshare-options',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({reverse_emoji:enabled})});
+    if(!response.ok)throw Error();
+    frameReverseEmojiStatus.textContent=enabled?'Enabled for this player session':'Disabled';
+  }catch{
+    frameReverseEmoji.checked=!enabled;
+    frameReverseEmojiStatus.textContent='Could not update frame settings';
+  }finally{frameReverseEmoji.disabled=false;}
+};
+document.getElementById('framePreviewButton').onclick=async ()=>{
+  const text=document.getElementById('framePreviewText').value.slice(0,8192);
+  const result=document.getElementById('framePreviewResult');
+  try {
+    const response=await fetch('/api/web-karaoke-render',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text,emojimax:true})});
+    if(!response.ok) throw Error();
+    const {solutions}=await response.json();
+    result.replaceChildren();
+    let cursor=0;
+    for(const {solution,display} of solutions){
+      const terms=text.slice(cursor).matchAll(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu);
+      const term=Array.from(terms).find(word=>word[0].toLowerCase()===solution.toLowerCase());
+      if(!term) continue;
+      const start=cursor+term.index;
+      const ruby=document.createElement('ruby');
+      ruby.style.rubyPosition='under';
+      ruby.append(term[0]);
+      const emoji=document.createElement('rt');
+      emoji.textContent=display;
+      ruby.append(emoji);
+      result.append(text.slice(cursor,start),ruby);
+      cursor=start+term[0].length;
+    }
+    result.append(text.slice(cursor));
+  } catch {
+    result.textContent='Preview unavailable';
+  }
+};
 let configTabScrollRaf=0;
 function setupConfigTabs(){
   const frame=document.getElementById('choicesFrame'),bar=document.getElementById('configTabs');if(!frame||!bar)return;
   const defs=[
-    ['playbackMirrorSection','Playback'],['webKaraokeSection','Web Karaoke'],['artworkPopupSection','Artwork'],['aiDjSection','AI DJ'],['idleBehaviorSection','Idle Behavior'],['floatingLyricsSection','Floating Lyrics'],
+    ['playbackMirrorSection','Playback'],['webKaraokeSection','Web Karaoke'],['artworkPopupSection','Artwork'],['aiDjSection','AI DJ'],['waveshareFrameSection','Waveshare Frame'],['idleBehaviorSection','Idle Behavior'],['floatingLyricsSection','Floating Lyrics'],
     ['playlistSection','Playlist'],['karaokeSection','Console Karaoke'],['visualizerSection','Console Visualizer'],['windowsMediaSection','🪟 Windows / Lock Screen'],['consoleAlertsSection','Console Alerts'],['errorDeliverySection','Error delivery'],['progressSection','Progress Bar'],
     ['webBackgroundSection','Webpage Background'],['experimentalSection','Experimental'],['workflowDiscordSection','Discord'],['matterSection','🏠 Matter'],['workflowSecuritySection','Security'],['lastFmSection','📡 Last.fm'],['monkeyMoteSection','💰 MonkeyMote'],['steamSection','🎮 Steam'],['workflowLogsSection','Logs'],['warningsSection','Warnings'],['errorsSection','Errors'],['workflowMonitorSection','📂 Monitoring'],['globalConfigSection','Global Config']
   ];
@@ -43707,6 +43825,78 @@ const host=document.getElementById('errors');function render(items){host.textCon
 </script></body></html>'''
 
 
+@lru_cache(maxsize=4)
+def waveshare_artwork(primary: bytes, extras: tuple[bytes, ...], rotation: int) -> bytes:
+    from PIL import Image, ImageOps
+
+    canvas = Image.new("RGB", (1024, 600), "#101620")
+    with Image.open(io.BytesIO(primary)) as source:
+        cover = ImageOps.contain(ImageOps.exif_transpose(source).convert("RGB"), canvas.size)
+    x, y = (1024 - cover.width) // 2, (600 - cover.height) // 2
+    side = x >= y
+    band = x if side else y
+    if extras and band >= 24:
+        size = (band, 600) if side else (1024, band)
+        origins = ((0, 0), (x + cover.width, 0)) if side else ((0, 0), (0, y + cover.height))
+        for index, origin in enumerate(origins):
+            try:
+                with Image.open(io.BytesIO(extras[(rotation + index) % len(extras)])) as source:
+                    tile = ImageOps.fit(ImageOps.exif_transpose(source).convert("RGB"), size,
+                                        centering=(1.0, 0.5) if side and index else (0.0, 0.5))
+                canvas.paste(tile, origin)
+            except (OSError, ValueError):
+                continue
+    canvas.paste(cover, (x, y))
+    encoded = io.BytesIO()
+    canvas.save(encoded, "JPEG", quality=91)
+    return encoded.getvalue()
+
+
+@lru_cache(maxsize=8)
+def waveshare_prefetch_image(path: Path, modified: int, size: int) -> bytes | None:
+    raw = extract_album_art(path)
+    if not raw:
+        return None
+    try:
+        from PIL import Image, ImageOps
+    except ImportError:
+        ffmpeg = paf_ffmpeg_tool_path("ffmpeg")
+        if not ffmpeg:
+            return raw if raw[:2] == bytes((255, 216)) else None
+        result = subprocess.run(
+            [ffmpeg, "-nostdin", "-v", "error", "-i", "pipe:0", "-frames:v", "1",
+             "-vf", "scale=480:480:force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2",
+             "-c:v", "mjpeg", "-pix_fmt", "yuvj420p", "-q:v", "5", "-f", "image2pipe", "pipe:1"],
+            input=raw, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=3,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        return result.stdout if result.returncode == 0 and result.stdout[:2] == bytes((255, 216)) else None
+    with Image.open(io.BytesIO(raw)) as source:
+        preview = ImageOps.exif_transpose(source).convert("RGB")
+        preview.thumbnail((480, 480))
+        encoded = io.BytesIO()
+        preview.save(encoded, "JPEG", quality=82)
+        return encoded.getvalue()
+
+
+@lru_cache(maxsize=1)
+def waveshare_emoji_atlas() -> bytes:
+    from PIL import Image, ImageDraw, ImageFont
+
+    # Fixed wire order shared with the firmware. Use the current Emojimaxx
+    # mapping and render on the PC, where a color emoji font is available.
+    words = "cat dog fire love heart sun moon star music rain snow water flower rose bird kiss dance night light house car tree eyes hand world".split()
+    font = ImageFont.truetype(str(Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts" / "seguiemj.ttf"), 36)
+    sprites = bytearray()
+    for word in words:
+        glyph, matches = emojimax_plain_with_solutions(word)
+        tile = Image.new("RGBA", (48, 48))
+        if matches:
+            ImageDraw.Draw(tile).text((24, 24), glyph, font=font, embedded_color=True, anchor="mm")
+        sprites.extend(tile.resize((18, 18), Image.Resampling.LANCZOS).tobytes("raw", "BGRA"))
+    return bytes(sprites)
+
+
 class PAFWebServer:
     """Own one low-rate HTTP status/control server for the complete PAFPlayer session."""
 
@@ -43785,6 +43975,14 @@ class PAFWebServer:
         self._remote_lyric_timeline_revision = 0
         self._spectrum_raw_sequence = 0
         self._spectrum_state: dict[str, object] = {"spectrum": [], "sequence": 0, "paused": False}
+        from PAFPlayer_youtube_frames import YouTubeFrameFeed
+        self._youtube_frames = YouTubeFrameFeed()
+        self._vlc_subtitles = None
+        vlc_password = os.environ.get("PAFPLAYER_VLC_HTTP_PASSWORD")
+        vlc_port = os.environ.get("PAFPLAYER_VLC_HTTP_PORT", "8080")
+        if vlc_password and re.fullmatch(r"[0-9]{1,5}", vlc_port) and 0 < int(vlc_port) <= 65535:
+            from PAFPlayer_vlc_subtitles import VLCSubtitleFeed
+            self._vlc_subtitles = VLCSubtitleFeed(vlc_password, paf_ffmpeg_tool_path, int(vlc_port))
         self._status_json_bytes = b"{}"
         self._spectrum_json_bytes = b"{\"spectrum\":[],\"sequence\":0,\"paused\":false}"
         self._http_perf_lock = threading.Lock()
@@ -44045,7 +44243,12 @@ class PAFWebServer:
                 self.send_header("Content-Type", content_type)
                 self.send_header("Content-Length", str(len(body)))
                 self.send_header("Cache-Control", "no-store")
-                self.send_header("X-PAF-Server-Time", str(time.time()))
+                now = time.time()
+                self.send_header("X-PAF-Server-Time", str(now))
+                if self.path.partition("?")[0] == "/api/status":
+                    local = time.localtime(now)
+                    seconds = local.tm_hour * 3600 + local.tm_min * 60 + local.tm_sec
+                    self.send_header("X-PAF-Local-Seconds", str(seconds))
                 self.send_header("X-PAF-Client-Local", "1" if self._client_is_local() else "0")
                 self.end_headers()
                 if self.command != "HEAD":
@@ -44286,9 +44489,30 @@ class PAFWebServer:
                 if path == "/help/discord":
                     self._send(200, _paf_discord_help_html().encode("utf-8"), "text/html; charset=utf-8")
                     return
+                if path == "/api/waveshare-options":
+                    self._json(200, {"reverse_emoji": bool(owner.snapshot().get("waveshare_reverse_emoji"))})
+                    return
+                if path == "/api/waveshare-emoji":
+                    try:
+                        atlas = waveshare_emoji_atlas()
+                    except (ImportError, OSError, ValueError):
+                        self._json(503, {"error": "Color emoji font unavailable"})
+                        return
+                    self._send(200, atlas, "application/octet-stream")
+                    return
                 if path == "/api/status":
                     owner.note_client_activity(); started = time.perf_counter()
-                    self._send(200, owner.status_json_snapshot(), "application/json; charset=utf-8")
+                    subtitles = None
+                    if (owner._vlc_subtitles and
+                            (self.headers.get("User-Agent") == "ESP32 HTTP Client/1.0" or query == "display=waveshare7b")):
+                        subtitles = owner._vlc_subtitles.snapshot()
+                    if subtitles is None and (self.headers.get("User-Agent") == "ESP32 HTTP Client/1.0"
+                            or query == "display=waveshare7b"):
+                        subtitles = owner._youtube_frames.snapshot()
+                    if subtitles is None:
+                        self._send(200, owner.status_json_snapshot(), "application/json; charset=utf-8")
+                    else:
+                        self._json(200, subtitles)
                     owner._record_http_perf("status", time.perf_counter() - started)
                     return
                 if path == "/api/runtime-diagnostics":
@@ -44422,13 +44646,52 @@ class PAFWebServer:
                         "repair_others": bool(settings.get("RenameRepairOtherPlaylists", 0)),
                     })
                     return
+                if path == "/api/waveshare/next-art":
+                    image = None
+                    with contextlib.suppress(ImportError, OSError, ValueError, subprocess.SubprocessError):
+                        image = owner.waveshare_next_cover()
+                    self._send(200 if image else 404, image or b"", "application/octet-stream")
+                    return
                 if path == "/api/art":
+                    if (self.headers.get("User-Agent") == "ESP32 HTTP Client/1.0"
+                            or "display=waveshare7b-canvas" in query.split("&")
+                            or "display=waveshare7b" in query.split("&")):
+                        picture = owner._vlc_subtitles.artwork() if owner._vlc_subtitles else None
+                        if picture is None:
+                            picture = owner._youtube_frames.artwork()
+                        if picture is not None:
+                            if picture:
+                                self._send(200, picture, "image/jpeg")
+                            else:
+                                self._send(404, b"", "application/octet-stream")
+                            return
                     requested_index: int | None = None
                     match = re.search(r"(?:^|&)index=(-?\d+)(?:&|$)", query)
                     if match:
                         with contextlib.suppress(ValueError):
                             requested_index = int(match.group(1))
+                    if "display=waveshare7b-canvas" in query.split("&"):
+                        primary, extras = owner.waveshare_art_snapshot()
+                        if primary:
+                            try:
+                                rotation = (requested_index or 0) % max(1, len(extras))
+                                self._send(200, waveshare_artwork(primary, extras, rotation), "image/jpeg")
+                                return
+                            except (ImportError, OSError, ValueError):
+                                pass
+                        self._send(404, b"", "application/octet-stream")
+                        return
                     art, mime = owner.art_snapshot(requested_index)
+                    if art and "display=waveshare7b" in query.split("&"):
+                        try:
+                            from PIL import Image
+                            with Image.open(io.BytesIO(art)) as cover:
+                                cover.thumbnail((296, 296))
+                                encoded = io.BytesIO()
+                                cover.convert("RGB").save(encoded, "JPEG", quality=85)
+                                art, mime = encoded.getvalue(), "image/jpeg"
+                        except (ImportError, OSError, ValueError):
+                            pass
                     if art:
                         self._send(200, art, mime)
                     else:
@@ -44536,6 +44799,16 @@ class PAFWebServer:
                                          "added_to_playlist": len(paths) - already_in_playlist})
                     except (ValueError, OSError) as exc:
                         self._json(400, {"ok": False, "error": str(exc)})
+                    return
+                if path == "/api/waveshare-options":
+                    value = payload.get("reverse_emoji")
+                    if type(value) is not bool:
+                        self._json(400, {"error": "reverse_emoji must be boolean"})
+                        return
+                    with owner._lock:
+                        owner._state["waveshare_reverse_emoji"] = value
+                        owner._refresh_status_json_locked()
+                    self._json(200, {"reverse_emoji": value})
                     return
                 if path == "/api/action":
                     action = str(payload.get("action", ""))
@@ -44769,6 +45042,9 @@ class PAFWebServer:
         )
         self._thread.start()
         self._playlist_job_stop.clear()
+        if self.port == 666 and self.host in ("", "0.0.0.0"):
+            threading.Thread(target=self._display_discovery_loop, args=(httpd,),
+                             name="pafplayer-display-discovery", daemon=True).start()
         self._playlist_job_thread = threading.Thread(
             target=self._playlist_job_loop, name="pafplayer-web-playlist-jobs", daemon=True
         )
@@ -44786,6 +45062,24 @@ class PAFWebServer:
         except Exception as exc:
             append_pafplayer_exception("start optional lock-screen publisher", exc)
         return True
+
+    def _display_discovery_loop(self, owner) -> None:
+        """Answer the dedicated display's local UDP discovery request."""
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as listener:
+                listener.bind(("", 666))
+                listener.settimeout(0.5)
+                while self._httpd is owner:
+                    try:
+                        message, peer = listener.recvfrom(128)
+                    except socket.timeout:
+                        continue
+                    except ConnectionResetError:
+                        continue
+                    if message == b"PAFPlayer display discover v1":
+                        listener.sendto(b"PAFPlayer display here v1", peer)
+        except OSError as exc:
+            append_pafplayer_exception("display discovery UDP 666", exc)
 
     def _playlist_job_loop(self) -> None:
         """Run potentially expensive playlist mutations away from HTTP request handlers."""
@@ -45076,6 +45370,40 @@ class PAFWebServer:
         with self._lock:
             return Path(self._current_audio) if self._current_audio is not None else None
 
+    def waveshare_next_cover(self) -> bytes | None:
+        playlist = self.playlist_snapshot(limit=20)
+        if not playlist.get("active"):
+            return None
+        index = int(playlist.get("current_index", -1))
+        if index < 0:
+            return None
+        queue = playlist.get("queue") or []
+        future = next((item.get("path") for item in playlist.get("items", ())
+                       if item.get("index") == index + 2), None)
+        candidate = queue[0] if queue else future
+        if not candidate:
+            return None
+        path = Path(candidate)
+        if path == self.current_audio():
+            return None
+        info = path.stat()
+        jpeg = waveshare_prefetch_image(path, info.st_mtime_ns, info.st_size)
+        if not jpeg or len(jpeg) >= 128 * 1024 - 4:
+            return None
+        key = 2166136261
+        for byte in str(path).encode("utf-8"):
+            key = ((key ^ byte) * 16777619) & 0xffffffff
+        return key.to_bytes(4, "little") + jpeg if key else None
+
+    def waveshare_art_snapshot(self) -> tuple[bytes | None, tuple[bytes, ...]]:
+        with self._lock:
+            primary = getattr(self, "_waveshare_primary", None) or self._art_bytes
+            extras = tuple(dict.fromkeys(
+                data for data in (*self._art_variants, *self._named_art.values())
+                if data and data != primary
+            ))
+            return primary, extras
+
     def art_snapshot(self, index: int | None = None) -> tuple[bytes | None, str]:
         """Return the requested related-art variant, defaulting to the primary cover.
 
@@ -45211,6 +45539,7 @@ class PAFWebServer:
             self._art_variants = []
             self._art_variant_mimes = []
             self._named_art = {}
+            self._waveshare_primary = None
             self._named_art_mosaic = None
             self._named_art_mosaic_checkerboard = None
             self._art_worker_generation += 1
@@ -45235,6 +45564,11 @@ class PAFWebServer:
                 named_art = {}
             mosaic = mosaic_web_art_bytes(cleaned)
             checkerboard_mosaic = mosaic_web_art_bytes(cleaned, checkerboard=True)
+            primary = None
+            with contextlib.suppress(Exception):
+                primary = extract_album_art(path)
+                if primary and primary not in cleaned:
+                    cleaned.insert(0, primary)
             with self._lock:
                 if generation != self._art_worker_generation:
                     return
@@ -45249,6 +45583,7 @@ class PAFWebServer:
                     else "application/octet-stream"
                 )
                 self._named_art = {str(k): bytes(v) for k, v in named_art.items() if v}
+                self._waveshare_primary = primary
                 self._named_art_mosaic = mosaic
                 self._named_art_mosaic_checkerboard = checkerboard_mosaic
                 self._art_generation += 1
@@ -45288,6 +45623,11 @@ class PAFWebServer:
                 named_art = {}
             mosaic = mosaic_web_art_bytes(cleaned)
             checkerboard_mosaic = mosaic_web_art_bytes(cleaned, checkerboard=True)
+            primary = None
+            with contextlib.suppress(Exception):
+                primary = extract_album_art(path)
+                if primary and primary not in cleaned:
+                    cleaned.insert(0, primary)
             with self._lock:
                 if generation != self._art_worker_generation:
                     return
@@ -45302,6 +45642,7 @@ class PAFWebServer:
                     else "application/octet-stream"
                 )
                 self._named_art = {str(k): bytes(v) for k, v in named_art.items() if v}
+                self._waveshare_primary = primary
                 self._named_art_mosaic = mosaic
                 self._named_art_mosaic_checkerboard = checkerboard_mosaic
                 self._art_generation += 1
@@ -55580,9 +55921,11 @@ def play_audio_file(
     lyric_override_format: str | None = None,
     simple_mode: bool = False,
     raw_srt_highlighting: bool = False,
+    raw_lrc_highlighting: bool = False,
     playback_focus=None,
     shuffle_state: list[bool] | None = None,
     shuffle_mode_state: list[int] | None = None,
+    historical_shuffle_callback=None,
     shuffle_expiration_hours_state: list[float] | None = None,
     visualizer_mode_state: list[int] | None = None,
     persistence_mode_state: list[int] | None = None,
@@ -55965,13 +56308,19 @@ def play_audio_file(
         else (load_lyrics(audio_path, override_path=lyric_override_path, override_format=lyric_override_format) if lyrics_display else [])
     )
     raw_srt_text = ""
-    if raw_srt_highlighting:
-        raw_srt_path = raw_srt_sidecar_for_audio(
-            audio_path, lyric_override_path, lyric_override_format
+    raw_preview_format = "srt"
+    raw_srt_path = None
+    if simple_mode and (raw_srt_highlighting or raw_lrc_highlighting):
+        raw_srt_path = raw_lyric_sidecar_for_audio(
+            audio_path, lyric_override_path, lyric_override_format,
+            raw_srt_highlighting, raw_lrc_highlighting,
         )
         if raw_srt_path is not None:
+            raw_preview_format = str(lyric_override_format or raw_srt_path.suffix).lstrip('.').casefold()
             try:
                 raw_srt_text = _read_lyrics_sidecar_text(raw_srt_path)
+                if raw_preview_format == 'lrc' and lyrics_display:
+                    lyrics = parse_timed_lyrics_text(raw_srt_text, 'lrc')
             except OSError as exc:
                 print(
                     f"⚠ --raw-srt-highlighting could not read {raw_srt_path}: {exc}; "
@@ -56562,6 +56911,7 @@ def play_audio_file(
                     raw_srt_text,
                     max(20, shutil.get_terminal_size((120, 30)).columns - 1),
                     raw_srt_panel_rows,
+                    format_hint=raw_preview_format,
                 )
                 raw_srt_panel_rows = max(
                     line.row + 1 for page in raw_srt_highlighter.pages for line in page
@@ -62881,7 +63231,9 @@ def play_audio_file(
     if lyrics_display:
         from PAFPlayer_live_lyrics import LiveLyricsMonitor
         def live_lyrics_source():
-            if lyric_override_path is not None:
+            if raw_srt_path is not None and raw_srt_text:
+                path, kind = raw_srt_path, raw_preview_format
+            elif lyric_override_path is not None:
                 path = Path(lyric_override_path)
                 kind = str(lyric_override_format or path.suffix).casefold().lstrip('.')
             else:
@@ -63182,7 +63534,7 @@ def play_audio_file(
             """Read player actions and apply playlist-window requests on the owner thread."""
             nonlocal audio_path, lyrics, LYRIC_ROWS, last_lyric_index, lyric_transition_index, last_console_sung_lyric
             nonlocal raw_srt_text, raw_srt_highlighter, raw_srt_panel_rows
-            nonlocal default_restore_mode
+            nonlocal default_restore_mode, shuffle_mode
             latest_lyric_update = None
             if live_lyrics_monitor is not None:
                 while True:
@@ -63203,9 +63555,10 @@ def play_audio_file(
                 lyric_transition_index = None
                 last_console_sung_lyric = None
                 if (
-                    raw_srt_highlighting
+                    (raw_srt_highlighting or raw_lrc_highlighting)
                     and simple_mode
-                    and Path(_updated_path).suffix.casefold() == '.srt'
+                    and raw_srt_path is not None
+                    and Path(_updated_path) == raw_srt_path
                 ):
                     if not isinstance(updated_srt_text, str):
                         updated_srt_text = _read_lyrics_sidecar_text(_updated_path)
@@ -63217,6 +63570,7 @@ def play_audio_file(
                                 raw_srt_text,
                                 max(20, shutil.get_terminal_size((120, 30)).columns - 1),
                                 max(4, raw_srt_panel_rows),
+                                format_hint=raw_preview_format,
                             )
                             raw_srt_panel_rows = max(
                                 line.row + 1
@@ -63434,6 +63788,24 @@ def play_audio_file(
                         set_transient_notice('AI DJ is sleeping now', seconds=3.0)
                     else:
                         resolved = hash_command_action(command)
+                        if resolved == HISTORICAL_SHUFFLE_ENABLE:
+                            try:
+                                if historical_shuffle_callback is not None:
+                                    historical_shuffle_callback()
+                                elif not all([save_player_setting_value("Shuffle", 1),
+                                              save_player_setting_value("ShuffleMode", 1)]):
+                                    raise OSError("Could not save historical shuffle settings")
+                                shuffle_mode = 1
+                                if shuffle_mode_state is not None: shuffle_mode_state[0] = 1
+                                if shuffle_state is not None: shuffle_state[0] = True
+                                if web_server is not None:
+                                    web_server.publish(shuffle=True, shuffle_mode=1,
+                                                       shuffle_mode_name=SHUFFLE_MODE_NAMES[1])
+                                set_transient_notice("Historical shuffle enabled and saved for future runs", seconds=6.0)
+                                append_pafplayer_trace("shuffle.historical-enabled", command=command, persisted=True)
+                            except Exception as exc:
+                                set_transient_error("Could not save historical shuffle: " + str(exc), seconds=6.0)
+                            return None
                         if resolved is not None:
                             return resolved
                         set_transient_notice("Unknown command: #" + command, seconds=3.0)
@@ -67420,6 +67792,8 @@ class PlayWaveFileTests(unittest.TestCase):
         self.assertEqual(QUIT_Q, hash_command_action('quit'))
         self.assertEqual(NEXT_FILE, hash_command_action('next'))
         self.assertEqual(HUD_WARNING_HISTORY, hash_command_action('warnings'))
+        self.assertEqual(MARK_SONG_LEARNED, hash_command_action('learned'))
+        self.assertEqual(MARK_SONG_LEARNED, hash_command_action('l'))
         self.assertIsNone(hash_command_action('commands'))
         workflow_source = _PAF_BUNDLED_SOURCES['PAFPlayer_web_workflows']
         self.assertIn("elif 'talk_now' in payload:", workflow_source)
@@ -80779,14 +81153,82 @@ _PAF_NO_AI = False
 _PAF_REMOTE_MOUSE = False
 
 
+def create_full_lyric_database() -> int:
+    """Collate every SRT and LRC sidecar under C:\\mp3 into UTF-8 DAT files."""
+    collection = Path(r"C:\mp3")
+    destination = collection / "lists" if (collection / "lists").is_dir() else Path(os.environ.get("TEMP", tempfile.gettempdir()))
+    if not collection.is_dir():
+        print(f"Could not find the music collection at {collection}.", file=sys.stderr)
+        return 2
+    destination.mkdir(parents=True, exist_ok=True)
+    outputs = {
+        ".srt": destination / "all-lyrics-srt.DAT",
+        ".lrc": destination / "all-lyrics-lrc.DAT",
+    }
+    for suffix, output in outputs.items():
+        entries = []
+        sidecars = [sidecar for sidecar in sorted(collection.rglob(f"*{suffix}"), key=lambda p: str(p).casefold())
+                    if destination not in sidecar.parents and not sidecar.is_symlink()]
+        total = len(sidecars)
+        for index, sidecar in enumerate(sidecars, 1):
+            percent = (index / total * 100) if total else 100
+            status = f"\r{suffix[1:].upper()}  {index:,}/{total:,}  {percent:6.2f}%  {sidecar.name}"
+            print(status[:max(80, shutil.get_terminal_size((120, 20)).columns - 1)], end="", flush=True)
+            try:
+                text = sidecar.read_text(encoding="utf-8-sig")
+            except (OSError, UnicodeError) as exc:
+                print(f"Skipping unreadable {sidecar}: {exc}", file=sys.stderr)
+                continue
+            entries.append(f"===== {sidecar} =====\n{text.rstrip()}\n")
+        if total:
+            print("\r" + (" " * max(80, shutil.get_terminal_size((120, 20)).columns - 1)), end="\r", flush=True)
+        output.write_text("\n".join(entries), encoding="utf-8", newline="\n")
+        print(f"Wrote {len(entries):,} {suffix[1:].upper()} files to {output}")
+    return 0
+
+
+def consume_raw_highlighting_defaults(arguments):
+    """Validate all default edits before saving; return remaining playback arguments."""
+    names = {'--set-raw-srt-highlighting': 'RawSrtHighlighting',
+             '--set-raw-lrc-highlighting': 'RawLrcHighlighting'}
+    pending = {}; remaining = []; index = 0
+    while index < len(arguments):
+        arg = arguments[index]
+        option, equals, value = arg.partition('=')
+        if option in names:
+            if not equals:
+                index += 1
+                if index >= len(arguments): raise ValueError(option + ' requires on or off')
+                value = arguments[index]
+            value = value.strip().casefold()
+            if value not in {'on', 'off'}: raise ValueError(option + ' requires on or off')
+            pending[names[option]] = int(value == 'on')
+        else:
+            remaining.append(arg)
+        index += 1
+    for name, value in pending.items():
+        if not save_player_setting_value(name, value): raise OSError('Could not save ' + name)
+    return remaining, bool(pending)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run unit tests or preview the single supplied audio filename."""
     arguments = list(sys.argv[1:] if argv is None else argv)
+    try:
+        arguments, raw_defaults_changed = consume_raw_highlighting_defaults(arguments)
+    except (ValueError, OSError) as exc:
+        print('PAFPlayer: ' + str(exc), file=sys.stderr)
+        return 2
+    if raw_defaults_changed and not arguments:
+        print('PAFPlayer: raw lyric highlighting defaults saved.')
+        return 0
+    arguments = [{'--srt': '--raw-srt-highlighting', '--lrc': '--raw-lrc-highlighting'}.get(arg, arg)
+                 for arg in arguments]
     if arguments[:1] == ['--matter']:
         from PAFPlayer_matter import cli
         return cli(sys.modules[__name__],arguments[1:])
     simple_requested = (
-        any(option in {"--simple", "--light", "--raw-srt-highlighting"} for option in arguments)
+        any(option in {"--simple", "--light", "--raw-srt-highlighting", "--raw-lrc-highlighting"} for option in arguments)
         or os.environ.get("PAFPLAYER_SIMPLE", "").strip() == "1"
     )
     global _SIMPLE_INLINE_CONSOLE
@@ -80887,6 +81329,7 @@ def main(argv: list[str] | None = None) -> int:
                 "--check-lockscreen", "--check-lock-screen", "--install-lockscreen",
                 "--install-lock-screen", "--emojimaxx", "--emojimax", "--emojimax-file", "--last-played",
                  "--process-compound-subtitle-and-lyric-file", "--set-default-show-playlist-window"}
+    one_shot.add("--create-full-lyric-database")
     if (argv is None and arguments and not installed_child and os.name == "nt"
             and arguments not in (["randomize"], ["--randomize"])
             and not any(arg in one_shot or arg.startswith(("--install-survey-dry-run=", "--set-default-show-playlist-window=")) for arg in arguments)
@@ -81008,6 +81451,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"PAFPlayer {PROGRAM_RELEASE_LABEL} build {PLAYER_BUILD_ID}")
         print(Path(__file__).resolve())
         return 0
+    if arguments == ["--create-full-lyric-database"]:
+        return create_full_lyric_database()
     if arguments in (["--install-lockscreen"], ["--install-lock-screen"]):
         from PAFPlayer_lockscreen import install_embedded_lockscreen
         return install_embedded_lockscreen()
@@ -81187,6 +81632,7 @@ def main(argv: list[str] | None = None) -> int:
         usage_line("--speaker-test-5.1 / --speaker-test-7.1", "play sequential discrete-channel HDMI speaker bursts; no music file required")
         usage_line("--speaker-test-suite", "test 5.1 back/side + 7.1 at 48/96/192 kHz for Windows/HDMI routing diagnosis")
         usage_line("--process-compound-subtitle-and-lyric-file [DIR]", "scan SRT/LRC/TXT collection; write emoji-code-snippet.txt and open it in TXT editor")
+        usage_line("--create-full-lyric-database", "collate the entire C:\\mp3 SRT and LRC collection into UTF-8 DAT files")
         usage_line("--display-last-played-date-for-playlist PLAYLIST", "paged full-path history table + unwrapped playlist-analysis.txt export", note="progress: load → history match → analysis generation")
         usage_line("--last-played REGEX", "paged rainbow audit of every matching stored track and its last-played time")
         usage_line("-l, --loop / -L, --no-loop", "loop the current track", "on")
@@ -81331,6 +81777,10 @@ def main(argv: list[str] | None = None) -> int:
         usage_line("--simple / --light", "inline-friendly local playback: preserves console history and title, disables screen clearing plus console/popup art, web server, now-playing sidecar, and visualizers")
         usage_line("--use_lrc FILE / --use_srt FILE / --use_txt FILE", "preview an explicit lyric file for the first dispatched audio item only; especially useful with --simple")
         usage_line("--raw-srt-highlighting", "imply --simple; show complete SRT cue blocks in packed columns above playback and fade each cue left-to-right from its timestamps")
+        usage_line("--raw-lrc-highlighting / --lrc", "imply --simple; highlight LRC columns using estimated cue ends")
+        usage_line("--srt", "alias for --raw-srt-highlighting; explicitly choose SRT")
+        usage_line("--set-raw-srt-highlighting=on|off", "save the SRT preview default for --simple", "on")
+        usage_line("--set-raw-lrc-highlighting=on|off", "save the LRC fallback preview default for --simple", "on")
         usage_line("--album-art-style STYLE", "cover-on-black, cover-on-both, or cover-on-bars; aspect-mismatched covers tile from a centered origin", "cover-on-both")
         usage_line("--external-album-art / --no-external-album-art", "enable/disable separate movable GUI cover-art window for this run", "on" if ENABLE_EXTERNAL_ALBUM_ART_WINDOW else "off")
         usage_line("--external-album-art-idle-foreground-seconds=SECONDS", "idle time before auto-raising artwork; 0=never", f"{EXTERNAL_ALBUM_ART_IDLE_FOREGROUND_SECONDS:g}s")
@@ -81509,7 +81959,8 @@ def main(argv: list[str] | None = None) -> int:
     initial_blank_line = True
     lyric_override_path: Path | None = None
     lyric_override_format: str | None = None
-    raw_srt_highlighting = False
+    raw_srt_highlighting = bool(persisted_settings.get('RawSrtHighlighting', 1))
+    raw_lrc_highlighting = bool(persisted_settings.get('RawLrcHighlighting', 1))
     now_playing_enabled = True
     now_playing_sidecar = True
     external_now_playing: Path | None = None
@@ -81600,11 +82051,15 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"💥 ERROR: --theory values must be integers 1-{THEORY_MAX} ({PROGRAM_VERSION} accepts theories 1-{THEORY_MAX}).", file=sys.stderr)
                 return 2
             theory_modes.update(parsed_theories)
-        elif argument in {"--simple", "--light", "--raw-srt-highlighting"}:
+        elif argument in {"--simple", "--light", "--raw-srt-highlighting", "--raw-lrc-highlighting"}:
             # The opt-in light preset intentionally maps to ordinary switches,
             # so a later explicit command-line option can re-enable one surface.
             if argument == "--raw-srt-highlighting":
                 raw_srt_highlighting = True
+                raw_lrc_highlighting = False
+            elif argument == "--raw-lrc-highlighting":
+                raw_lrc_highlighting = True
+                raw_srt_highlighting = False
             album_art_display = False
             external_album_art_enabled = False
             web_server_enabled = False
@@ -82016,13 +82471,6 @@ def main(argv: list[str] | None = None) -> int:
         print("PAFPlayer: default playlist window visibility saved as "
               + ("yes." if show_playlist_window else "no."))
         return 0
-    if raw_srt_highlighting and lyric_override_path is not None and lyric_override_format != "srt":
-        print(
-            "💥 ERROR: --raw-srt-highlighting can be combined only with --use_srt, "
-            "not --use_lrc or --use_txt.",
-            file=sys.stderr,
-        )
-        return 2
     unsafe_v50_theories = theory_modes & {41, 42, 43, 44, 45}
     if unsafe_v50_theories:
         numbers = ",".join(str(number) for number in sorted(unsafe_v50_theories))
@@ -83370,6 +83818,23 @@ def main(argv: list[str] | None = None) -> int:
         if randomize_playlist:
             command_line_session_only_values.update({"Shuffle": int(persisted_settings.get("Shuffle", 1)),
                                                      "ShuffleMode": int(persisted_settings.get("ShuffleMode", 1))})
+        def enable_historical_shuffle_permanently():
+            """An explicit hash command supersedes temporary CLI shuffle choices."""
+            saved = [save_player_setting_value("Shuffle", 1),
+                     save_player_setting_value("ShuffleMode", 1)]
+            if not all(saved):
+                raise OSError("Could not save historical shuffle settings")
+            persisted_settings.update(Shuffle=1, ShuffleMode=1)
+            command_line_session_only_values.pop("Shuffle", None)
+            command_line_session_only_values.pop("ShuffleMode", None)
+            was_randomized = playlist_randomized_for_run[0]
+            playlist_randomized_for_run[0] = False
+            shuffle_mode_state[0] = 1
+            if shuffle_state is not None: shuffle_state[0] = True
+            successor_preparation.invalidate()
+            if was_randomized and playlist_path is not None:
+                force_rebuild_playlist_shuffle()
+
         def choose_new_playlist() -> Path | None:
             """Choose a replacement playlist; activation waits for current-session cleanup."""
             initial_dir = (
@@ -83756,10 +84221,12 @@ def main(argv: list[str] | None = None) -> int:
                 lyric_override_format=lyric_override_format,
                 simple_mode=simple_instance,
                 raw_srt_highlighting=raw_srt_highlighting,
+                raw_lrc_highlighting=raw_lrc_highlighting,
                 playback_focus=playback_focus,
                 backwards_playback_state=backwards_playback_state,
                 shuffle_state=shuffle_state,
                 shuffle_mode_state=shuffle_mode_state,
+                historical_shuffle_callback=enable_historical_shuffle_permanently,
                 shuffle_expiration_hours_state=shuffle_expiration_hours_state,
                 visualizer_mode_state=visualizer_mode_state,
                 persistence_mode_state=persistence_mode_state,
@@ -85444,6 +85911,73 @@ class V795RawSrtArrowRenderTests(unittest.TestCase):
         source = inspect.getsource(RawSrtHighlighter._styled_text)
         self.assertIn('line.text.split("➜ ", 1)', source)
         self.assertNotIn('line.text.split(" ➜ ", 1)', source)
+
+
+class V829YouTubeFrameTests(unittest.TestCase):
+    def test_only_recognized_browser_and_youtube_titles(self):
+        from PAFPlayer_youtube_frames import youtube_title
+        self.assertEqual(youtube_title("A video - YouTube - Google Chrome", r"C:\Apps\chrome.exe"), "A video")
+        self.assertEqual(youtube_title("A video — YouTube — Mozilla Firefox", "firefox.exe"), "A video")
+        self.assertIsNone(youtube_title("YouTube - Google Chrome", "chrome.exe"))
+        self.assertIsNone(youtube_title("A video - YouTube", "notepad.exe"))
+        self.assertIsNone(youtube_title("A video - Vimeo", "chrome.exe"))
+
+    def test_capture_discards_changed_foreground(self):
+        from unittest.mock import patch
+        import PAFPlayer_youtube_frames as feed
+        window = (12, "Video", (0, 0, 1024, 600))
+        with patch.object(feed, "foreground_window", return_value=None):
+            self.assertIsNone(feed.capture_window(window))
+
+    def test_capture_encodes_only_while_same_window_is_foreground(self):
+        from unittest.mock import patch
+        from PIL import Image
+        import PAFPlayer_youtube_frames as feed
+        window = (12, "Video", (0, 0, 32, 24))
+        image = Image.new("RGB", (32, 24), "magenta")
+        with patch.object(feed, "foreground_window", side_effect=[window, window]), patch("PIL.ImageGrab.grab", return_value=image):
+            self.assertTrue(feed.capture_window(window).startswith(b"\xff\xd8"))
+        with patch.object(feed, "foreground_window", side_effect=[window, None]), patch("PIL.ImageGrab.grab", return_value=image):
+            self.assertIsNone(feed.capture_window(window))
+
+    def test_stale_frames_do_not_supply_artwork(self):
+        from PAFPlayer_youtube_frames import YouTubeFrameFeed
+        import time
+        feed = YouTubeFrameFeed()
+        feed.frame = (time.monotonic() - 9, {"playing": True})
+        feed.picture = b"old"
+        self.assertIsNone(feed.artwork())
+
+    def test_current_frame_supplies_matching_status_and_artwork(self):
+        from PAFPlayer_youtube_frames import YouTubeFrameFeed
+        import time
+        feed = YouTubeFrameFeed()
+        feed.worker = object()
+        feed.frame = (time.monotonic(), {"playing": True, "track_visit": -123})
+        feed.picture = b"jpeg"
+        self.assertEqual(feed.snapshot()["art_generation"], feed.generation)
+        self.assertEqual(feed.artwork(), b"jpeg")
+
+
+
+class V830YouTubeFrameRetentionTests(unittest.TestCase):
+    def test_black_frames_are_rejected_and_waiting_frame_is_readable(self):
+        from PIL import Image
+        import io
+        from PAFPlayer_youtube_frames import usable_picture, waiting_picture
+        output = io.BytesIO()
+        Image.new("RGB", (80, 60), "black").save(output, "JPEG")
+        self.assertFalse(usable_picture(output.getvalue()))
+        self.assertTrue(usable_picture(waiting_picture("Video")))
+
+    def test_background_retention_requires_same_window_and_title(self):
+        from PAFPlayer_youtube_frames import retained_window
+        prior = (12, "Video")
+        window = (12, "Video", (0, 0, 100, 100))
+        self.assertEqual(retained_window(prior, [window]), window)
+        self.assertIsNone(retained_window(prior, [(12, "Other", (0, 0, 100, 100))]))
+        self.assertIsNone(retained_window(prior, [(13, "Video", (0, 0, 100, 100))]))
+        self.assertIsNone(retained_window(None, [window]))
 
 
 if __name__ == "__main__":

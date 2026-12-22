@@ -1,11 +1,52 @@
 # PAFPlayer documentation
 
-Current release: **V813** with the signed Windows Lock Screen companion **V532**.
-[Release notes](../releases/PAFPlayer_v813_web_layout_scale.md).
+Current release: **V830** with the signed Windows Lock Screen companion **V532**.
+[Release notes](../releases/PAFPlayer_v820_waveshare_reverse_emojimaxx.md).
+
+With firmware v1.0.12, **Tiny emoji under lyric words on the frame** enables an experimental overlay for 25 common words. The checkbox applies to the current player session. The player renders the small color emoji sprites using the Windows emoji font, and the frame downloads them once when enabled.
+
+Waveshare firmware v1.0.11 uses the same primary artwork lookup as the console spectrogram. The full cover stays centered, and related images fill and rotate in available margins.
+
+Open **Waveshare Frame** in Web Config for the **Waveshare Frame Integration** section and a browser preview of tiny Emojimaxx icons under eligible lyric words.
+
+The Waveshare bathroom display first tries the PC address saved in Settings. Firmware v1.0.4 can also discover a V817 player on the same broadcast network when the web server listens on all interfaces on port 666. Discovery uses UDP 666 and playback data uses TCP 666. Across routed networks, enter the reachable PC address manually.
+
+Type `#shuffle` or `#historicalshuffle` and press Enter to enable history-based
+shuffle and save it immediately for subsequent runs. Both work while paused;
+neither cycles back to Sequential. `#shufflenext` still cycles modes. Explicit
+enable commands supersede temporary CLI shuffle overrides without clearing
+manually queued tracks or changing repeat mode.
+
+Raw lyric previews now default to on for `--simple` / `--light`: SRT takes
+priority, with LRC as the fallback. These defaults do not turn the full player
+into simple mode. Use `--raw-srt-highlighting` (alias `--srt`) or
+`--raw-lrc-highlighting` (alias `--lrc`) to explicitly choose one format and
+enter simple mode for that run. If both explicit switches are supplied, the
+last wins. Missing sidecars quietly omit the panel.
+
+Save defaults with `--set-raw-srt-highlighting=on` or `=off`, and
+`--set-raw-lrc-highlighting=on` or `=off`. A space before `on`/`off` also works.
+Both factory defaults are on. A settings-only invocation saves and exits;
+you can also include a media filename. Explicit `--srt`/`--lrc` flags do not
+overwrite the saved defaults. An explicit `--use_srt`/`--use_lrc` source is
+used when that preview format is enabled.
+
+LRC uses the same column packing, forward context, seek-aware clock and
+left-to-right highlighting as SRT. Its displayed end times are estimates
+from lyric length, capped at the next cue; no converted subtitle file is
+written. The final line has a bounded estimated duration too.
+
+Emojimaxx now recognizes curated romanized Japanese lyric words. Namida maps
+to 😭 and aishite to ❤️ me. See the release notes for the full list.
 
 The raw SRT preview uses overlapping column windows when more columns exist
 than fit on screen. The active cue keeps one later column visible whenever one
 exists, and reaches the right edge only at the final column.
+
+Run `PAFPlayer.py --create-full-lyric-database` to recursively collate every
+SRT and LRC sidecar under `C:\mp3`. The command writes UTF-8
+`all-lyrics-srt.DAT` and `all-lyrics-lrc.DAT` in `C:\mp3\lists` when that
+directory exists. Otherwise it writes them to `%TEMP%`.
 
 The core runtime pins **fontTools 4.60.2**, fixing CVE-2025-66034. Updating
 requirements alone does not upgrade installed runtimes: deploy the updated
@@ -980,3 +1021,28 @@ Windows Terminal receives one safety cell after each contiguous run of ❶–❿
 ### V762: pause peers only when preview audio is ready
 
 Simple previews register for coordination during setup but leave the other players playing. The buffered audio renderer loads and primes silently first; only then does the preview acquire pause acknowledgements and release its prepared output. If preparation fails, the fallback pauses peers immediately before launching FFplay. Failed silent preparation never acquires focus. Existing focus ownership and previously paused-player protections remain in effect.
+
+## VLC movie subtitles on the Waveshare
+
+PAFPlayer can follow VLC 3 on the same PC and show dialogue on the Waveshare. Start VLC with its HTTP interface bound to the loopback address. Use the same password in VLC and in the environment of the PAFPlayer process. Example PowerShell commands:
+
+```powershell
+$env:PAFPLAYER_VLC_HTTP_PASSWORD = Read-Host 'VLC local HTTP password'
+& 'C:\Program Files\VideoLAN\VLC\vlc.exe' --extraintf=http --http-host=127.0.0.1 --http-port=8080 "--http-password=$env:PAFPLAYER_VLC_HTTP_PASSWORD"
+```
+
+Close a previously running VLC instance before starting it this way. Start PAFPlayer V826 from the same PowerShell session so it inherits the password. Set `PAFPLAYER_VLC_HTTP_PORT` if VLC uses a port other than 8080. PAFPlayer connects to VLC only at `127.0.0.1`. Waveshare firmware v1.0.17 can use the subtitle feed with its existing Wi-Fi and PAFPlayer address.
+
+Next to a local movie, name the external subtitle file after the movie, for example `Movie.srt` beside `Movie.mkv`. Without a usable sidecar, PAFPlayer uses the default embedded text track or the first supported text track if there is no default. Embedded extraction requires FFmpeg and FFprobe. To choose a different translation, supply its text as the matching sidecar. The display follows VLC's clock, pause, seek, speed and subtitle delay. When VLC stops, the Waveshare returns to PAFPlayer lyrics. Timing is approximate around seek operations. Bitmap subtitles, burned-in captions and remote streams are outside this mode.
+
+While VLC plays, PAFPlayer also tries to show a new video still on the Waveshare about every five seconds. FFmpeg reads the video at VLC's current position. It uses the image pixels from the local file, so VLC menus and on-screen overlays stay on the PC. Subtitle text continues to use its own timing. The Waveshare holds its frame while VLC is paused, updates after a seek, and returns to music artwork when VLC stops. Local videos without supported subtitles can still show the video still and movie title.
+
+With V826 and Waveshare firmware v1.0.20, movie captions clear normally between cues. The large movie label appears after ten seconds without dialogue. Video fades that are almost entirely black keep the last usable still. A one-pixel magenta line along the bottom shows playback position. The Waveshare preloads the next queued or sequential track's cover when available, and uses it only if that track actually plays.
+
+Waveshare firmware v1.0.23 displays a local AM/PM clock using the PC time supplied by PAFPlayer V827. The clock works while music or VLC playback is paused and continues through brief Wi-Fi interruptions after its first sync.
+
+### YouTube pictures on the Waveshare
+
+When the Waveshare requests its display feed, PAFPlayer can show a screenshot of the foreground YouTube browser window about every five seconds. Chrome, Edge, Firefox, Brave, Vivaldi and Opera are recognized on Windows. The window title must identify a YouTube page. The capture includes visible browser controls and page content, so fullscreen video gives the cleanest picture. When the browser loses focus, the last usable picture is retained while the same browser window and title remain open. Fresh screenshots resume when that window returns to the foreground. Background tabs are not followed. Nearly black captures are discarded, and a waiting screen appears until a usable image is available. This title-based detection can also match a YouTube page that is not playing a video.
+
+VLC's local video feed takes precedence. When the foreground window no longer qualifies, the display returns to PAFPlayer music artwork. Screen capture requires Pillow and a Windows desktop session. Screenshots are sent to the Waveshare over the existing PAFPlayer web connection. Avoid displaying sensitive information in the browser while using this feature.

@@ -7,6 +7,44 @@ conversation links in AppData, and reports new items. Run it once with
 `fetlife_inbox_monitor.py --interval 300`. It never sends, deletes, marks, or
 replies to messages.
 
+Version 0.13.22 adds `A=Always` to the "Run/requeue this job here?" prompt.
+It accepts the transfer for the remaining jobs in the current selection,
+including a bulk F or A selection, without prompting for each one. The choice
+resets when you make another selection or start a new downloader instance.
+
+Version 0.13.21 adds `--jobs`. It reads pending/resumable job history without
+starting a browser, cleanup, or relocation. It reports the distinct job total,
+counts by site/scope type and status, and asks whether to print the compact
+one-line-per-job list, newest first. Answer N or press Enter for counts only.
+Older duplicate entries for the same job scope are counted separately but
+hidden from the list, as in the resume menu.
+
+Version 0.13.20 shows every incomplete or queued job in the resume menu,
+25 per page. N and B change pages; G jumps to a page; A, F, and C select
+from the entire list. A plain number selects that job, so `123` selects job
+123. Use `1,2,3` or `S123` for jobs 1, 2, and 3. The history keeps every
+`--later` submission, while the resume menu shows only the newest entry for
+each distinct job scope.
+
+Version 0.13.19 puts tracked Clips4Sale media in the accounts repository:
+`%PRN%\accounts\Studio Name@clips4sale` (or `%PRN1%\accounts`, then
+`M:\p\accounts`). If the preferred accounts folder is missing, startup asks
+where it should be and offers to create it. It also finds files that v0.13.18
+already put in `clips4sale_previews\Studio Name@clips4sale` and offers to move
+those to the accounts repository. Each file is verified before its recorded
+path changes and its old copy goes to the Recycle Bin. Queue checks include
+the accounts repository and its DONE folders.
+
+Version 0.13.18 labels the FetLife relocation accurately: each file is copied,
+hash-verified, then its original is sent to the Recycle Bin. At interactive
+startup it also offers to move Clips4Sale media tracked in the history database
+from a flat `clips4sale_previews` folder (or its `DONE`/`_DONE` subfolders) to
+`clips4sale_previews\Studio Name@clips4sale` (corrected by v0.13.19). It updates recorded paths after
+verification. `--later` checks completed Clips4Sale run history and surviving
+saved media in preview/studio/DONE folders before queueing another scan; it
+also warns when FetLife history already has media for that account. You can
+choose to queue a rescan. Only tracked Clips4Sale files are moved automatically.
+
 Version 0.13.17 saves FetLife downloads under `%PRN%\accounts` (or `%PRN1%`,
 then `M:\p\accounts`) in per-account folders, including batch resumes. On
 interactive startup it offers to move misplaced `@fetlife` media from known

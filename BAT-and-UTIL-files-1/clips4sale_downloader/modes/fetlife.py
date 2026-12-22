@@ -531,7 +531,7 @@ def record_history(path: Path, record: dict):
 
 
 def review_misplaced_downloads(sources, history_path, input_fn=input):
-    """Offer to copy verified misplaced files to their account and recycle originals."""
+    """Offer to move misplaced files; verify each new copy before recycling its original."""
     root = account_library_root().expanduser().resolve()
     candidates = []
     seen = set()
@@ -575,7 +575,7 @@ def review_misplaced_downloads(sources, history_path, input_fn=input):
             while target.exists():
                 target = folder / f'{Path(source.name).stem} ({number}){source.suffix}'
                 number += 1
-            say(f'📦 [{index}/{len(candidates)}] Copying {source.name} → {folder}')
+            say(f'📦 [{index}/{len(candidates)}] Moving {source.name} → {folder} (copy, verify, recycle original)')
             with source.open('rb') as reader, target.open('xb') as writer:
                 shutil.copyfileobj(reader, writer, 1024 * 1024)
                 writer.flush()

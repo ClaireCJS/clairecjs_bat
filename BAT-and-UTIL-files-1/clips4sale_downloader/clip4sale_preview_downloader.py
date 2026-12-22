@@ -48,7 +48,7 @@ FORBIDDEN_CATEGORIES = {
     "sounding", "farting", "belching", "scat", "feces", "faeces", "poo",
     "poop", "urine", "urination", "pee", "piss", "vomit", "vomiting",
 }
-VERSION = "0.13.17"
+VERSION = "0.13.22"
 _ORIGINAL_CONSOLE_TITLE: str | None = None
 
 
@@ -265,19 +265,29 @@ def job_is_reserved(scope_key: str) -> bool:
 
 def reserve_job_selection(rows):
     selected = []
+    always_takeover = False  # Applies only to this selection, never to later menus.
     for row in rows:
         key = row['scope_key']
         takeover = False
         if row.get('status') in {'queued', 'running'} or job_is_reserved(key):
             print(f"⏳ {row['listing_url']}: already {row.get('status', 'reserved')} in another instance.")
-            answer = job_menu_input('Run/requeue this job here? [Y/N]: ').strip().casefold()
-            if answer not in {'y', 'yes'}:
-                continue
-            takeover = True
+            if always_takeover:
+                takeover = True
+                print('↪️ A=Always is active for the remaining selected jobs.')
+            else:
+                answer = job_menu_input('Run/requeue this job here? [Y]es / [N]o / [A]lways for this selection: ').strip().casefold()
+                if answer not in {'y', 'yes', 'a', 'always'}:
+                    continue
+                always_takeover = answer in {'a', 'always'}
+                takeover = True
         lease = acquire_profile_lease(queue_lease_path(key))
         if lease is None and not takeover:
-            answer = job_menu_input('Another instance reserved it. Run/requeue here? [Y/N]: ').strip().casefold()
-            takeover = answer in {'y', 'yes'}
+            if always_takeover:
+                takeover = True
+            else:
+                answer = job_menu_input('Another instance reserved it. Run/requeue here? [Y]es / [N]o / [A]lways for this selection: ').strip().casefold()
+                always_takeover = answer in {'a', 'always'}
+                takeover = answer in {'y', 'yes', 'a', 'always'}
             if not takeover:
                 continue
         if not claim_queue_job(key, takeover):
@@ -1297,13 +1307,15 @@ class DownloadDatabase:
         ).fetchone()
         return dict(row) if row else None
 
-    def resumable_runs(self, limit: int = 25) -> list[dict]:
-        """Return recent runs that did not finish cleanly and are not live."""
-        rows = self.connection.execute(
-            """SELECT * FROM run_history
-               WHERE status NOT IN ('complete', 'planned', 'planned-with-errors', 'superseded', 'pruned')
-               ORDER BY started_at DESC LIMIT ?""", (int(limit),)
-        ).fetchall()
+    def resumable_runs(self, limit: int | None = None) -> list[dict]:
+        """Return incomplete jobs; deduplicate scopes after reading all records."""
+        query = """SELECT * FROM run_history
+                   WHERE status NOT IN ('complete', 'planned', 'planned-with-errors', 'superseded', 'pruned')
+                   ORDER BY started_at DESC"""
+        if limit is None:
+            rows = self.connection.execute(query).fetchall()
+        else:
+            rows = self.connection.execute(query + " LIMIT ?", (int(limit),)).fetchall()
         result = []
         seen_scopes = set()
         active_scopes = active_run_scopes()
@@ -4575,6 +4587,99 @@ def print_history(limit: int = 20, database: Path | None = None):
         print(f"   {row.get('destination') or '(no destination recorded)'}")
 
 
+def read_jobs_inventory(database: Path) -> tuple[list[dict], int]:
+    """Read the same eligible job scopes as the resume menu, without writes."""
+    database = Path(database).expanduser().resolve()
+    if not database.is_file():
+        return [], 0
+    connection = sqlite3.connect(database.as_uri() + '?mode=ro', uri=True, timeout=10)
+    connection.row_factory = sqlite3.Row
+    try:
+        if not connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='run_history'"
+        ).fetchone():
+            return [], 0
+        records = connection.execute(
+            """SELECT scope_key, scope_kind, studio_id, studio, category,
+                      listing_url, status, started_at, owner_pid
+               FROM run_history
+               WHERE status NOT IN ('complete', 'planned', 'planned-with-errors',
+                                    'superseded', 'pruned')
+               ORDER BY started_at DESC"""
+        ).fetchall()
+        jobs = []
+        seen = set()
+        for record in records:
+            row = dict(record)
+            key = row['scope_key']
+            if key in seen:
+                continue
+            seen.add(key)
+            if row['status'] == 'running' and not DownloadDatabase._pid_alive(row['owner_pid']):
+                row['status'] = 'interrupted'
+            jobs.append(row)
+        return jobs, len(records) - len(jobs)
+    finally:
+        connection.close()
+
+
+def job_inventory_type(row: dict) -> str:
+    """Name the queued URL's site and scope without opening a browser."""
+    url = urlsplit(str(row.get('listing_url') or ''))
+    if (url.hostname or '').casefold() in {'fetlife.com', 'www.fetlife.com'}:
+        parts = [part.casefold() for part in url.path.split('/') if part]
+        if 'pictures' in parts:
+            return 'FetLife pictures'
+        if 'videos' in parts:
+            return 'FetLife videos'
+        return 'FetLife account'
+    return {
+        'studio': 'Clips4Sale studio',
+        'studio-category': 'Clips4Sale category',
+        'clip': 'Clips4Sale clip',
+    }.get(str(row.get('scope_kind') or ''), 'Clips4Sale other')
+
+
+def print_jobs_summary(database: Path | None = None, input_fn=input) -> int:
+    """Count pending/resumable jobs, then optionally print a compact list."""
+    database = database or PRIVATE_DATABASE_PATH
+    jobs, hidden_duplicates = read_jobs_inventory(database)
+    set_console_title(f'Clips4Sale Downloader v{VERSION} — jobs')
+    print(terminal_text(f'🌈 Clips4Sale preview downloader v{VERSION} — jobs'))
+    print(terminal_text(f'📋 Pending/resumable jobs: {len(jobs)} distinct'))
+    if hidden_duplicates:
+        print(f'   {hidden_duplicates} older duplicate history entries hidden; no records deleted.')
+    from collections import Counter
+    types = Counter(job_inventory_type(row) for row in jobs)
+    states = Counter(str(row.get('status') or 'unknown') for row in jobs)
+    print('Types: ' + (', '.join(f'{name}: {count}' for name, count in sorted(types.items())) or 'none'))
+    print('States: ' + (', '.join(f'{name}: {count}' for name, count in sorted(states.items())) or 'none'))
+    if not jobs:
+        return 0
+    try:
+        answer = input_fn('Display all jobs, newest first? [y/N]: ').strip().casefold()
+    except EOFError:
+        answer = ''
+    if answer not in {'y', 'yes'}:
+        return 0
+    width = max(30, shutil.get_terminal_size((120, 30)).columns - 1)
+    for number, row in enumerate(jobs, 1):
+        kind = job_inventory_type(row)
+        state = str(row.get('status') or 'unknown')
+        if kind.startswith('FetLife'):
+            path = [part for part in urlsplit(str(row.get('listing_url') or '')).path.split('/') if part]
+            label = path[1] if path and path[0].casefold() == 'users' and len(path) > 1 else (path[0] if path else '?')
+        else:
+            label = str(row.get('studio') or f"Studio {row.get('studio_id') or '?'}")
+            if row.get('category'):
+                label += ' / ' + str(row['category'])
+        label = label if len(label) <= 36 else label[:33] + '...'
+        when = str(row.get('started_at') or '')[:10]
+        line = f"{number:4}. {when} {kind} [{state}] {label} | {row.get('listing_url') or ''}"
+        print(line if len(line) <= width else line[:max(0, width - 3)] + '...')
+    return 0
+
+
 def quality_review_line(label: str, text: str, colour: str, compare: str | None = None,
                         strike: bool = False) -> str:
     """Fit a colored review line to the terminal; bold changed filename tokens."""
@@ -4910,41 +5015,70 @@ def _choose_resumable_run_once(database: Path | None = None):
     if not rows:
         print("No incomplete jobs are available to resume.")
         return None
-    print(terminal_text("\n🔁 Incomplete jobs (newest first):"))
-    for index, row in enumerate(rows, 1):
-        when = str(row.get("finished_at") or row.get("started_at") or "unknown")[:19].replace("T", " ")
-        scope = " - ".join(part for part in (
-            row.get("studio") or f"Studio {row.get('studio_id') or '?'}",
-            row.get("category") or ("All Categories" if row.get("scope_kind") == "studio" else ""),
-        ) if part)
-        status = row.get('status') or 'unknown'
-        if status == 'running':
-            status_text, colour = 'currently running', '\x1b[93m'
-        elif status == 'queued-for-later':
-            status_text, colour = 'queued for later', '\x1b[94m'
-        elif status == 'queued':
-            status_text, colour = 'queued in another instance', '\x1b[94m'
-        elif status == 'complete-with-errors':
-            status_text, colour = 'complete with errors', '\x1b[91m'
-        else:
-            status_text, colour = 'interrupted', '\x1b[95m'
-        print(f"  \x1b[96m{index}. {scope}\x1b[0m [{colour}{status_text}\x1b[0m; {when}]")
-        if status == 'complete-with-errors':
-            total = int(row.get('selected') or row.get('discovered') or 0)
-            errors = int(row.get('errors') or 0)
-            success = max(0, total - errors)
-            success_pct = round((success / total) * 100) if total else 0
-            error_pct = max(0, 100 - success_pct)
-            print(f"     {success + errors} clips: {success} ({success_pct}%) success, "
-                  f"{errors} ({error_pct}%) error")
-        print(f"     \x1b[94mURL: {row.get('listing_url')}\x1b[0m\n     \x1b[92mSave: {row.get('destination') or '(choose destination again)'}\x1b[0m")
+    page_size = 25
+    pages = (len(rows) + page_size - 1) // page_size
+    page = 0
+
+    def show_page():
+        start = page * page_size
+        end = min(start + page_size, len(rows))
+        print(terminal_text(f"\n🔁 Incomplete jobs (newest first): {len(rows)} distinct jobs; "
+                            f"page {page + 1}/{pages}, showing {start + 1}–{end}"))
+        for index in range(start, end):
+            row = rows[index]
+            when = str(row.get("finished_at") or row.get("started_at") or "unknown")[:19].replace("T", " ")
+            scope = " - ".join(part for part in (
+                row.get("studio") or f"Studio {row.get('studio_id') or '?'}",
+                row.get("category") or ("All Categories" if row.get("scope_kind") == "studio" else ""),
+            ) if part)
+            status = row.get('status') or 'unknown'
+            if status == 'running':
+                status_text, colour = 'currently running', '\x1b[93m'
+            elif status == 'queued-for-later':
+                status_text, colour = 'queued for later', '\x1b[94m'
+            elif status == 'queued':
+                status_text, colour = 'queued in another instance', '\x1b[94m'
+            elif status == 'complete-with-errors':
+                status_text, colour = 'complete with errors', '\x1b[91m'
+            else:
+                status_text, colour = 'interrupted', '\x1b[95m'
+            print(f"  \x1b[96m{index + 1}. {scope}\x1b[0m [{colour}{status_text}\x1b[0m; {when}]")
+            if status == 'complete-with-errors':
+                total = int(row.get('selected') or row.get('discovered') or 0)
+                errors = int(row.get('errors') or 0)
+                success = max(0, total - errors)
+                success_pct = round((success / total) * 100) if total else 0
+                error_pct = max(0, 100 - success_pct)
+                print(f"     {success + errors} clips: {success} ({success_pct}%) success, "
+                      f"{errors} ({error_pct}%) error")
+            print(f"     \x1b[94mURL: {row.get('listing_url')}\x1b[0m\n"
+                  f"     \x1b[92mSave: {row.get('destination') or '(choose destination again)'}\x1b[0m")
+        print("N=next page, B=previous page, G=go to page; A/F/C select from ALL pages.")
+
+    show_page()
     while True:
-        answer = job_menu_input("Resume which job? (number/range/list, A=all, F=FetLife, C=Clips4Sale, P=prune, L/?/F5/Ctrl+R=list jobs, Enter=cancel): ").strip().casefold()
+        answer = job_menu_input("Resume which job? (number/range/list, A=all, F=FetLife, C=Clips4Sale, N/B/G=pages, P=prune, L/?=refresh, Enter=cancel): ").strip().casefold()
         if answer in {'l', '?', '\x12', '\x1b[15~'}:
             return 'refresh'
         if answer == 'p':
             prune_old_jobs(database)
             return 'refresh'
+        if answer in {'n', 'b'}:
+            new_page = page + (1 if answer == 'n' else -1)
+            if 0 <= new_page < pages:
+                page = new_page
+                show_page()
+            else:
+                print('Already at the last page.' if answer == 'n' else 'Already at the first page.')
+            continue
+        if answer == 'g':
+            requested = job_menu_input(f'Go to page (1–{pages}): ').strip()
+            if requested.isdigit() and 1 <= int(requested) <= pages:
+                page = int(requested) - 1
+                show_page()
+            else:
+                print(f'Enter a page number from 1 to {pages}.')
+            continue
         if not answer:
             return None
         if answer in {"a", "all", "f", "fetlife", "c", "clips4sale"}:
@@ -4963,33 +5097,23 @@ def _choose_resumable_run_once(database: Path | None = None):
                 return reserved
             print('All listed jobs are already running or queued. Press L to refresh.')
             continue
-        selected: set[int] = set()
         try:
+            ordered_numbers = []
             for token in re.split(r"[\s,]+", answer):
                 if not token:
                     continue
                 if re.fullmatch(r"\d+-\d+", token):
                     first, last = (int(part) for part in token.split("-", 1))
-                    if first > last:
-                        first, last = last, first
-                    selected.update(range(first, last + 1))
-                elif token.isdigit() and len(token) > 1 and all(1 <= int(char) <= len(rows) for char in token):
-                    selected.update(int(char) for char in token)
+                    step = 1 if first <= last else -1
+                    ordered_numbers.extend(range(first, last + step, step))
+                elif re.fullmatch(r's\d+', token):
+                    ordered_numbers.extend(int(char) for char in token[1:])
                 elif token.isdigit():
-                    selected.add(int(token))
+                    ordered_numbers.append(int(token))
                 else:
                     raise ValueError
-            if selected and all(1 <= number <= len(rows) for number in selected):
+            if ordered_numbers and all(1 <= number <= len(rows) for number in ordered_numbers):
                 # Preserve the user's order: `8,4` means run job 8, then job 4.
-                ordered_numbers = []
-                for token in re.split(r"[\s,]+", answer):
-                    if re.fullmatch(r"\d+-\d+", token):
-                        first, last = (int(part) for part in token.split("-", 1))
-                        ordered_numbers.extend(range(min(first, last), max(first, last) + 1))
-                    elif token.isdigit() and len(token) > 1 and all(1 <= int(char) <= len(rows) for char in token):
-                        ordered_numbers.extend(int(char) for char in token)
-                    elif token.isdigit():
-                        ordered_numbers.append(int(token))
                 ordered_numbers = list(dict.fromkeys(ordered_numbers))
                 reserved = reserve_job_selection([rows[number - 1] for number in ordered_numbers])
                 if reserved:
@@ -4998,7 +5122,7 @@ def _choose_resumable_run_once(database: Path | None = None):
                 continue
         except ValueError:
             pass
-        print("Enter numbers, ranges, comma/space-separated numbers, 123, or a/all.")
+        print("Enter job numbers or ranges (e.g. 123 or 8,4 or 1-3); S123 selects 1,2,3.")
 
 
 def run_doctor(config: dict, args, output: Path, *, force: bool = False) -> dict:
@@ -5751,6 +5875,8 @@ def parser(config: dict | None = None) -> argparse.ArgumentParser:
                    help='Review local filename quality editions recursively; confirm each Recycle Bin removal')
     p.add_argument("--history", nargs="?", const=20, type=positive_int, metavar="N",
                    help="Show the most recent N runs and exit (default: 20)")
+    p.add_argument('--jobs', action='store_true',
+                   help='Count all pending/resumable jobs by type and status; optionally list them compactly')
     p.add_argument("--resume", action="store_true",
                    help="Choose an incomplete job from portable history and resume it")
     p.add_argument("--enqueue", "--queue", "--job", "--addjob", "--later", "--add",
@@ -5891,6 +6017,14 @@ def _main_impl(argv=None) -> int:
     args = p.parse_args(argv)
     if not args.enqueue and args.extra_urls:
         p.error("Multiple URLs require --later / --enqueue.")
+    if args.jobs:
+        if args.url or args.enqueue:
+            p.error('--jobs cannot be combined with a URL or --later.')
+        try:
+            return print_jobs_summary()
+        except (OSError, sqlite3.Error) as exc:
+            print(f'Could not read jobs: {exc}', file=sys.stderr)
+            return 1
     config = load_config(create=True)
     configured_prefixes = config.get("category_prefixes")
     if isinstance(configured_prefixes, dict):
@@ -5919,6 +6053,18 @@ def _main_impl(argv=None) -> int:
             fetlife.review_misplaced_downloads(sources, HISTORY_ROOT / 'fetlife-downloads.jsonl')
         except (OSError, sqlite3.Error, ImportError) as exc:
             print(terminal_text(f'⚠️ FetLife file review skipped: {exc}'), file=sys.stderr)
+        try:
+            from modes.organize import existing_roots, review_clips4sale_moves
+            if PRIVATE_DATABASE_PATH.is_file():
+                connection = sqlite3.connect(str(PRIVATE_DATABASE_PATH), timeout=5, isolation_level=None)
+                connection.row_factory = sqlite3.Row
+                try:
+                    roots = existing_roots(connection, [DEFAULT_DESTINATION, Path(r'T:\new\p\clips4sale_previews')])
+                    review_clips4sale_moves(connection, roots, safe_filename)
+                finally:
+                    connection.close()
+        except (OSError, sqlite3.Error, ImportError, ValueError, EOFError) as exc:
+            print(terminal_text(f'⚠️ Clips4Sale folder review skipped: {exc}'), file=sys.stderr)
     try:
         cleanup_parent = ((Path(args.profile_dir).expanduser().resolve().parent)
                           if args.profile_dir else DEFAULT_PROFILE_DIR.parent)
@@ -5989,12 +6135,54 @@ def _main_impl(argv=None) -> int:
             destination = (args.output or DEFAULT_DESTINATION).expanduser().resolve()
             ledger = DownloadDatabase(PRIVATE_DATABASE_PATH)
             try:
+                from modes.organize import configured_accounts_roots, existing_roots
+                known_roots = existing_roots(ledger.connection, [DEFAULT_DESTINATION, Path(r'T:\new\p\clips4sale_previews')])
+                known_roots.extend(root for root in configured_accounts_roots() if root.is_dir())
+                fetlife_records = None
+                queued = 0
                 for scope, url in prepared:
+                    if scope.studio_id == 'fetlife':
+                        from modes import fetlife
+                        if fetlife_records is None:
+                            fetlife_records = fetlife.read_history(HISTORY_ROOT / 'fetlife-downloads.jsonl')
+                        user = urlsplit(url).path.strip('/').split('/')[0].casefold()
+                        count = sum(1 for record in fetlife_records.values()
+                                    if str(record.get('key', '')).casefold().startswith(user + ':'))
+                        if count:
+                            print(terminal_text(f'🔎 {user}: {count} saved item(s) already recorded in FetLife history.'))
+                            if sys.stdin.isatty() and input('Queue another scan anyway? [y/N]: ').strip().casefold() not in {'y', 'yes'}:
+                                continue
+                    else:
+                        completed = ledger.completed_scope_activity(scope)
+                        if completed:
+                            # Confirm that recorded media still exists in the preview
+                            # root, a studio folder, or a DONE/_DONE subfolder.
+                            present = ledger.connection.execute(
+                                "SELECT path FROM media WHERE studio_id=? AND status='success' AND path IS NOT NULL",
+                                (scope.studio_id,),
+                            ).fetchall()
+                            roots = [root.resolve() for root in known_roots]
+                            found = False
+                            for item in present:
+                                path = Path(item['path'])
+                                if not path.is_file():
+                                    continue
+                                parents = set(path.resolve().parents)
+                                if any(root in parents for root in roots):
+                                    found = True
+                                    break
+                            if found:
+                                label = completed.get('studio') or f"Studio {scope.studio_id}"
+                                print(terminal_text(f"🔎 {label}: completed {completed.get('finished_at') or completed.get('started_at')}; "
+                                                    "saved media found in preview/studio/DONE folders."))
+                                if sys.stdin.isatty() and input('Queue a rescan anyway? [y/N]: ').strip().casefold() not in {'y', 'yes'}:
+                                    continue
                     run_id = ledger.enqueue_scope_run(scope, url, destination)
                     print(terminal_text(f"📌 Queued job {run_id[:12]} for later: {url}"))
+                    queued += 1
             finally:
                 ledger.close()
-            print(terminal_text(f"✅ Queued {len(prepared)} job(s)."))
+            print(terminal_text(f"✅ Queued {queued} job(s)."))
             print(terminal_text(f"📁 Save folder when run: {destination}"))
             return 0
         except Exception as exc:

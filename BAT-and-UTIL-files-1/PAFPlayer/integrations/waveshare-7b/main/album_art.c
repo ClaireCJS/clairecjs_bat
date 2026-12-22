@@ -1,4 +1,5 @@
 #include "player.h"
+#include "board.h"
 
 #include <stdlib.h>
 #include "esp_heap_caps.h"
@@ -18,9 +19,9 @@
 static bool allocate_display_image(album_art_t *art, int width, int height)
 {
     if (width < 1 || height < 1) return false;
-    const int longest = width > height ? width : height;
-    const int fitted_width = width * ART_SIZE / longest;
-    const int fitted_height = height * ART_SIZE / longest;
+    const bool width_limited = width * SCREEN_HEIGHT >= height * SCREEN_WIDTH;
+    const int fitted_width = width_limited ? SCREEN_WIDTH : width * SCREEN_HEIGHT / height;
+    const int fitted_height = width_limited ? height * SCREEN_WIDTH / width : SCREEN_HEIGHT;
     if (!fitted_width || !fitted_height) return false;
 
     const int stride = (fitted_width * 2 + 3) & ~3;
@@ -45,9 +46,12 @@ static bool decode_scaled_jpeg(const uint8_t *data, size_t size, album_art_t *ar
     if (esp_jpeg_get_image_info(&config, &image) != ESP_OK) return false;
     const int longest = image.width > image.height ? image.width : image.height;
     if (longest < 1 || longest > 4096) return false;
-    if (longest > ART_SIZE * 4) config.out_scale = JPEG_IMAGE_SCALE_3;
-    else if (longest > ART_SIZE * 2) config.out_scale = JPEG_IMAGE_SCALE_2;
-    else if (longest > ART_SIZE) config.out_scale = JPEG_IMAGE_SCALE_1;
+    const bool wide = image.width * SCREEN_HEIGHT >= image.height * SCREEN_WIDTH;
+    const int source_extent = wide ? image.width : image.height;
+    const int target_extent = wide ? SCREEN_WIDTH : SCREEN_HEIGHT;
+    if (source_extent >= target_extent * 8) config.out_scale = JPEG_IMAGE_SCALE_1_8;
+    else if (source_extent >= target_extent * 4) config.out_scale = JPEG_IMAGE_SCALE_1_4;
+    else if (source_extent >= target_extent * 2) config.out_scale = JPEG_IMAGE_SCALE_1_2;
     if (esp_jpeg_get_image_info(&config, &image) != ESP_OK || !image.output_len) return false;
     config.outbuf_size = image.output_len;
     config.outbuf = STBI_MALLOC(config.outbuf_size);

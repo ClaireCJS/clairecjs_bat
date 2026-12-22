@@ -184,7 +184,7 @@ rem Parameter checking:
                         if "%@REGEX[/s,%dir_params%]" == "1" (set FILELIST_TO_USE=all.m3u)
                 endiff                                      
                 iff "1" != "%CUSTOM_FILELIST%" .and. exist %FILEMASK_TO_USE% then
-                        (dir /b /[!*instrumental* *chiptune* "*sound effect*"  "*untranscribable*" "*untranscribeable*"] %DIR_PARAMS% %FILEMASK_TO_USE% >:u8 "%FILELIST_TO_USE%") >&>nul
+                        (dir /b /[!*instrumental* *chiptune* "*(sound effect)*" "*(sound effects)*" "* - sound effect - *"  "*untranscribable*" "*untranscribeable*"] %DIR_PARAMS% %FILEMASK_TO_USE% >:u8 "%FILELIST_TO_USE%") >&>nul
                         rem ^^^ There still might be errors here in the event of audio files not being present, but 100% of them having "instrumental" in their name. Therefore, let's suppress stderr
                 endiff                        
 

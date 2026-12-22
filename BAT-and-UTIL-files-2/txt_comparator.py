@@ -32,6 +32,7 @@ class Token:
 def usage():
     print('Usage: txt_comparator.py [options] file1.txt file2.txt ...')
     print('Options:')
+    print('  --unit-tests                 Run internal regression tests and exit')
     print('  --fix TARGET [via] SOURCE [with punctuation NUMBER]  Default: 2 via 1 with punctuation 1')
     print('  --include-deletions, -id     Allow removing extra target words')
     print('  -hi, --hide-identical-lines  Show differences with surrounding context')
@@ -293,7 +294,29 @@ def display_comparison(texts, files, plain, hide_identical, blink_all_difference
     print_divider()
 
 
+def run_unit_tests():
+    import unittest
+    from txt_comparator_reconcile import approved_text_edits, edited_line
+
+    class ApprovedRepeatedLyrics(unittest.TestCase):
+        def test_repeated_words_and_parenthetical_insertions(self):
+            for current, approved in [
+                ('Gimme, gimme, gimme', '(So gimme) Gimme, gimme, gimme (Gimme, gimme)'),
+                ('I need it', 'I need it (So gimme)'),
+                ('gimme Gimme', 'gimme (Gimme, gimme) Gimme!'),
+            ]:
+                with self.subTest(current=current):
+                    edits = approved_text_edits(current, approved)
+                    self.assertEqual(edited_line(current, edits, [True] * len(edits)), approved)
+
+    result = unittest.TextTestRunner(verbosity=2).run(
+        unittest.defaultTestLoader.loadTestsFromTestCase(ApprovedRepeatedLyrics))
+    return 0 if result.wasSuccessful() else 1
+
+
 def main():
+    if '--unit-tests' in sys.argv[1:]:
+        return run_unit_tests()
     if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     from txt_comparator_reconcile import fix_options, reconcile

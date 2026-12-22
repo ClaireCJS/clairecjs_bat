@@ -1,0 +1,86 @@
+#include "board.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "driver/uart.h"
+#include "esp_heap_caps.h"
+#include "esp_jpeg_enc.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "mbedtls/base64.h"
+
+static const char *TAG = "paf_capture";
+enum { PIXEL_BYTES = SCREEN_WIDTH * SCREEN_HEIGHT * 2, JPEG_CAPACITY = 512 * 1024, CHUNK_BYTES = 192 };
+
+static void capture_screen(void)
+{
+    const uint32_t caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
+    uint8_t *pixels = heap_caps_aligned_alloc(16, PIXEL_BYTES, caps);
+    uint8_t *jpeg = heap_caps_aligned_alloc(16, JPEG_CAPACITY, caps);
+    jpeg_enc_handle_t encoder = NULL;
+    int jpeg_size = 0;
+    if (pixels && jpeg && display_board_copy_frame(pixels)) {
+        jpeg_enc_config_t config = DEFAULT_JPEG_ENC_CONFIG();
+        config.width = SCREEN_WIDTH;
+        config.height = SCREEN_HEIGHT;
+        config.src_type = JPEG_PIXEL_FORMAT_RGB565_LE;
+        config.quality = 75;
+        if (jpeg_enc_open(&config, &encoder) == JPEG_ERR_OK) {
+            if (jpeg_enc_process(encoder, pixels, PIXEL_BYTES, jpeg, JPEG_CAPACITY, &jpeg_size) != JPEG_ERR_OK) {
+                jpeg_size = 0;
+            }
+            jpeg_enc_close(encoder);
+        }
+    }
+    free(pixels);
+    if (jpeg_size <= 0 || jpeg_size > JPEG_CAPACITY) {
+        free(jpeg);
+        puts("PAFSHOT ERROR framebuffer unavailable");
+        return;
+    }
+
+    printf("PAFSHOT BEGIN %d\n", jpeg_size);
+    for (int offset = 0; offset < jpeg_size; offset += CHUNK_BYTES) {
+        unsigned char encoded[CHUNK_BYTES * 4 / 3 + 1];
+        const int remaining = jpeg_size - offset;
+        const int count = remaining < CHUNK_BYTES ? remaining : CHUNK_BYTES;
+        size_t encoded_size;
+        if (mbedtls_base64_encode(encoded, sizeof(encoded), &encoded_size, jpeg + offset, count) != 0) break;
+        printf("PAFSHOT DATA %.*s\n", (int)encoded_size, (const char *)encoded);
+        vTaskDelay(1);
+    }
+    puts("PAFSHOT END");
+    free(jpeg);
+}
+
+static void capture_worker(void *context)
+{
+    if (!uart_is_driver_installed(UART_NUM_0)
+            && uart_driver_install(UART_NUM_0, 512, 0, 0, NULL, 0) != ESP_OK) {
+        ESP_LOGW(TAG, "USB screenshot command unavailable");
+        vTaskDelete(NULL);
+        return;
+    }
+    const char request[] = "PAF_SCREENSHOT";
+    char command[sizeof(request)];
+    size_t length = 0;
+    for (;;) {
+        uint8_t byte;
+        if (uart_read_bytes(UART_NUM_0, &byte, 1, portMAX_DELAY) != 1) continue;
+        if (byte == '\n' || byte == '\r') {
+            if (length == sizeof(request) - 1 && !memcmp(command, request, length)) capture_screen();
+            length = 0;
+        } else if (length < sizeof(command)) {
+            command[length++] = (char)byte;
+        }
+    }
+}
+
+void display_capture_start(void)
+{
+    if (xTaskCreate(capture_worker, "paf_capture", 6144, NULL, 2, NULL) != pdPASS) {
+        ESP_LOGW(TAG, "Could not allocate USB screenshot task");
+    }
+}

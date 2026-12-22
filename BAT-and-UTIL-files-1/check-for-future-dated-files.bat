@@ -29,7 +29,7 @@ rem Validate environment:
 rem CYCLE THROUGH EACH FILE:
         set FILES_TO_CHECK=*
         set FUTURE_DATED_FILES_EXIST=0
-        for /a: /h %tmpCurrentFile in (%FILES_TO_CHECK%) gosub ProcessFile "%tmpCurrentFile%"
+        for /a:-d /h %tmpCurrentFile in (%FILES_TO_CHECK%) gosub ProcessFile "%tmpCurrentFile%"
 
 
 
@@ -37,6 +37,8 @@ rem ═════════════════════════�
         goto :end
         ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
         :ProcessFile [file]
+                rem Entries can disappear during the scan. FILEAGE requires an existing file.
+                if not isfile %file% return
                 rem %COLOR_IMPORTANT% %+ echo %ansi_color_important%- Processing file: “%ansi_color_important_less%%file%%ansi_color_important%”%ansi_color_normal%
                 set file2=%@UNQUOTE[%file%]
                 set age_now=%@makeage[%_date,%_time] 

@@ -101,7 +101,17 @@ REM do everything in a temp folder!
     rem good:
     rem yt-dlp --verbose --write-info-json --write-description --split-chapters                    --extract-audio --audio-quality 0 --embed-metadata --write-thumbnail --embed-thumbnail --cookies-from-browser firefox --compat-options filename-sanitization --audio-format mp3 %URL%
     rem testing:
-        yt-dlp --verbose --write-info-json --write-description --split-chapters                    --extract-audio --audio-quality 0 --embed-metadata --write-thumbnail --embed-thumbnail --cookies c:\cookies.txt       --compat-options filename-sanitization --audio-format mp3 %URL%
+        yt-dlp --no-js-runtimes --js-runtimes "node:C:\Program Files\nodejs\node.exe" --verbose --write-info-json --write-description --split-chapters                    --extract-audio --audio-quality 0 --embed-metadata --write-thumbnail --embed-thumbnail --cookies c:\cookies.txt       --compat-options filename-sanitization --audio-format mp3 %URL%
+        set YDM_DOWNLOAD_EXIT_CODE=%?
+        iff %YDM_DOWNLOAD_EXIT_CODE% NE 0 then
+            echo ERROR: yt-dlp failed with exit code %YDM_DOWNLOAD_EXIT_CODE%. No success reported; files preserved in %_CWD.
+            quit %YDM_DOWNLOAD_EXIT_CODE%
+        endiff
+        set NUM_DOWNLOADED=%@FILES[%EXTENSIONS_WE_ARE_POSSIBLY_DOWNLOADING%]
+        iff %NUM_DOWNLOADED% EQ 0 then
+            echo ERROR: yt-dlp returned success but produced no audio files. Files preserved in %_CWD.
+            quit 1
+        endiff
 
         rem need to remove android player
 
@@ -182,6 +192,11 @@ REM Chapters are split, so we can delete the unsplit, which will be the largest 
 
 REM rename files to the filenames we like
         :rename_files
+        set NUM_DOWNLOADED=%@FILES[%EXTENSIONS_WE_ARE_POSSIBLY_DOWNLOADING%]
+        iff %NUM_DOWNLOADED% EQ 0 then
+            echo ERROR: No audio files found; cannot continue processing.
+            quit 1
+        endiff
         set TEXT_INFO=README.txt
         set JSON_INFO=info.json
         echo. %+ echo. %+ echo. %+ echo. 

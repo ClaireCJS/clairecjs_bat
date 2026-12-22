@@ -33,13 +33,15 @@ mode, so the value is entered using the same editor as the `V` key.
 | `#repeat`, `#repeatnext` | Cycle repeat mode forward. |
 | `#repeatprevious` | Cycle repeat mode backward. |
 | `#repeatdouble` | Jump repeat mode by two. |
-| `#shuffle`, `#shufflenext` | Cycle shuffle mode forward. |
+| `#shuffle`, `#historicalshuffle` | Enable Shuffle by history and save it immediately for future runs, including while paused. Repeating the command keeps it enabled. Supersedes a temporary CLI shuffle override. |
+| `#shufflenext` | Cycle shuffle mode forward. |
 | `#shuffleprevious` | Cycle shuffle mode backward. |
 | `#shuffledouble` | Jump shuffle mode by two. |
 | `#randomize` | Randomize the playlist. |
 | `#loop` | Toggle looping. |
 | `#playlist` | Toggle the playlist window. |
 | `#warnings` | Open the currently applicable warning history. |
+| `#learned`, `#l` | Mark the current song learned, the same action as Ctrl+Alt+L. |
 | `#urls` | Browse available URLs. |
 | `#url` | Open the primary URL. |
 | `#visualizernext`, `#visualizerprevious` | Change visualizer mode. |
