@@ -1,0 +1,14 @@
+AcidWarp HDR capture, installed executable with isolated sidecar
+2030s windowed pattern=12 generation=1 paused=1 fading=0 overlay=1 layout=Different fullscreen_all_monitors=0 center_profile=Warp center_x=0.5 center_y=0.5 scale=1 palette_hz=18.2065 palette_steps=0 scroll_lock_hold=0 fps_cap=120 help=0 fps_hud=0 info=0 feedback=1 palette=2 enhanced=1 vivid_gray=0 gradient=0 nits=1500 swap_bits=16 hdr10plus=0 split=0 divider=0.5 palette_step_ms=55 pattern_hold_s=300 history=0 fade_seconds=0.5 crossfade_seconds=0 transition_length=3 crossfade_blend=1
+\\.\DISPLAY2 936x576 at 308,308 HDR scRGB FP16 target=120Hz field=936x576 reference_white=129.2nits reported_peak=1499nits mapped_peak=600nits canvas=936x576 offset=0,0 presented=114.1fps pattern=12 generation=1 seed=1503438493
+\\.\DISPLAY2 936x576 at 308,308 HDR scRGB FP16 target=120Hz field=936x576 reference_white=129.2nits reported_peak=1499nits mapped_peak=1499nits canvas=936x576 offset=0,0 presented=121.0fps pattern=12 generation=1 seed=1503438493
+\\.\DISPLAY2 936x576 at 308,308 HDR scRGB FP16 target=120Hz field=936x576 reference_white=129.2nits reported_peak=1499nits mapped_peak=1499nits canvas=936x576 offset=0,0 presented=119.0fps pattern=12 generation=1 seed=1503438493
+Central crop metrics: max scRGB channel (signal nits), luma proxy p95 (signal nits), median RGB spread for bright samples
+Target 600: (600.0, 214.51390075683594, 1.2156474590301514)
+Target 1500: (1498.75, 485.8849792480469, 1.2156894207000732)
+Target 3000: (1498.75, 667.602294921875, 1.2156927585601807)
+Target 3000 split: matched left crop peaks original 2820.0, enhanced 1498.8; right agrees with full enhanced capture
+Grayscale family 1, off=(1141.875, 383.1260681152344, 0.0005359056522138417), on=(834.375, 286.4908752441406, 0.7583827972412109)
+Grayscale family 2, off=(1438.75, 1298.75, 0.0005096839740872383), on=(1320.0, 1012.119384765625, 0.736389696598053)
+Raw captures were taken from the real composited HDR-monitor window.
+Signal-domain luma and RGB spread are not optical measurements.

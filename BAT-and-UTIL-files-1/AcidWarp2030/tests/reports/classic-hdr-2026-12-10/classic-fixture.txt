@@ -1,0 +1,18 @@
+Pinned classic fixture: 320x200, shared Windows CRT RNG seed 2030, initial palette ticks and wall times fixed.
+Older SDL uses its native inclusive bounds, center (159,99), 255 color argument.
+DOS source and native use dimensions 320x200, center (160,100), 256 color argument.
+All formula/lookup/palette sources are compiled from disk; the DOS hardware DAC is stubbed.
+The standalone DOS and SDL programs are not running in this fixture. The older SDL executable has a separate live report.
+Pattern  0: DOS/native pixels 100.00% exact; old SDL/native 23.10% exact; SHA256 prefixes e17894342a318648, e9326d4e0fc7daaa, e17894342a318648
+Pattern  5: DOS/native pixels 100.00% exact; old SDL/native 29.43% exact; SHA256 prefixes 6f82ddc9a25397b4, 8e617d62238ac5e2, 6f82ddc9a25397b4
+Pattern 12: DOS/native pixels 100.00% exact; old SDL/native 24.17% exact; SHA256 prefixes 2f5dc9f66124a335, bf514d1f5346f211, 2f5dc9f66124a335
+Pattern 22: DOS/native pixels 100.00% exact; old SDL/native 13.81% exact; SHA256 prefixes 5e2850a6f9d44852, f355ad593203b5c5, 5e2850a6f9d44852
+Pattern 39: DOS/native pixels 100.00% exact; old SDL/native 18.42% exact; SHA256 prefixes c02477a797248c99, f3e68f59b7f60586, c02477a797248c99
+Palette 0: DOS/native equal=True; old SDL/native equal=True
+Palette 1: DOS/native equal=True; old SDL/native equal=True
+Palette 2: DOS/native equal=True; old SDL/native equal=True
+Palette 3: DOS/native equal=True; old SDL/native equal=True
+At one second: DOS 18 palette steps, SDL nominal 33, native 18.
+Controlled fade-to-black from palette 0 reaches all-zero at DOS tick 62, older SDL tick 62.
+The native default fade reaches black at 1.5 s, then fades the next pattern in for 1.5 s.
+Fade snapshots use 6-bit palette data expanded by four. Native snapshots model its palette gain for comparison.

@@ -1,0 +1,2 @@
+PASS Windows Terminal command: new fullscreen window, ANSiWarp title, project directory, current decade
+PASS fallback opened an independent ANSiWarp console with maximized/fullscreen request; GUI remained running

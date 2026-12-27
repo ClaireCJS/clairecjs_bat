@@ -1,0 +1,4 @@
+/build-tools/
+/.pio/
+/managed_components/
+/sdkconfig.waveshare_7b

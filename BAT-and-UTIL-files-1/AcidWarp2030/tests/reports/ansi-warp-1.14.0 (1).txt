@@ -1,0 +1,7 @@
+PASS real pattern fills terminal and animates
+Traceback (most recent call last):
+  File "C:\util2\AcidWarp2030\tests\ansi_warp.py", line 103, in <module>
+    try:probe(exe)
+  File "C:\util2\AcidWarp2030\tests\ansi_warp.py", line 47, in probe
+    send(86,"v");assert "Vivid grayscale palettes on" in text()
+AssertionError

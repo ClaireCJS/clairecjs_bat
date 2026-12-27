@@ -1,0 +1,7 @@
+PASS real pattern fills terminal and animates
+Traceback (most recent call last):
+  File "C:\util2\AcidWarp2030\tests\ansi_warp.py", line 103, in <module>
+    try:probe(exe)
+  File "C:\util2\AcidWarp2030\tests\ansi_warp.py", line 43, in probe
+    send(38);assert "Pattern duration 25 seconds" in text()
+AssertionError

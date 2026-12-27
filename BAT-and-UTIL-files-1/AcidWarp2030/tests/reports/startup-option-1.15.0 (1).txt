@@ -1,0 +1,3 @@
+PASS tray Settings checked state follows per-user Run entry
+PASS enable writes quoted active executable; disable removes only its Run entry
+PASS two toggles restore initial state; INI unchanged; GUI stays responsive
