@@ -1,4 +1,5 @@
 #include "board.h"
+#include "swarm.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -8,6 +9,7 @@
 #include "esp_jpeg_enc.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/idf_additions.h"
 #include "freertos/task.h"
 #include "mbedtls/base64.h"
 
@@ -60,17 +62,26 @@ static void capture_worker(void *context)
     if (!uart_is_driver_installed(UART_NUM_0)
             && uart_driver_install(UART_NUM_0, 512, 0, 0, NULL, 0) != ESP_OK) {
         ESP_LOGW(TAG, "USB screenshot command unavailable");
-        vTaskDelete(NULL);
+        vTaskDeleteWithCaps(NULL);
         return;
     }
     const char request[] = "PAF_SCREENSHOT";
-    char command[sizeof(request)];
+    static const char update[] = "PAF_UPDATE ";
+    char command[sizeof(update) + 64];
     size_t length = 0;
     for (;;) {
         uint8_t byte;
         if (uart_read_bytes(UART_NUM_0, &byte, 1, portMAX_DELAY) != 1) continue;
         if (byte == '\n' || byte == '\r') {
             if (length == sizeof(request) - 1 && !memcmp(command, request, length)) capture_screen();
+            if (length == 12 && !memcmp(command, "PAF_SHOT_ARM", length)) {
+                swarm_arm_snapshot();
+                puts("PAFSHOT HTTP READY");
+            }
+            if (length == sizeof(update) - 1 + 64 && !memcmp(command, update, sizeof(update) - 1)) {
+                command[length] = '\0';
+                swarm_update_request(command + sizeof(update) - 1);
+            }
             length = 0;
         } else if (length < sizeof(command)) {
             command[length++] = (char)byte;
@@ -80,7 +91,8 @@ static void capture_worker(void *context)
 
 void display_capture_start(void)
 {
-    if (xTaskCreate(capture_worker, "paf_capture", 6144, NULL, 2, NULL) != pdPASS) {
+    if (xTaskCreateWithCaps(capture_worker, "paf_capture", 6144, NULL, 2, NULL,
+                            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
         ESP_LOGW(TAG, "Could not allocate USB screenshot task");
     }
 }

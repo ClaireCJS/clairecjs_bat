@@ -137,10 +137,10 @@ def main():
     args = SimpleNamespace(url="https://fetlife.com/Pineapple_June/", profile_dir=root / "profile",
                            headless=True, browser="chrome", output=None, max_scrolls=10, max_clips=None,
                            ffmpeg="ffmpeg", ffprobe="ffprobe")
-    def fake_discover(_page, _gallery_url, owner, kind, _panel, _limit):
+    def fake_discover(_page, _gallery_url, owner, kind, _panel, _limit, **_kwargs):
         return {f"https://fetlife.com/{owner}/{kind}/456"}, {owner}
     with (patch("playwright.sync_api.sync_playwright", return_value=nullcontext(SimpleNamespace(chromium=chromium))),
-          patch.object(fetlife, "destination_for", return_value=selected),
+          patch.object(fetlife, "account_library_root", return_value=root / 'accounts'),
           patch.object(fetlife, "discover", side_effect=fake_discover) as scanned,
           patch.object(fetlife, "process_kind", return_value=(1, 0)) as processed,
           patch.object(parent, "ProgressPanel", RunPanel),
@@ -152,7 +152,7 @@ def main():
     args.url = "https://fetlife.com/Pineapple_June/pictures"
     for answer, expected in (("n", 1), ("y", 2)):
         with (patch("playwright.sync_api.sync_playwright", return_value=nullcontext(SimpleNamespace(chromium=chromium))),
-              patch.object(fetlife, "destination_for", return_value=selected),
+              patch.object(fetlife, "account_library_root", return_value=root / 'accounts'),
               patch.object(fetlife, "discover", side_effect=fake_discover) as scanned,
               patch.object(fetlife, "process_kind", return_value=(1, 0)) as processed,
               patch.object(parent, "ProgressPanel", RunPanel),
@@ -165,7 +165,7 @@ def main():
             assert scanned.call_args_list[1].args[3] == "videos"
     args.url = "https://fetlife.com/Pineapple_June/videos"
     with (patch("playwright.sync_api.sync_playwright", return_value=nullcontext(SimpleNamespace(chromium=chromium))),
-          patch.object(fetlife, "destination_for", return_value=selected),
+          patch.object(fetlife, "account_library_root", return_value=root / 'accounts'),
           patch.object(fetlife, "discover", side_effect=fake_discover) as scanned,
           patch.object(fetlife, "process_kind", return_value=(1, 0)),
           patch.object(parent, "ProgressPanel", RunPanel),

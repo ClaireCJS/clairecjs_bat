@@ -384,6 +384,8 @@ rem Process command line parameters:
         if "1" == "%CLEANUP%" (goto /i just_do_the_cleanup)
 
         set CSFF_SKIP_IF_DONE=1
+        powershell.exe -NoProfile -File "%BAT%\transcription-job-claim.ps1" filter "%@UNQUOTE[%INPUT_FILE%]" %_PID
+        if "%_?" != "0" goto /i The_Very_END
         if "%FORCE_REGEN%" == "1" .or. "%PROMPT_ANALYSIS_ONLY%" == "1" .or. "%SRT_QUICK_LRC%" == "1" set CSFF_SKIP_IF_DONE=0
         gosub check_for_completed_karaoke
         if defined CSFF_COMPLETED_SIDECAR goto /i csff_skip_completed
@@ -1503,7 +1505,9 @@ rem Edit the AI prompt first?
 
 
 REM Updated Concurrency Check: wait on lock file
-        on break cancel
+        powershell.exe -NoProfile -File "%BAT%\transcription-job-claim.ps1" claim "%@UNQUOTE[%INPUT_FILE%]" %_PID
+        if "%_?" != "0" goto /i just_do_the_cleanup
+        on break goto :csff_onbreak
         :concurrency_checks
         :lockfile_again
         unset /q lockfile_pid
@@ -3332,6 +3336,7 @@ rem ━━━━━━━━━━━━━━━━━━━━━━━━━�
 :csff_onbreak
 :nothing_generated
 :just_do_the_cleanup
+        powershell.exe -NoProfile -File "%BAT%\transcription-job-claim.ps1" release "%@UNQUOTE[%INPUT_FILE%]" %_PID
 :aborted_because_lrc_already_exists
         rem Unlock the status bar: [moved from after to before “stop the timer” on 20260318]
                 setdos /x0
@@ -3355,6 +3360,7 @@ rem ━━━━━━━━━━━━━━━━━━━━━━━━━�
                 endiff
 
 :The_Very_END
+        if defined INPUT_FILE powershell.exe -NoProfile -File "%BAT%\transcription-job-claim.ps1" release "%@UNQUOTE[%INPUT_FILE%]" %_PID
 :EOF
         rem Reset cursor/test color/size with ANSI:
                 setdos /x0

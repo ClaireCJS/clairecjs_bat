@@ -1,11 +1,56 @@
 # Clips4Sale preview downloader
 
+## Twitter/X mode (v0.14.0)
+
+Pass `https://x.com/<handle>` or `https://twitter.com/<handle>` to scan the
+account's media timeline for both photos and videos. `/<handle>/media` does the
+same. `/<handle>/photos` and `/<handle>/videos` are downloader aliases that
+select one media type; individual `/status/<id>` URLs download that post's
+media. A `/status/<id>/photo/1` or `/status/<id>/video/1` URL selects just
+that type. Only media visible to the signed-in browser can be saved.
+
+The first X run opens a separate reusable browser profile. Media goes to
+`%PRN%\accounts\<handle>@twitter` when that accounts directory exists; if it
+does not, the tool asks where the accounts repository should be. Downloads are
+checked for completeness and recorded per post in
+`private/history/twitter-downloads.jsonl`. The portable
+`private/history/clips4sale-downloads.db` records the job's caught-up date.
+On a later run, a completed account scan stops at the previously seen post
+boundary and checks only new or previously failed posts. Moving or deleting
+old media does not make those posts new. `--fresh` requests a full rescan.
+`--later` queues X URLs, `--jobs` includes their counts, and T in the resume
+menu selects all Twitter/X jobs. The pause menu's F records a caught-up date.
+
+The same portable caught-up rule now applies to completed FetLife and
+Clips4Sale scans. A completed FetLife item does not redownload solely because
+its file was moved or deleted. A completed Clips4Sale listing uses its saved
+clip IDs as the boundary for a new scan, even when the old files are gone.
+`private/` is ignored by Git but included when `C:\BAT\dist.bat full` recursively
+copies the installation. Back up that folder with the program when moving to
+another machine.
+
 The project root also contains [fetlife_inbox_monitor.py](fetlife_inbox_monitor.py).
 It performs read-only checks of the logged-in FetLife inbox, remembers seen
 conversation links in AppData, and reports new items. Run it once with
 `fetlife_inbox_monitor.py --once` or poll every five minutes with
 `fetlife_inbox_monitor.py --interval 300`. It never sends, deletes, marks, or
 replies to messages.
+
+Version 0.13.23 records completed FetLife jobs in portable
+`private/history/clips4sale-downloads.db`, with a caught-up timestamp even if
+media files are later moved or removed. The resume menu and `--jobs` use the
+newest job record, so old `--later` entries do not resurrect completed jobs.
+Equivalent FetLife vanity URLs with case, `www`, or trailing-slash differences
+share caught-up visibility. `--later` reminds you about a completed job
+regardless of whether its files still exist; answer Y to deliberately queue
+a new scan. Earlier FetLife downloads had no completed-job marker. In the
+resume menu, press M, enter their job numbers, and type YES to mark them caught
+up without browsing. No media is changed by that action.
+
+For an active job, P pauses at the next safe checkpoint and shows P=resume,
+F=mark caught up, N=skip to next job, and Q=stop while leaving it resumable.
+Clips4Sale jobs also offer Ctrl+R to restart. F saves a completed marker in
+private history; N keeps the job resumable and advances a selected batch.
 
 Version 0.13.22 adds `A=Always` to the "Run/requeue this job here?" prompt.
 It accepts the transfer for the remaining jobs in the current selection,

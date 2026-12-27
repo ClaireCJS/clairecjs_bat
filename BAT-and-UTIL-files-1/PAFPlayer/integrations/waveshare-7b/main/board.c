@@ -1,4 +1,5 @@
 #include "board.h"
+#include "swarm.h"
 
 #include <string.h>
 #include <stdatomic.h>
@@ -9,6 +10,8 @@
 #include "esp_lcd_panel_rgb.h"
 #include "esp_lcd_touch_gt911.h"
 #include "esp_lv_adapter.h"
+#include "esp_system.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "lvgl.h"
@@ -22,6 +25,11 @@ static lv_display_t *display_handle;
 static esp_lcd_panel_handle_t panel_handle;
 static atomic_uint flush_count;
 
+static void note_touch(lv_event_t *event)
+{
+    swarm_touch();
+}
+
 static void remember_scanout(lv_event_t *event)
 {
     lv_display_t *display = lv_event_get_target(event);
@@ -31,21 +39,32 @@ static void remember_scanout(lv_event_t *event)
     }
 }
 
-bool display_board_copy_frame(uint8_t *pixels)
+esp_err_t display_board_read_frame(display_frame_reader_t reader, void *context)
 {
-    if (esp_lv_adapter_lock(500) != ESP_OK) return false;
+    if (esp_lv_adapter_lock(500) != ESP_OK) return ESP_ERR_TIMEOUT;
     const lv_draw_buf_t *frame = last_scanout;
     const size_t row_bytes = SCREEN_WIDTH * sizeof(uint16_t);
     const bool valid = frame && frame->header.w == SCREEN_WIDTH
         && frame->header.h == SCREEN_HEIGHT && frame->header.cf == LV_COLOR_FORMAT_RGB565
         && frame->header.stride >= row_bytes;
-    if (valid) {
-        for (size_t y = 0; y < SCREEN_HEIGHT; ++y) {
-            memcpy(pixels + y * row_bytes, frame->data + y * frame->header.stride, row_bytes);
-        }
-    }
+    const esp_err_t result = valid ? reader(frame->data, frame->header.stride, context) : ESP_ERR_INVALID_STATE;
     esp_lv_adapter_unlock();
-    return valid;
+    return result;
+}
+
+static esp_err_t copy_frame(const uint8_t *source, size_t stride, void *context)
+{
+    uint8_t *pixels = context;
+    const size_t row_bytes = SCREEN_WIDTH * sizeof(uint16_t);
+    for (size_t y = 0; y < SCREEN_HEIGHT; ++y) {
+        memcpy(pixels + y * row_bytes, source + y * stride, row_bytes);
+    }
+    return ESP_OK;
+}
+
+bool display_board_copy_frame(uint8_t *pixels)
+{
+    return display_board_read_frame(copy_frame, pixels) == ESP_OK;
 }
 
 enum {
@@ -60,10 +79,40 @@ enum {
 static esp_err_t write_control(uint8_t reg, uint8_t value)
 {
     uint8_t command[] = {reg, value};
-    return i2c_master_transmit(control_chip, command, sizeof(command), 100);
+    const esp_err_t result = i2c_master_transmit(control_chip, command, sizeof(command), 100);
+    // The 7B's controller can apply a new value to the previous register if writes overlap.
+    vTaskDelay(pdMS_TO_TICKS(20) + 1);
+    return result;
 }
 
-static esp_err_t prepare_touch(i2c_master_bus_handle_t bus, esp_lcd_touch_handle_t *touch)
+static esp_err_t read_control(uint8_t reg, uint8_t *value)
+{
+    const esp_err_t result = i2c_master_transmit_receive(control_chip, &reg, 1, value, 1, 100);
+    vTaskDelay(pdMS_TO_TICKS(20) + 1);
+    return result;
+}
+
+static esp_err_t verify_control(uint8_t reg, uint8_t expected)
+{
+    uint8_t value;
+    ESP_RETURN_ON_ERROR(read_control(reg, &value), TAG, "read panel control");
+    if (value == expected) return ESP_OK;
+
+    ESP_LOGW(TAG, "Panel register 0x%02x changed from 0x%02x to 0x%02x. Restoring.",
+             reg, expected, value);
+    ESP_RETURN_ON_ERROR(write_control(reg, expected), TAG, "restore panel control");
+    ESP_RETURN_ON_ERROR(read_control(reg, &value), TAG, "verify panel control");
+    return value == expected ? ESP_OK : ESP_ERR_INVALID_RESPONSE;
+}
+
+static esp_err_t verify_backlight(void)
+{
+    ESP_RETURN_ON_ERROR(verify_control(REGISTER_MODE, 0xff), TAG, "panel direction");
+    ESP_RETURN_ON_ERROR(verify_control(REGISTER_PWM, 0), TAG, "backlight duty");
+    return verify_control(REGISTER_OUTPUT, 0xff);
+}
+
+static esp_err_t prepare_touch(i2c_master_bus_handle_t bus, esp_lcd_touch_handle_t *touch, bool upside_down)
 {
     // The GT911 samples INT during reset. A low level selects I2C address 0x5d.
     ESP_RETURN_ON_ERROR(gpio_set_direction(touch_interrupt, GPIO_MODE_OUTPUT), TAG, "GT911 INT");
@@ -84,11 +133,12 @@ static esp_err_t prepare_touch(i2c_master_bus_handle_t bus, esp_lcd_touch_handle
         .y_max = SCREEN_HEIGHT,
         .rst_gpio_num = GPIO_NUM_NC,
         .int_gpio_num = touch_interrupt,
+        .flags = {.mirror_x = upside_down, .mirror_y = upside_down},
     };
     return esp_lcd_touch_new_i2c_gt911(io, &config, touch);
 }
 
-esp_err_t display_board_start(void)
+esp_err_t display_board_start(bool upside_down)
 {
     i2c_master_bus_handle_t bus;
     i2c_master_bus_config_t bus_config = {
@@ -109,7 +159,8 @@ esp_err_t display_board_start(void)
     ESP_RETURN_ON_ERROR(write_control(REGISTER_OUTPUT, 0xff & ~BACKLIGHT), TAG, "backlight off");
 
     const esp_lv_adapter_tear_avoid_mode_t tear_mode = ESP_LV_ADAPTER_TEAR_AVOID_MODE_DOUBLE_DIRECT;
-    const esp_lv_adapter_rotation_t rotation = ESP_LV_ADAPTER_ROTATE_0;
+    const esp_lv_adapter_rotation_t rotation =
+        upside_down ? ESP_LV_ADAPTER_ROTATE_180 : ESP_LV_ADAPTER_ROTATE_0;
     const esp_lcd_rgb_panel_config_t panel_config = {
         .clk_src = LCD_CLK_SRC_DEFAULT,
         .timings = {
@@ -143,7 +194,7 @@ esp_err_t display_board_start(void)
     ESP_RETURN_ON_ERROR(esp_lcd_panel_init(panel), TAG, "initialize RGB panel");
 
     esp_lcd_touch_handle_t touch;
-    ESP_RETURN_ON_ERROR(prepare_touch(bus, &touch), TAG, "initialize touch");
+    ESP_RETURN_ON_ERROR(prepare_touch(bus, &touch, upside_down), TAG, "initialize touch");
     esp_lv_adapter_config_t adapter = ESP_LV_ADAPTER_DEFAULT_CONFIG();
     adapter.task_stack_size = 12 * 1024;
     adapter.task_core_id = 1;
@@ -158,7 +209,9 @@ esp_err_t display_board_start(void)
     panel_handle = panel;
     lv_display_add_event_cb(display, remember_scanout, LV_EVENT_FLUSH_FINISH, NULL);
     esp_lv_adapter_touch_config_t touch_config = ESP_LV_ADAPTER_TOUCH_DEFAULT_CONFIG(display, touch);
-    ESP_RETURN_ON_FALSE(esp_lv_adapter_register_touch(&touch_config), ESP_FAIL, TAG, "register touch");
+    lv_indev_t *input = esp_lv_adapter_register_touch(&touch_config);
+    ESP_RETURN_ON_FALSE(input, ESP_FAIL, TAG, "register touch");
+    lv_indev_add_event_cb(input, note_touch, LV_EVENT_PRESSED, NULL);
     return esp_lv_adapter_start();
 }
 
@@ -171,30 +224,61 @@ esp_err_t display_board_enable_backlight(void)
 
 static void recover_display(void *context)
 {
+    enum { CHECK_MS = 5000, RESTART_AFTER = 2, RESET_AFTER = 5 };
     unsigned previous = atomic_load_explicit(&flush_count, memory_order_relaxed);
-    bool requested_refresh = false;
+    unsigned missed_checks = 0;
+    unsigned control_errors = 0;
+    bool backlight_verified = false;
+    bool rendered_since_boot = previous != 0;
     for (;;) {
-        vTaskDelay(pdMS_TO_TICKS(5000));
-        // A reset of the panel controller can leave Wi-Fi and rendering alive.
-        // Reapply the same output configuration used at boot.
-        if (write_control(REGISTER_MODE, 0xff) != ESP_OK ||
-                display_board_enable_backlight() != ESP_OK) {
-            ESP_LOGW(TAG, "Panel control did not respond. Will retry.");
+        vTaskDelay(pdMS_TO_TICKS(CHECK_MS));
+        // Avoid changing the controller while the backlight is already correct.
+        const esp_err_t light = verify_backlight();
+        if (light != ESP_OK) {
+            ++control_errors;
+            ESP_LOGW(TAG, "Panel control failed (%u consecutive): %s",
+                     control_errors, esp_err_to_name(light));
+        } else {
+            if (!backlight_verified) ESP_LOGI(TAG, "Backlight registers verified at full brightness");
+            backlight_verified = true;
+            control_errors = 0;
         }
 
         const unsigned rendered = atomic_load_explicit(&flush_count, memory_order_relaxed);
-        const bool idle = rendered == previous;
-        if (idle && requested_refresh) {
-            const esp_err_t result = esp_lcd_rgb_panel_restart(panel_handle);
-            ESP_LOGW(TAG, "Display refresh stalled. Requested RGB restart: %s", esp_err_to_name(result));
+        if (rendered != previous) {
+            rendered_since_boot = true;
+            missed_checks = 0;
+        } else {
+            ++missed_checks;
         }
         previous = rendered;
-        requested_refresh = idle;
-        // A busy display already refreshes itself. Avoid an extra full-frame
-        // redraw while the LCD and artwork decoder are competing for PSRAM.
-        if (idle && esp_lv_adapter_lock(40) == ESP_OK) {
-            lv_obj_invalidate(lv_display_get_screen_active(display_handle));
-            esp_lv_adapter_unlock();
+
+        if (missed_checks == RESTART_AFTER) {
+            const esp_err_t result = esp_lcd_rgb_panel_restart(panel_handle);
+            ESP_LOGW(TAG, "Display probe did not flush. Requested RGB restart: %s",
+                     esp_err_to_name(result));
+        }
+        if (missed_checks || control_errors == 1) {
+            const esp_err_t lock = esp_lv_adapter_lock(80);
+            if (lock == ESP_OK) {
+                lv_obj_t *screen = lv_display_get_screen_active(display_handle);
+                if (missed_checks == RESTART_AFTER) {
+                    lv_obj_invalidate(screen);
+                } else {
+                    const lv_area_t probe = {.x1 = 0, .y1 = 0, .x2 = 7, .y2 = 7};
+                    lv_obj_invalidate_area(screen, &probe);
+                }
+                esp_lv_adapter_unlock();
+            }
+        }
+        // RGB restart needs VSYNC to run. Recover automatically if the
+        // panel or render task still cannot complete a flush after retries.
+        // Allow a minute after boot to limit resets during a persistent fault.
+        if (rendered_since_boot && esp_timer_get_time() >= 60000000 &&
+                (missed_checks >= RESET_AFTER || control_errors >= RESET_AFTER)) {
+            ESP_LOGE(TAG, "Display recovery exhausted: missed flushes=%u, panel control errors=%u. Rebooting.",
+                     missed_checks, control_errors);
+            esp_restart();
         }
     }
 }

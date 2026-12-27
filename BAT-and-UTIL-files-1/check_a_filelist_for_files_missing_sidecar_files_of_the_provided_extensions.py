@@ -140,9 +140,8 @@ def main_guts(input_filename, extensions, options, extra_args):
         # Skip files containing "(instrumental)" or "[instrumental]", and other various temp files or files that we want ignored in our AI-transcription system
         if "_vad_original"         in file.lower() or "check-for-missing"   in file.lower(): continue
         if "_vad_collected_chunks" in file.lower() or "._vad_pyannote_"     in file.lower(): continue
-        if    "(chiptune)"         in file.lower() or  "[chiptune]"         in file.lower(): continue
-        if    "(chiptunes)"        in file.lower() or  "[chiptunes]"        in file.lower(): continue
-        if   "\\chiptunes\\"       in path.lower() or "\\chiptune\\"        in path.lower(): continue
+        has_vocals = any(marker in file.lower() for marker in ('[has vocals]', '[with vocals]'))
+        if not has_vocals and any(marker in path.lower() for marker in ('(chiptune)', '[chiptune]', '(chiptunes)', '[chiptunes]', '\\chiptunes\\', '\\chiptune\\')): continue
         if    "(instrumental)"     in file.lower() or  "[instrumental]"     in file.lower(): continue
         if     "instrumentals)"    in file.lower() or   "instrumentals]"    in file.lower(): continue
         if   "\\instrumentals\\"   in path.lower() or "\\instrumental\\"    in path.lower(): continue

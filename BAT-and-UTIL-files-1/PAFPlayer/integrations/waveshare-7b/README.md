@@ -8,7 +8,7 @@ The title uses the full header width and wraps onto a second line when needed. T
 
 ## USB release
 
-See [v1.0.25 flashing instructions and verification](releases/PAFPlayer_Waveshare_7B_v1.0.25_release_notes.md). Use the full image for a first installation and the app-only image for updates to an existing PAFPlayer 7B installation.
+See [v1.0.33 release notes](releases/PAFPlayer_Waveshare_7B_v1.0.33_release_notes.md). Use the full image for a first installation and the app-only image for updates to an existing PAFPlayer 7B installation.
 
 ## Build
 

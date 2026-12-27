@@ -1,7 +1,9 @@
 #include "network.h"
 #include "player.h"
+#include "swarm.h"
 
 #include <stdio.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -17,6 +19,7 @@
 #include "esp_wifi.h"
 #include "lwip/sockets.h"
 #include "freertos/event_groups.h"
+#include "freertos/idf_additions.h"
 #include "freertos/task.h"
 
 static const char *TAG = "paf_network";
@@ -26,6 +29,7 @@ static QueueHandle_t art_queue;
 static const char *player_host;
 static const char *configured_host;
 static char discovered_host[16];
+static uint32_t upstream_peer;
 static QueueHandle_t action_queue;
 static _Atomic uint32_t control_address;
 static _Atomic(uint8_t *) emoji_atlas;
@@ -77,7 +81,7 @@ enum {
     ART_LIMIT = 1024 * 1024,
     PREFETCH_LIMIT = 128 * 1024,
     POLL_MS = 300,
-    PLAYER_STACK_SIZE = 20 * 1024,
+    PLAYER_STACK_SIZE = 18 * 1024,
 };
 
 typedef struct {
@@ -133,12 +137,19 @@ static esp_err_t receive_http(esp_http_client_event_t *event)
 static bool get_response(const char *path, response_t *response)
 {
     char url[128];
-    snprintf(url, sizeof(url), "http://%s:666%s", player_host, path);
+    const uint32_t peer = upstream_peer;
+    if (peer) {
+        char address[INET_ADDRSTRLEN];
+        if (!inet_ntop(AF_INET, &peer, address, sizeof(address))) return false;
+        snprintf(url, sizeof(url), "http://%s:36661%s", address, path);
+    } else {
+        snprintf(url, sizeof(url), "http://%s:666%s", player_host, path);
+    }
     const esp_http_client_config_t config = {
         .url = url,
         .event_handler = receive_http,
         .user_data = response,
-        .timeout_ms = response->limit == ART_LIMIT ? 8000 : response->limit == PREFETCH_LIMIT ? 1000 : 4500,
+        .timeout_ms = peer ? 1800 : response->limit == ART_LIMIT ? 8000 : response->limit == PREFETCH_LIMIT ? 1000 : 4500,
         .disable_auto_redirect = true,
         .buffer_size = 4096,
     };
@@ -161,6 +172,8 @@ static bool get_response(const char *path, response_t *response)
 
 static bool poll_player(player_frame_t *frame)
 {
+    const int previous_generation = frame->art_generation;
+    const int previous_visit = frame->track_visit;
     response_t response = {.limit = STATUS_LIMIT};
     const int64_t before = esp_timer_get_time();
     const bool received = get_response("/api/status", &response);
@@ -170,6 +183,12 @@ static bool poll_player(player_frame_t *frame)
     if (valid) {
         frame->received_us = after;
         frame->local_clock_plus_one = response.local_clock_plus_one;
+        if (!upstream_peer) {
+            if (frame->state != TRACK_ACTIVE || frame->art_generation != previous_generation ||
+                frame->track_visit != previous_visit) swarm_clear_art();
+            swarm_publish("/api/status", response.data, response.size, response.server_time,
+                          response.local_clock_plus_one);
+        }
     }
     if (received && !valid) ESP_LOGW(TAG, "Status JSON invalid, bytes=%u", (unsigned)response.size);
     if (received && !valid) snprintf(last_failure, sizeof(last_failure), "Invalid player status JSON");
@@ -219,6 +238,7 @@ static void prefetch_next_cover(album_art_t *cached, uint32_t *cached_key)
 {
     response_t response = {.limit = PREFETCH_LIMIT};
     if (get_response("/api/waveshare/next-art", &response) && response.size > 4) {
+        if (!upstream_peer) swarm_publish("/api/waveshare/next-art", response.data, response.size, 0, 0);
         const uint8_t *bytes = response.data;
         const uint32_t key = (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8)
             | ((uint32_t)bytes[2] << 16) | ((uint32_t)bytes[3] << 24);
@@ -241,22 +261,22 @@ static bool read_art(player_frame_t *frame, unsigned rotation, bool *canvas_avai
     if (get_response(path, &response)) {
         album_art_decode(response.data, response.size, &art);
     }
-    free(response.data);
     *canvas_available = art.pixels != NULL;
     if (!art.pixels) {
+        free(response.data);
         response = (response_t){.limit = ART_LIMIT};
         if (get_response("/api/art", &response))
             album_art_decode(response.data, response.size, &art);
-        free(response.data);
     }
     if (!art.pixels) {
+        free(response.data);
         response = (response_t){.limit = ART_LIMIT};
         if (get_response("/api/art?display=waveshare7b", &response))
             album_art_decode(response.data, response.size, &art);
-        free(response.data);
     }
     if (!art.pixels) {
         ESP_LOGW(TAG, "Cover unavailable (%u bytes), will retry", (unsigned)response.size);
+        free(response.data);
         return false;
     }
 
@@ -264,9 +284,12 @@ static bool read_art(player_frame_t *frame, unsigned rotation, bool *canvas_avai
     // the artwork download. The queue holds its own copy of the earlier status.
     if (poll_player(frame) && frame->state == TRACK_ACTIVE
             && frame->art_generation == art.generation && frame->track_visit == art.track_visit) {
+        if (!upstream_peer) swarm_publish("/api/art", response.data, response.size, 0, 0);
+        free(response.data);
         publish_art(&art);
         return true;
     }
+    free(response.data);
     free(art.pixels);
     return false;
 }
@@ -278,10 +301,13 @@ static void on_wifi_event(void *context, esp_event_base_t base, int32_t id, void
         ESP_LOGI(TAG, "Wi-Fi connected IP=" IPSTR " gateway=" IPSTR " player=%s:666",
             IP2STR(&ip->ip_info.ip), IP2STR(&ip->ip_info.gw), player_host);
         xEventGroupSetBits(wifi_events, HAVE_IP);
+        swarm_online(true);
+        swarm_confirm_boot();
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         wifi_event_sta_disconnected_t *disconnected = event;
         ESP_LOGW(TAG, "Wi-Fi disconnected reason=%u", disconnected->reason);
         xEventGroupClearBits(wifi_events, HAVE_IP);
+        swarm_online(false);
     }
 }
 
@@ -297,7 +323,7 @@ static void player_worker(void *context)
     int64_t next_art_rotation = 0;
     int64_t next_emoji_attempt = 0;
     int64_t retry_art_us = 0;
-    unsigned misses = 1;
+    unsigned misses = 0;
     int64_t next_discovery = 0;
     bool had_wifi = false;
     album_art_t cached = {0};
@@ -314,38 +340,52 @@ static void player_worker(void *context)
             const int64_t now = esp_timer_get_time();
             if (now - last_connect >= 5000000) {
                 last_connect = now;
+                if (misses < UINT_MAX) ++misses;
                 esp_wifi_connect();
             }
             memset(frame, 0, sizeof(*frame));
             frame->state = CONNECTING_WIFI;
+            frame->retry_count = misses;
             xQueueOverwrite(frame_queue, frame);
             generation = track_visit = -1;
             free(cached.pixels);
             cached = (album_art_t){0};
             cached_key = 0;
             next_prefetch = 0;
-            misses = 1;
             player_host = configured_host;
             next_discovery = 0;
             vTaskDelay(pdMS_TO_TICKS(500));
             continue;
         }
         had_wifi = true;
+        const uint32_t leader = swarm_remote_leader();
+        if (leader != upstream_peer) {
+            upstream_peer = leader;
+            generation = track_visit = -1;
+            retry_art_us = 0;
+            next_prefetch = 0;
+        }
+        swarm_apply_requested_update();
         bool ready = poll_player(frame);
-        if (!ready && misses && esp_timer_get_time() >= next_discovery) {
+        if (!ready && !upstream_peer && esp_timer_get_time() >= next_discovery) {
             player_host = configured_host;
             ready = discover_player(frame);
             next_discovery = esp_timer_get_time() + 10000000;
         }
         if (!ready) {
             atomic_store(&control_address, 0);
-            if (++misses >= 2) {
+            if (misses < UINT_MAX) ++misses;
+            if (misses >= 2 || frame->state != TRACK_ACTIVE) {
                 memset(frame, 0, sizeof(*frame));
                 frame->state = WAITING_FOR_PLAYER;
-                snprintf(frame->title, sizeof(frame->title), "Wi-Fi connected | Server %s:666 | Retry %u", player_host, misses);
+                frame->retry_count = misses;
+                snprintf(frame->title, sizeof(frame->title), "Wi-Fi connected | Server %s:666", player_host);
                 snprintf(frame->album, sizeof(frame->album), "%s | Retrying automatically. Check PC address and firewall.", last_failure);
                 xQueueOverwrite(frame_queue, frame);
                 generation = track_visit = -1;
+            } else {
+                frame->retry_count = misses;
+                xQueueOverwrite(frame_queue, frame);
             }
             vTaskDelay(pdMS_TO_TICKS(650));
             continue;
@@ -368,6 +408,7 @@ static void player_worker(void *context)
             enum { ATLAS_BYTES = FRAME_EMOJI_SIZE * FRAME_EMOJI_SIZE * 4 * FRAME_EMOJI_COUNT };
             response_t atlas = {.limit = ATLAS_BYTES};
             if (get_response("/api/waveshare-emoji", &atlas) && atlas.size == ATLAS_BYTES) {
+                if (!upstream_peer) swarm_publish("/api/waveshare-emoji", atlas.data, atlas.size, 0, 0);
                 atomic_store(&emoji_atlas, atlas.data);
                 ESP_LOGI(TAG, "Loaded reverse Emojimaxx atlas");
             } else {
@@ -411,7 +452,8 @@ esp_err_t player_network_start(const char *ssid, const char *password, const cha
 
     wifi_events = xEventGroupCreate();
     action_queue = xQueueCreate(6, sizeof(control_request_t));
-    ESP_RETURN_ON_FALSE(action_queue && xTaskCreate(control_worker, "paf_controls", 6144, NULL, 3, NULL)
+    ESP_RETURN_ON_FALSE(action_queue && xTaskCreateWithCaps(control_worker, "paf_controls", 6144,
+                            NULL, 3, NULL, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
                         == pdPASS, ESP_ERR_NO_MEM, TAG, "control worker");
     ESP_RETURN_ON_FALSE(wifi_events, ESP_ERR_NO_MEM, TAG, "Wi-Fi status group");
     ESP_RETURN_ON_ERROR(esp_netif_init(), TAG, "TCP/IP");
@@ -439,6 +481,8 @@ esp_err_t player_network_start(const char *ssid, const char *password, const cha
     player_frame_t *frame = heap_caps_malloc(sizeof(*frame), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     ESP_RETURN_ON_FALSE(frame, ESP_ERR_NO_MEM, TAG, "playback status buffer");
     if (xTaskCreatePinnedToCore(player_worker, "paf_wifi", PLAYER_STACK_SIZE, frame, 3, NULL, 0) == pdPASS) {
+        const esp_err_t swarm_result = swarm_start(inet_addr(host));
+        if (swarm_result != ESP_OK) ESP_LOGW(TAG, "Peer sharing unavailable: %s", esp_err_to_name(swarm_result));
         return ESP_OK;
     }
     free(frame);

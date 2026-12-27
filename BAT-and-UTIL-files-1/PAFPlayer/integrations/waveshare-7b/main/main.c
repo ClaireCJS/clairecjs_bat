@@ -1,11 +1,13 @@
 #include "board.h"
 #include "network.h"
 #include "player.h"
+#include "swarm.h"
 
 #include <arpa/inet.h>
 #include "lwip/sockets.h"
 #include <ctype.h>
 #include <inttypes.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,6 +48,11 @@ static const display_settings_t defaults = {
     .highlight = HIGHLIGHT_RAINBOW,
 };
 static display_settings_t settings;
+static uint32_t header_colors[HEADER_COLOR_COUNT] = {0xd371ff, 0xff63cc, 0xffafc8, 0x85e8ff};
+static swarm_header_theme_t last_shared_header;
+static lv_obj_t *header_settings_screen, *header_keyboard, *header_note, *header_confirmation;
+static lv_obj_t *header_inputs[HEADER_COLOR_COUNT];
+static char plain_title[TEXT_CAPACITY];
 static QueueHandle_t frames;
 static QueueHandle_t artwork;
 static player_frame_t current;
@@ -54,11 +61,15 @@ static lv_image_dsc_t cover_source;
 
 static lv_obj_t *lyrics_screen, *settings_screen;
 static lv_obj_t *track_label, *album_label, *cover, *line_group, *next_lyric_label;
+static lv_obj_t *previous_lyric_label;
 static lv_obj_t *playback_bar;
 static lv_obj_t *clock_label;
+static lv_obj_t *retry_image, *retry_badge;
 static int playback_pixels;
 static lv_obj_t *ssid_input, *password_input, *address_input, *keyboard, *settings_note;
 static lv_obj_t *background_input, *text_input, *highlight_input;
+static lv_obj_t *orientation_switch;
+static bool upside_down;
 static char rendered_line[TEXT_CAPACITY];
 static char rendered_preview[TEXT_CAPACITY];
 static struct {
@@ -80,6 +91,10 @@ static struct { lv_point_t pos; unsigned icon; } emoji_runs[TEXT_CAPACITY / 3];
 static unsigned emoji_run_count;
 static size_t rendered_edge;
 static bool rendered_as_lyric;
+static lv_obj_t *base_lyric_canvas, *sung_lyric_canvas;
+static uint8_t *lyric_bitmap_memory;
+static size_t lyric_bitmap_capacity;
+static bool lyric_bitmap_ready;
 
 static bool valid_address(const char *address)
 {
@@ -114,6 +129,17 @@ static void load_settings(void)
     settings = defaults;
     nvs_handle_t store;
     if (nvs_open("paf_display", NVS_READONLY, &store) != ESP_OK) return;
+    uint8_t rotation = 0;
+    upside_down = nvs_get_u8(store, "upside_down", &rotation) == ESP_OK && rotation == 1;
+    uint32_t saved_colors[HEADER_COLOR_COUNT];
+    size_t colors_size = sizeof(saved_colors);
+    if (nvs_get_blob(store, "header_colors", saved_colors, &colors_size) == ESP_OK &&
+        colors_size == sizeof(saved_colors)) {
+        memcpy(header_colors, saved_colors, sizeof(header_colors));
+    }
+    size_t theme_size = sizeof(last_shared_header);
+    if (nvs_get_blob(store, "header_seen", &last_shared_header, &theme_size) != ESP_OK ||
+        theme_size != sizeof(last_shared_header)) last_shared_header = (swarm_header_theme_t){0};
     display_settings_t saved;
     size_t size = sizeof(saved);
     esp_err_t result = nvs_get_blob(store, "settings_v2", &saved, &size);
@@ -135,12 +161,13 @@ static void load_settings(void)
     nvs_close(store);
 }
 
-static esp_err_t write_settings(const display_settings_t *next)
+static esp_err_t write_settings(const display_settings_t *next, bool rotate)
 {
     nvs_handle_t store;
     esp_err_t result = nvs_open("paf_display", NVS_READWRITE, &store);
     if (result != ESP_OK) return result;
     result = nvs_set_blob(store, "settings_v2", next, sizeof(*next));
+    if (result == ESP_OK && rotate != upside_down) result = nvs_set_u8(store, "upside_down", rotate);
     if (result == ESP_OK) result = nvs_commit(store);
     nvs_close(store);
     return result;
@@ -191,6 +218,8 @@ static void open_settings(lv_event_t *event)
         set_hex_field(highlight_input, settings.highlight);
     }
     lv_label_set_text(settings_note, "");
+    if (upside_down) lv_obj_add_state(orientation_switch, LV_STATE_CHECKED);
+    else lv_obj_remove_state(orientation_switch, LV_STATE_CHECKED);
     lv_keyboard_set_textarea(keyboard, NULL);
     lv_obj_add_flag(keyboard, LV_OBJ_FLAG_HIDDEN);
     lv_screen_load(settings_screen);
@@ -240,7 +269,7 @@ static void save_settings(lv_event_t *event)
     strcpy(next.ssid, ssid);
     strcpy(next.password, password);
     strcpy(next.address, address);
-    if (write_settings(&next) != ESP_OK) {
+    if (write_settings(&next, lv_obj_has_state(orientation_switch, LV_STATE_CHECKED)) != ESP_OK) {
         lv_label_set_text(settings_note, "Settings could not be saved. Try again.");
         return;
     }
@@ -251,22 +280,24 @@ static void save_settings(lv_event_t *event)
 
 static void keyboard_finished(lv_event_t *event)
 {
-    lv_keyboard_set_textarea(keyboard, NULL);
-    lv_obj_add_flag(keyboard, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_t *keys = lv_event_get_target_obj(event);
+    lv_keyboard_set_textarea(keys, NULL);
+    lv_obj_add_flag(keys, LV_OBJ_FLAG_HIDDEN);
 }
 
 static void open_keyboard(lv_event_t *event)
 {
     lv_obj_t *field = lv_event_get_target_obj(event);
-    lv_keyboard_set_mode(keyboard, field == address_input ? LV_KEYBOARD_MODE_NUMBER : LV_KEYBOARD_MODE_TEXT_LOWER);
-    lv_keyboard_set_textarea(keyboard, field);
-    lv_obj_remove_flag(keyboard, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_t *keys = lv_screen_active() == header_settings_screen ? header_keyboard : keyboard;
+    lv_keyboard_set_mode(keys, field == address_input ? LV_KEYBOARD_MODE_NUMBER : LV_KEYBOARD_MODE_TEXT_LOWER);
+    lv_keyboard_set_textarea(keys, field);
+    lv_obj_remove_flag(keys, LV_OBJ_FLAG_HIDDEN);
 }
 
-static lv_obj_t *make_field(const char *label, int x, int y, uint32_t length, const char *accepted)
+static lv_obj_t *make_field(lv_obj_t *parent, const char *label, int x, int y, uint32_t length, const char *accepted)
 {
-    make_label(settings_screen, label, &lv_font_montserrat_20, 0xc7d4e5, x, y);
-    lv_obj_t *field = lv_textarea_create(settings_screen);
+    make_label(parent, label, &lv_font_montserrat_20, 0xc7d4e5, x, y);
+    lv_obj_t *field = lv_textarea_create(parent);
     lv_obj_set_pos(field, x, y + 28);
     lv_obj_set_size(field, 454, 48);
     lv_obj_set_style_text_font(field, &lv_font_montserrat_20, 0);
@@ -275,6 +306,123 @@ static lv_obj_t *make_field(const char *label, int x, int y, uint32_t length, co
     if (accepted) lv_textarea_set_accepted_chars(field, accepted);
     lv_obj_add_event_cb(field, open_keyboard, LV_EVENT_CLICKED, NULL);
     return field;
+}
+
+static void update_metadata_label(lv_obj_t *label, const char *text);
+static void create_header_settings(void);
+
+static bool store_header_colors(const uint32_t *colors, const swarm_header_theme_t *shared)
+{
+    nvs_handle_t store;
+    if (nvs_open("paf_display", NVS_READWRITE, &store) != ESP_OK) return false;
+    esp_err_t result = nvs_set_blob(store, "header_colors", colors, sizeof(header_colors));
+    if (result == ESP_OK && shared) result = nvs_set_blob(store, "header_seen", shared, sizeof(*shared));
+    if (result == ESP_OK) result = nvs_commit(store);
+    nvs_close(store);
+    if (result != ESP_OK) return false;
+    if (shared) last_shared_header = *shared;
+    memcpy(header_colors, colors, sizeof(header_colors));
+    lv_obj_set_style_text_color(track_label, lv_color_hex(colors[HEADER_TRACK]), 0);
+    lv_obj_set_style_text_color(album_label, lv_color_hex(colors[HEADER_ALBUM]), 0);
+    lv_obj_set_style_text_color(clock_label, lv_color_hex(colors[HEADER_CLOCK]), 0);
+    plain_title[0] = '\0';
+    update_metadata_label(track_label, current.title);
+    return true;
+}
+
+static void open_header_colors(lv_event_t *event)
+{
+    if (!header_settings_screen) create_header_settings();
+    for (unsigned i = 0; i < HEADER_COLOR_COUNT; ++i) set_hex_field(header_inputs[i], header_colors[i]);
+    lv_label_set_text(header_note, "");
+    lv_keyboard_set_textarea(header_keyboard, NULL);
+    lv_obj_add_flag(header_keyboard, LV_OBJ_FLAG_HIDDEN);
+    lv_screen_load(header_settings_screen);
+}
+
+static void close_header_colors(lv_event_t *event)
+{
+    lv_keyboard_set_textarea(header_keyboard, NULL);
+    lv_screen_load(settings_screen);
+}
+
+static bool read_header_colors(uint32_t colors[HEADER_COLOR_COUNT])
+{
+    for (unsigned i = 0; i < HEADER_COLOR_COUNT; ++i) {
+        if (!parse_color(lv_textarea_get_text(header_inputs[i]), &colors[i])) {
+            lv_label_set_text(header_note, "Enter a six-digit hex color in every field.");
+            return false;
+        }
+    }
+    return true;
+}
+
+static void apply_local_header(lv_event_t *event)
+{
+    uint32_t colors[HEADER_COLOR_COUNT];
+    if (read_header_colors(colors)) {
+        lv_label_set_text(header_note, store_header_colors(colors, NULL) ?
+                          "Saved on this display." : "Could not save the colors.");
+    }
+}
+
+static void close_header_confirmation(lv_event_t *event)
+{
+    lv_msgbox_close(header_confirmation);
+    header_confirmation = NULL;
+}
+
+static void confirm_shared_header(lv_event_t *event)
+{
+    uint32_t colors[HEADER_COLOR_COUNT];
+    close_header_confirmation(event);
+    if (!read_header_colors(colors)) return;
+    swarm_header_theme_t published;
+    if (!store_header_colors(colors, NULL)) {
+        lv_label_set_text(header_note, "Could not save the colors.");
+    } else if (!swarm_header_publish(colors, &published)) {
+        lv_label_set_text(header_note, "Saved here. The swarm is unavailable.");
+    } else {
+        const bool saved = store_header_colors(colors, &published);
+        lv_label_set_text(header_note, saved ? "Shared with the swarm." : "Shared. Could not save sync status.");
+    }
+}
+
+static void ask_shared_header(lv_event_t *event)
+{
+    uint32_t colors[HEADER_COLOR_COUNT];
+    if (header_confirmation || !read_header_colors(colors)) return;
+    header_confirmation = lv_msgbox_create(NULL);
+    lv_msgbox_add_title(header_confirmation, "Apply colors to the swarm?");
+    lv_msgbox_add_text(header_confirmation, "These colors will replace the header colors on the other displays.");
+    lv_obj_add_event_cb(lv_msgbox_add_footer_button(header_confirmation, "Cancel"),
+                        close_header_confirmation, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(lv_msgbox_add_footer_button(header_confirmation, "Apply to all"),
+                        confirm_shared_header, LV_EVENT_CLICKED, NULL);
+    lv_obj_center(header_confirmation);
+}
+
+static void create_header_settings(void)
+{
+    header_settings_screen = lv_obj_create(NULL);
+    lv_obj_remove_flag(header_settings_screen, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(header_settings_screen, lv_color_hex(0x101620), 0);
+    make_label(header_settings_screen, "Header colors", &lv_font_montserrat_32, 0xf3f5fa, 36, 32);
+    make_button(header_settings_screen, "Back", 882, 24, 104, close_header_colors);
+    const char *labels[] = {"Band", "Track", "Album", "Clock"};
+    for (unsigned i = 0; i < HEADER_COLOR_COUNT; ++i) {
+        header_inputs[i] = make_field(header_settings_screen, labels[i], i % 2 ? 532 : 36,
+                                      i < 2 ? 93 : 179, 7, "#0123456789abcdefABCDEF");
+    }
+    make_button(header_settings_screen, "Apply to this display", 36, 273, 270, apply_local_header);
+    make_button(header_settings_screen, "Apply to all displays", 326, 273, 270, ask_shared_header);
+    header_note = make_label(header_settings_screen, "", &lv_font_montserrat_20, 0x8ef3cd, 36, 344);
+    header_keyboard = lv_keyboard_create(header_settings_screen);
+    lv_obj_set_size(header_keyboard, SCREEN_WIDTH, 210);
+    lv_obj_align(header_keyboard, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_add_event_cb(header_keyboard, keyboard_finished, LV_EVENT_READY, NULL);
+    lv_obj_add_event_cb(header_keyboard, keyboard_finished, LV_EVENT_CANCEL, NULL);
+    lv_obj_add_flag(header_keyboard, LV_OBJ_FLAG_HIDDEN);
 }
 
 static void create_settings_screen(void)
@@ -286,17 +434,22 @@ static void create_settings_screen(void)
     make_button(settings_screen, "Back", 748, 24, 104, close_settings);
     make_button(settings_screen, "Save", 870, 24, 116, save_settings);
 
-    ssid_input = make_field("Wi-Fi network name (2.4 GHz)", 36, 93, 32, NULL);
-    password_input = make_field("Wi-Fi password", 36, 179, 64, NULL);
+    ssid_input = make_field(settings_screen, "Wi-Fi network name (2.4 GHz)", 36, 93, 32, NULL);
+    password_input = make_field(settings_screen, "Wi-Fi password", 36, 179, 64, NULL);
     lv_textarea_set_password_mode(password_input, true);
-    address_input = make_field("PAFPlayer PC address", 36, 265, 15, "0123456789.");
+    address_input = make_field(settings_screen, "PAFPlayer PC address", 36, 265, 15, "0123456789.");
     static const char hex_keys[] = "#0123456789abcdefABCDEF";
-    background_input = make_field("Background color", 532, 93, 7, hex_keys);
-    text_input = make_field("Text color", 532, 179, 7, hex_keys);
-    highlight_input = make_field("Sung lyric color or Rainbow", 532, 265, 7,
+    background_input = make_field(settings_screen, "Background color", 532, 93, 7, hex_keys);
+    text_input = make_field(settings_screen, "Text color", 532, 179, 7, hex_keys);
+    highlight_input = make_field(settings_screen, "Sung lyric color or Rainbow", 532, 265, 7,
                                   "#0123456789abcdefABCDEFrRiInNoOwW");
 
-    settings_note = make_label(settings_screen, "", &lv_font_montserrat_20, 0x8ef3cd, 36, 352);
+    make_label(settings_screen, "Upside-down mount (180°)", &lv_font_montserrat_20, 0xc7d4e5, 36, 354);
+    orientation_switch = lv_switch_create(settings_screen);
+    lv_obj_set_pos(orientation_switch, 337, 347);
+    lv_obj_set_size(orientation_switch, 62, 34);
+    make_button(settings_screen, "Header colors", 532, 345, 208, open_header_colors);
+    settings_note = make_label(settings_screen, "", &lv_font_montserrat_20, 0x8ef3cd, 36, 395);
     lv_obj_set_width(settings_note, 950);
     keyboard = lv_keyboard_create(settings_screen);
     lv_obj_set_size(keyboard, SCREEN_WIDTH, 210);
@@ -314,14 +467,12 @@ static const char *actions[] = {"seek-back-10", "pause-toggle", "seek-forward-10
 static void hide_controls(lv_timer_t *timer)
 {
     for (unsigned i = 0; i < 6; i++) lv_obj_add_flag(controls[i], LV_OBJ_FLAG_HIDDEN);
-    lv_obj_remove_flag(clock_label, LV_OBJ_FLAG_HIDDEN);
     lv_timer_pause(timer);
 }
 
 static void reveal_controls(lv_event_t *event)
 {
     for (unsigned i = 0; i < 6; i++) lv_obj_remove_flag(controls[i], LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(clock_label, LV_OBJ_FLAG_HIDDEN);
     lv_timer_reset(hide_timer);
     lv_timer_resume(hide_timer);
 }
@@ -334,39 +485,47 @@ static void tap_control(lv_event_t *event)
     reveal_controls(event);
 }
 
-static const lv_point_t text_outline_offsets[] = {
-    {-3, 0}, {3, 0}, {0, -3}, {0, 3}, {-2, -2}, {2, -2}, {-2, 2}, {2, 2},
+static const struct { int8_t x, y; lv_opa_t opacity; } text_outline[] = {
+    {-3, -1, LV_OPA_40}, {-3, 0, LV_OPA_40}, {-3, 1, LV_OPA_40},
+    {3, -1, LV_OPA_40}, {3, 0, LV_OPA_40}, {3, 1, LV_OPA_40},
+    {-1, -3, LV_OPA_40}, {0, -3, LV_OPA_40}, {1, -3, LV_OPA_40},
+    {-1, 3, LV_OPA_40}, {0, 3, LV_OPA_40}, {1, 3, LV_OPA_40},
+    {-2, -2, LV_OPA_80}, {2, -2, LV_OPA_80}, {-2, 2, LV_OPA_80}, {2, 2, LV_OPA_80},
+    {-2, 0, LV_OPA_COVER}, {2, 0, LV_OPA_COVER}, {0, -2, LV_OPA_COVER}, {0, 2, LV_OPA_COVER},
 };
 
-static void draw_lyrics(lv_event_t *event)
+typedef enum { LYRIC_LIVE, LYRIC_UNSUNG, LYRIC_SUNG } lyric_pass_t;
+
+static void draw_lyric_glyphs(lv_layer_t *layer, int x0, int y0, lyric_pass_t pass)
 {
-    lv_area_t box;
-    lv_obj_get_coords(line_group, &box);
     lv_draw_label_dsc_t dsc;
     lv_draw_label_dsc_init(&dsc);
     dsc.font = &lv_font_montserrat_48;
-    lv_layer_t *layer = lv_event_get_layer(event);
     const lv_area_t original_clip = layer->_clip_area;
     const bool rainbow = rendered_as_lyric && settings.highlight == HIGHLIGHT_RAINBOW;
     const lv_color_t text_color = lv_color_hex(settings.text);
     const lv_color_t highlight_color = lv_color_hex(settings.highlight & 0xffffff);
     for (unsigned i = 0; i < glyph_count; i++) {
         if (glyphs[i].codepoint <= ' ') continue;
-        lv_point_t pos = {box.x1 + glyphs[i].pos.x, box.y1 + glyphs[i].pos.y};
+        const lv_point_t pos = {x0 + glyphs[i].pos.x, y0 + glyphs[i].pos.y};
         const unsigned fill = rendered_edge > glyphs[i].start ? rendered_edge - glyphs[i].start : 0;
-        dsc.color = lv_color_black();
-        dsc.opa = LV_OPA_COVER;
-        for (unsigned n = 0; n < sizeof(text_outline_offsets) / sizeof(text_outline_offsets[0]); ++n) {
-            lv_point_t edge = {pos.x + text_outline_offsets[n].x, pos.y + text_outline_offsets[n].y};
-            lv_draw_character(layer, &dsc, &edge, glyphs[i].codepoint);
+        if (pass != LYRIC_SUNG) {
+            dsc.color = lv_color_black();
+            for (unsigned n = 0; n < sizeof(text_outline) / sizeof(text_outline[0]); ++n) {
+                const lv_point_t edge = {pos.x + text_outline[n].x, pos.y + text_outline[n].y};
+                dsc.opa = text_outline[n].opacity;
+                lv_draw_character(layer, &dsc, &edge, glyphs[i].codepoint);
+            }
         }
         dsc.opa = LV_OPA_COVER;
         const uint16_t hue = i * 300 / glyph_count;
         const lv_color_t sung_color = rainbow ? lv_color_hsv_to_rgb(hue, 75, 100) : highlight_color;
         const lv_color_t unsung_color = rainbow ? lv_color_hsv_to_rgb(hue, 75, 59) : text_color;
-        dsc.color = rendered_as_lyric && fill >= glyphs[i].advance ? sung_color : unsung_color;
+        const bool fully_sung = pass == LYRIC_SUNG ||
+            (pass == LYRIC_LIVE && rendered_as_lyric && fill >= glyphs[i].advance);
+        dsc.color = fully_sung ? sung_color : unsung_color;
         lv_draw_character(layer, &dsc, &pos, glyphs[i].codepoint);
-        if (rendered_as_lyric && fill && fill < glyphs[i].advance) {
+        if (pass == LYRIC_LIVE && rendered_as_lyric && fill && fill < glyphs[i].advance) {
             int boundary = pos.x + (int)fill - 1;
             if (boundary >= original_clip.x1) {
                 if (boundary < original_clip.x2) layer->_clip_area.x2 = boundary;
@@ -376,15 +535,136 @@ static void draw_lyrics(lv_event_t *event)
             }
         }
     }
+    if (pass == LYRIC_SUNG) return;
     for (unsigned i = 0; i < emoji_run_count; i++) {
-        const int x = box.x1 + emoji_runs[i].pos.x;
-        const int y = box.y1 + emoji_runs[i].pos.y;
+        const int x = x0 + emoji_runs[i].pos.x;
+        const int y = y0 + emoji_runs[i].pos.y;
         lv_area_t area = {x, y, x + FRAME_EMOJI_SIZE - 1, y + FRAME_EMOJI_SIZE - 1};
         lv_draw_image_dsc_t image;
         lv_draw_image_dsc_init(&image);
         image.src = &emoji_sprites[emoji_runs[i].icon];
         lv_draw_image(layer, &image, &area);
     }
+}
+
+static void paint_lyric_bitmap(lv_obj_t *canvas, uint8_t *memory, int w, int h, lyric_pass_t pass)
+{
+    lv_canvas_set_buffer(canvas, memory, w, h, LV_COLOR_FORMAT_ARGB8888);
+    lv_canvas_fill_bg(canvas, lv_color_black(), LV_OPA_TRANSP);
+    lv_layer_t layer;
+    lv_canvas_init_layer(canvas, &layer);
+    draw_lyric_glyphs(&layer, 0, 0, pass);
+    lv_canvas_finish_layer(canvas, &layer);
+}
+
+static void rebuild_lyric_bitmaps(int width, int height)
+{
+    lyric_bitmap_ready = false;
+    if (!rendered_as_lyric || width <= 0 || height <= 0 || !glyph_count) return;
+    const size_t stride = lv_draw_buf_width_to_stride(width, LV_COLOR_FORMAT_ARGB8888);
+    const size_t span = (stride * height + 63) & ~(size_t)63;
+    const size_t both = 2 * span;
+    if (both > 768 * 1024) return;
+    if (lyric_bitmap_capacity < both) {
+        free(lyric_bitmap_memory);
+        lyric_bitmap_memory = heap_caps_aligned_alloc(64, both, MALLOC_CAP_SPIRAM);
+        lyric_bitmap_capacity = lyric_bitmap_memory ? both : 0;
+    }
+    if (!lyric_bitmap_memory) return;
+    if (!base_lyric_canvas) {
+        base_lyric_canvas = lv_canvas_create(lyrics_screen);
+        sung_lyric_canvas = lv_canvas_create(lyrics_screen);
+        lv_obj_add_flag(base_lyric_canvas, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(sung_lyric_canvas, LV_OBJ_FLAG_HIDDEN);
+    }
+    paint_lyric_bitmap(base_lyric_canvas, lyric_bitmap_memory, width, height, LYRIC_UNSUNG);
+    paint_lyric_bitmap(sung_lyric_canvas, lyric_bitmap_memory + span, width, height, LYRIC_SUNG);
+    lyric_bitmap_ready = true;
+}
+
+static void draw_lyrics(lv_event_t *event)
+{
+    lv_area_t box;
+    lv_obj_get_coords(line_group, &box);
+    lv_layer_t *layer = lv_event_get_layer(event);
+    if (!lyric_bitmap_ready) {
+        draw_lyric_glyphs(layer, box.x1, box.y1, LYRIC_LIVE);
+        return;
+    }
+
+    lv_draw_image_dsc_t image;
+    lv_draw_image_dsc_init(&image);
+    image.src = lv_canvas_get_image(base_lyric_canvas);
+    lv_draw_image(layer, &image, &box);
+    if (!rendered_edge) return;
+
+    image.src = lv_canvas_get_image(sung_lyric_canvas);
+    if (rendered_edge >= sweep_width) {
+        lv_draw_image(layer, &image, &box);
+        return;
+    }
+    const lv_area_t original = layer->_clip_area;
+    for (unsigned first = 0, end; first < glyph_count; first = end) {
+        if (rendered_edge <= glyphs[first].start) break;
+        for (end = first + 1; end < glyph_count && glyphs[end].pos.y == glyphs[first].pos.y; ++end) {}
+        const unsigned row_end = glyphs[end - 1].start + glyphs[end - 1].advance;
+        const int right = rendered_edge >= row_end ? box.x2 :
+            box.x1 + glyphs[first].pos.x + (int)(rendered_edge - glyphs[first].start) - 1;
+        const lv_area_t row = {
+            box.x1, first ? box.y1 + glyphs[first].pos.y - 3 : box.y1,
+            right, end == glyph_count ? box.y2 : box.y1 + glyphs[end].pos.y - 4,
+        };
+        if (lv_area_intersect(&layer->_clip_area, &original, &row)) lv_draw_image(layer, &image, &box);
+    }
+    layer->_clip_area = original;
+}
+
+static void invalidate_highlight_strip(unsigned before, unsigned after)
+{
+    const unsigned low = LV_MIN(before, after);
+    const unsigned high = LV_MAX(before, after);
+    lv_area_t box;
+    lv_obj_get_coords(line_group, &box);
+    for (unsigned first = 0, end; first < glyph_count; first = end) {
+        const unsigned start = glyphs[first].start;
+        if (high <= start) break;
+        for (end = first + 1; end < glyph_count && glyphs[end].pos.y == glyphs[first].pos.y; ++end) {}
+        const unsigned finish = glyphs[end - 1].start + glyphs[end - 1].advance;
+        if (low >= finish) continue;
+        const int x = box.x1 + glyphs[first].pos.x;
+        const int y = box.y1 + glyphs[first].pos.y;
+        const lv_area_t dirty = {
+            LV_MAX(box.x1, x + (int)(LV_MAX(low, start) - start) - 6),
+            LV_MAX(box.y1, y - 4),
+            LV_MIN(box.x2, x + (int)(LV_MIN(high, finish) - start) + 6),
+            LV_MIN(box.y2, y + lv_font_montserrat_48.line_height + 6),
+        };
+        lv_obj_invalidate_area(line_group, &dirty);
+    }
+}
+
+static double highlight_position(double sampled, int64_t now)
+{
+    static int visit;
+    static int64_t timestamp;
+    static double cue_start, speed, cursor;
+    const double elapsed = (now - timestamp) / 1000000.0;
+    const double predicted = cursor + speed * elapsed;
+    const double target = sampled;
+    const double error = target - predicted;
+    if (timestamp == 0 || visit != current.track_visit || cue_start != current.cue_start ||
+        speed != current.speed || speed <= 0.0 || fabs(error) > 0.12) {
+        cursor = target;
+    } else {
+        // Absorb small clock corrections gradually instead of stepping across letters.
+        const double limit = elapsed * speed;
+        cursor = predicted + fmax(-limit, fmin(limit, error));
+    }
+    visit = current.track_visit;
+    cue_start = current.cue_start;
+    speed = current.speed;
+    timestamp = now;
+    return cursor;
 }
 
 static void layout_emoji(const uint8_t *atlas, const lv_font_t *font)
@@ -433,19 +713,18 @@ enum {
     TITLE_HEIGHT = 98,
     METADATA_TOP = 102,
     SETTINGS_LEFT = SCREEN_WIDTH - 82,
-    CLOCK_LEFT = SCREEN_WIDTH - 170,
-    CLOCK_RIGHT = SCREEN_WIDTH - 18,
     LYRIC_TOP = 134,
     LYRIC_BOTTOM = 582,
     PREVIEW_TOP = 464,
     PREVIEW_BOTTOM = 526,
     PREVIEW_GAP = 12,
+    PREVIOUS_BOTTOM = 199,
 };
 
 static void draw_label_glow(lv_event_t *event)
 {
     lv_obj_t *label = lv_event_get_current_target(event);
-    const char *text = lv_label_get_text(label);
+    const char *text = label == track_label ? plain_title : lv_label_get_text(label);
     if (!*text) return;
 
     lv_layer_t *layer = lv_event_get_layer(event);
@@ -458,19 +737,94 @@ static void draw_label_glow(lv_event_t *event)
     glow.base.layer = layer;
     lv_obj_init_draw_label_dsc(label, LV_PART_MAIN, &glow);
     glow.text = text;
-    glow.flag = (label == next_lyric_label || label == track_label) ? LV_TEXT_FLAG_NONE : LV_TEXT_FLAG_EXPAND;
+    glow.flag = (label == next_lyric_label || label == previous_lyric_label ||
+                 label == track_label) ? LV_TEXT_FLAG_NONE : LV_TEXT_FLAG_EXPAND;
     glow.color = lv_color_black();
     glow.opa = LV_OPA_COVER;
     lv_bidi_calculate_align(&glow.align, &glow.bidi_dir, text);
 
     const lv_area_t original_clip = layer->_clip_area;
     layer->_clip_area = clip;
-    for (unsigned i = 0; i < sizeof(text_outline_offsets) / sizeof(text_outline_offsets[0]); ++i) {
-        glow.ofs_x = text_outline_offsets[i].x;
-        glow.ofs_y = text_outline_offsets[i].y;
+    for (unsigned i = 0; i < sizeof(text_outline) / sizeof(text_outline[0]); ++i) {
+        glow.ofs_x = text_outline[i].x;
+        glow.ofs_y = text_outline[i].y;
+        glow.opa = text_outline[i].opacity;
         lv_draw_label(layer, &glow, &bounds);
     }
     layer->_clip_area = original_clip;
+}
+
+enum { WARP_WIDTH = 128, WARP_HEIGHT = 75, WARP_PIXELS = WARP_WIDTH * WARP_HEIGHT };
+
+static void update_retry_display(void)
+{
+    static unsigned previous_count;
+    static unsigned phase;
+    static int64_t next_frame_us;
+    static uint8_t *field;
+    static uint16_t *pixels;
+    static uint16_t palette[256];
+    static lv_image_dsc_t image = {
+        .header = {.magic = LV_IMAGE_HEADER_MAGIC, .cf = LV_COLOR_FORMAT_RGB565,
+                   .w = WARP_WIDTH, .h = WARP_HEIGHT, .stride = WARP_WIDTH * 2},
+        .data_size = WARP_PIXELS * 2,
+    };
+    const unsigned count = current.retry_count;
+    if (count != previous_count) {
+        previous_count = count;
+        if (count) {
+            lv_label_set_text_fmt(retry_badge, "!%u", count);
+            lv_obj_remove_flag(retry_badge, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(retry_badge, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+    if (count <= 10) {
+        lv_obj_add_flag(retry_image, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    if (lv_screen_active() != lyrics_screen) return;
+
+    const int64_t now = esp_timer_get_time();
+    if (now < next_frame_us) return;
+    next_frame_us = now + 200000;
+    if (!field) {
+        field = heap_caps_malloc(WARP_PIXELS, MALLOC_CAP_SPIRAM);
+        pixels = heap_caps_malloc(image.data_size, MALLOC_CAP_SPIRAM);
+        if (!field || !pixels) {
+            free(field);
+            free(pixels);
+            field = NULL;
+            pixels = NULL;
+            next_frame_us = now + 5000000;
+            return;
+        }
+        // Cache the shape. Only the palette moves between frames.
+        for (int y = 0; y < WARP_HEIGHT; ++y) {
+            for (int x = 0; x < WARP_WIDTH; ++x) {
+                const float dx = x - WARP_WIDTH * 0.5f;
+                const float dy = y - WARP_HEIGHT * 0.5f;
+                const float angle = atan2f(dy, dx);
+                const float radius = sqrtf(dx * dx + dy * dy);
+                const int color = (int)(radius * 10 + sinf(angle * 6 + radius * 0.12f) * 42
+                                      + cosf(dx * 0.19f - dy * 0.15f) * 36);
+                field[y * WARP_WIDTH + x] = (uint8_t)color;
+            }
+        }
+        for (unsigned i = 0; i < 256; ++i) {
+            const unsigned band = i & 31;
+            const unsigned brightness = 28 + 4 * (band < 16 ? band : 31 - band);
+            palette[i] = lv_color_to_u16(lv_color_hsv_to_rgb(i * 360 / 256, 88, brightness));
+        }
+        image.data = (const uint8_t *)pixels;
+    }
+    phase += 3;
+    for (unsigned i = 0; i < WARP_PIXELS; ++i) {
+        pixels[i] = palette[(field[i] + phase) & 255];
+    }
+    if (lv_image_get_src(retry_image) != &image) lv_image_set_src(retry_image, &image);
+    lv_obj_remove_flag(retry_image, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_invalidate(retry_image);
 }
 
 static void create_lyrics_screen(void)
@@ -485,18 +839,18 @@ static void create_lyrics_screen(void)
     lv_obj_remove_flag(header, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_size(header, SCREEN_WIDTH, LYRIC_TOP);
     lv_obj_set_pos(header, 0, 0);
-    track_label = make_label(header, "", &lv_font_montserrat_40, 0xe77bff, HEADER_LEFT, TITLE_TOP);
+    track_label = make_label(header, "", &lv_font_montserrat_40, header_colors[HEADER_TRACK], HEADER_LEFT, TITLE_TOP);
     lv_obj_set_size(track_label, HEADER_RIGHT - HEADER_LEFT, TITLE_HEIGHT);
     lv_obj_set_style_text_line_space(track_label, 0, 0);
     lv_label_set_long_mode(track_label, LV_LABEL_LONG_WRAP);
     lv_obj_add_event_cb(track_label, draw_label_glow, LV_EVENT_DRAW_MAIN_BEGIN, NULL);
-    album_label = make_label(header, "", &lv_font_montserrat_20, 0xd969ed, HEADER_LEFT, METADATA_TOP);
-    lv_obj_set_size(album_label, CLOCK_LEFT - HEADER_LEFT - 12, lv_font_montserrat_20.line_height);
+    album_label = make_label(header, "", &lv_font_montserrat_24, header_colors[HEADER_ALBUM], HEADER_LEFT, METADATA_TOP);
+    lv_obj_set_size(album_label, HEADER_RIGHT - HEADER_LEFT, lv_font_montserrat_24.line_height);
     lv_label_set_long_mode(album_label, LV_LABEL_LONG_CLIP);
     lv_obj_add_event_cb(album_label, draw_label_glow, LV_EVENT_DRAW_MAIN_BEGIN, NULL);
-    clock_label = make_label(header, "", &lv_font_montserrat_24, 0xe77bff, CLOCK_LEFT, METADATA_TOP);
-    lv_obj_set_size(clock_label, CLOCK_RIGHT - CLOCK_LEFT, lv_font_montserrat_24.line_height);
-    lv_obj_set_style_text_align(clock_label, LV_TEXT_ALIGN_RIGHT, 0);
+    clock_label = make_label(lyrics_screen, "", &lv_font_montserrat_24, header_colors[HEADER_CLOCK], 0, 0);
+    lv_obj_set_size(clock_label, 144, lv_font_montserrat_24.line_height);
+    lv_obj_align(clock_label, LV_ALIGN_BOTTOM_LEFT, 18, -13);
     lv_label_set_long_mode(clock_label, LV_LABEL_LONG_CLIP);
     lv_obj_add_event_cb(clock_label, draw_label_glow, LV_EVENT_DRAW_MAIN_BEGIN, NULL);
 
@@ -514,7 +868,7 @@ static void create_lyrics_screen(void)
     lv_obj_add_event_cb(line_group, draw_lyrics, LV_EVENT_DRAW_MAIN_END, NULL);
     lv_obj_set_style_text_line_space(line_group, 9, 0);
 
-    next_lyric_label = make_label(lyrics_screen, "", &lv_font_montserrat_24, settings.text,
+    next_lyric_label = make_label(lyrics_screen, "", &lv_font_montserrat_32, settings.text,
                                  40, PREVIEW_TOP);
     lv_obj_set_size(next_lyric_label, SCREEN_WIDTH - 80, PREVIEW_BOTTOM - PREVIEW_TOP);
     lv_label_set_long_mode(next_lyric_label, LV_LABEL_LONG_DOT);
@@ -523,6 +877,21 @@ static void create_lyrics_screen(void)
     lv_obj_set_style_pad_hor(next_lyric_label, 12, 0);
     lv_obj_add_event_cb(next_lyric_label, draw_label_glow, LV_EVENT_DRAW_MAIN_BEGIN, NULL);
     lv_obj_add_flag(next_lyric_label, LV_OBJ_FLAG_HIDDEN);
+    previous_lyric_label = make_label(lyrics_screen, "", &lv_font_montserrat_32, settings.text,
+                                     40, LYRIC_TOP);
+    lv_obj_set_size(previous_lyric_label, SCREEN_WIDTH - 80, PREVIOUS_BOTTOM - LYRIC_TOP);
+    lv_label_set_long_mode(previous_lyric_label, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_align(previous_lyric_label, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_opa(previous_lyric_label, LV_OPA_80, 0);
+    lv_obj_add_event_cb(previous_lyric_label, draw_label_glow, LV_EVENT_DRAW_MAIN_BEGIN, NULL);
+    lv_obj_add_flag(previous_lyric_label, LV_OBJ_FLAG_HIDDEN);
+
+    lv_obj_move_foreground(clock_label);
+    retry_image = lv_image_create(lyrics_screen);
+    lv_obj_remove_flag(retry_image, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(retry_image, SCREEN_WIDTH, SCREEN_HEIGHT);
+    lv_image_set_inner_align(retry_image, LV_IMAGE_ALIGN_STRETCH);
+    lv_obj_add_flag(retry_image, LV_OBJ_FLAG_HIDDEN);
 
     touch_surface = lv_obj_create(lyrics_screen);
     lv_obj_remove_style_all(touch_surface);
@@ -534,7 +903,7 @@ static void create_lyrics_screen(void)
     for (unsigned i = 0; i < 5; i++)
         controls[i] = make_button(lyrics_screen, labels[i], 174 + i * 138, 536, 126, tap_control);
     controls[5] = make_button(lyrics_screen, LV_SYMBOL_SETTINGS, SETTINGS_LEFT, METADATA_TOP, 64, open_settings);
-    lv_obj_set_height(controls[5], 32);  // Replaces the hidden clock while controls are visible.
+    lv_obj_set_height(controls[5], 32);
     hide_timer = lv_timer_create(hide_controls, 5000, NULL);
     hide_controls(hide_timer);
 
@@ -546,6 +915,15 @@ static void create_lyrics_screen(void)
     lv_obj_set_style_bg_color(playback_bar, lv_color_hex(0xff00ff), 0);
     lv_obj_set_style_bg_opa(playback_bar, LV_OPA_COVER, 0);
     lv_obj_add_flag(playback_bar, LV_OBJ_FLAG_HIDDEN);
+
+    retry_badge = make_label(lyrics_screen, "", &lv_font_montserrat_20, 0xffffff, 0, 0);
+    lv_obj_align(retry_badge, LV_ALIGN_BOTTOM_RIGHT, -12, -10);
+    lv_obj_set_style_bg_color(retry_badge, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(retry_badge, LV_OPA_80, 0);
+    lv_obj_set_style_pad_hor(retry_badge, 6, 0);
+    lv_obj_set_style_pad_ver(retry_badge, 3, 0);
+    lv_obj_remove_flag(retry_badge, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(retry_badge, LV_OBJ_FLAG_HIDDEN);
 }
 
 static void unload_art(void)
@@ -570,6 +948,37 @@ static bool art_matches(const album_art_t *art)
     return art_belongs_to_track(art) && (art->prefetched || current.art_generation == art->generation);
 }
 
+static bool uniform_dark_row(const album_art_t *art, unsigned y, uint16_t matte)
+{
+    const uint16_t *row = (const uint16_t *)(art->pixels + y * art->stride);
+    const int red = matte >> 11, green = (matte >> 5) & 63, blue = matte & 31;
+    unsigned different = 0;
+    for (unsigned sample = 0; sample < 32; ++sample) {
+        const uint16_t pixel = row[(2 * sample + 1) * art->width / 64];
+        if (abs((pixel >> 11) - red) > 2 || abs(((pixel >> 5) & 63) - green) > 4 ||
+            abs((pixel & 31) - blue) > 2) ++different;
+    }
+    return different <= 2;
+}
+
+static void cover_rows(const album_art_t *art, unsigned *first, unsigned *height)
+{
+    *first = 0;
+    *height = art->height;
+    if (art->width != SCREEN_WIDTH || art->height < 400) return;
+    const uint16_t *last = (const uint16_t *)(art->pixels + (art->height - 1) * art->stride);
+    const uint16_t matte = last[art->width / 2];
+    if ((matte >> 11) > 5 || ((matte >> 5) & 63) > 10 || (matte & 31) > 6) return;
+    unsigned top = 0, bottom = 0;
+    while (top < 24 && uniform_dark_row(art, top, matte)) ++top;
+    while (bottom < 24 && uniform_dark_row(art, art->height - 1 - bottom, matte)) ++bottom;
+    // Require narrow matching bands at both edges so a dark subject is kept intact.
+    if (top >= 2 && bottom >= 2 && top < 24 && bottom < 24) {
+        *first = top;
+        *height = art->height - top - bottom;
+    }
+}
+
 static bool update_art(void)
 {
     bool resized = false;
@@ -586,22 +995,24 @@ static bool update_art(void)
         }
         unload_art();
         current_art = incoming;
+        unsigned first_row, visible_height;
+        cover_rows(&incoming, &first_row, &visible_height);
         cover_source = (lv_image_dsc_t) {
             .header = {
                 .magic = LV_IMAGE_HEADER_MAGIC,
                 .cf = LV_COLOR_FORMAT_RGB565,
                 .w = incoming.width,
-                .h = incoming.height,
+                .h = visible_height,
                 .stride = incoming.stride,
             },
-            .data = incoming.pixels,
-            .data_size = (uint32_t)incoming.stride * incoming.height,
+            .data = incoming.pixels + first_row * incoming.stride,
+            .data_size = (uint32_t)incoming.stride * visible_height,
         };
         lv_image_set_src(cover, &cover_source);
-        ESP_LOGI(TAG, "Displaying cover %dx%d visit=%d", incoming.width, incoming.height, incoming.track_visit);
+        ESP_LOGI(TAG, "Displaying cover %ux%u visit=%d", incoming.width, visible_height, incoming.track_visit);
         lv_image_set_pivot(cover, 0, 0);
         lv_obj_set_pos(cover, (SCREEN_WIDTH - incoming.width) / 2,
-                       (SCREEN_HEIGHT - incoming.height) / 2);
+                       SCREEN_HEIGHT - visible_height);
         lv_obj_remove_flag(cover, LV_OBJ_FLAG_HIDDEN);
         resized = true;
     }
@@ -648,29 +1059,43 @@ static void update_metadata_label(lv_obj_t *label, const char *text)
     for (char *cursor = single_line; *cursor; ++cursor) {
         if (*cursor == '\r' || *cursor == '\n' || *cursor == '\t') *cursor = ' ';
     }
-    if (strcmp(lv_label_get_text(label), single_line)) {
+    const char *shown = label == track_label ? plain_title : lv_label_get_text(label);
+    if (strcmp(shown, single_line)) {
         if (label == track_label) {
             const lv_font_t *fonts[] = {&lv_font_montserrat_40, &lv_font_montserrat_32, &lv_font_montserrat_24};
             const int width = HEADER_RIGHT - HEADER_LEFT;
             const lv_font_t *font = fonts[0];
+            lv_point_t measured;
             for (unsigned i = 0; i < sizeof(fonts) / sizeof(fonts[0]); ++i) {
-                lv_point_t measured;
                 font = fonts[i];
                 lv_text_get_size(&measured, single_line, font, 0, 0, width, LV_TEXT_FLAG_NONE);
                 if (measured.y <= TITLE_HEIGHT) break;
             }
             lv_obj_set_style_text_font(label, font, 0);
+            lv_obj_set_y(album_label, TITLE_TOP + LV_MIN(measured.y, TITLE_HEIGHT) - 2);
+            strcpy(plain_title, single_line);
+            if (current.band_title_bytes > 0 && current.band_title_bytes < strlen(text) && !strchr(text, '#')) {
+                char band[TEXT_CAPACITY];
+                char raw_band[TEXT_CAPACITY];
+                memcpy(raw_band, text, current.band_title_bytes);
+                raw_band[current.band_title_bytes] = '\0';
+                normalize_display_text(band, sizeof(band), raw_band);
+                const size_t split = strlen(band);
+                lv_label_set_recolor(label, true);
+                lv_label_set_text_fmt(label, "#%06" PRIx32 " %.*s#%s",
+                                      header_colors[HEADER_BAND], (int)split, single_line, single_line + split);
+                return;
+            }
+            lv_label_set_recolor(label, false);
         }
         lv_label_set_text(label, single_line);
     }
 }
 
-static bool update_next_lyric(bool has_new_frame, bool cue_advanced)
+static bool update_next_lyric(double position)
 {
-    if (!has_new_frame && !cue_advanced) return false;
-
     char next[TEXT_CAPACITY];
-    normalize_display_text(next, sizeof(next), player_next_lyric(&current));
+    normalize_display_text(next, sizeof(next), player_lyric_preview(&current, position));
     const bool visible = *next != 0;
     const bool was_visible = !lv_obj_has_flag(next_lyric_label, LV_OBJ_FLAG_HIDDEN);
     if (strcmp(rendered_preview, next)) {
@@ -685,6 +1110,20 @@ static bool update_next_lyric(bool has_new_frame, bool cue_advanced)
         lv_obj_add_flag(next_lyric_label, LV_OBJ_FLAG_HIDDEN);
     }
     return true;
+}
+
+static bool update_previous_lyric(void)
+{
+    char previous[TEXT_CAPACITY];
+    normalize_display_text(previous, sizeof(previous),
+                           current.state == TRACK_ACTIVE ? current.previous_lyric : "");
+    if (strcmp(previous, lv_label_get_text(previous_lyric_label))) {
+        lv_label_set_text(previous_lyric_label, previous);
+    }
+    const bool was_visible = !lv_obj_has_flag(previous_lyric_label, LV_OBJ_FLAG_HIDDEN);
+    if (previous[0]) lv_obj_remove_flag(previous_lyric_label, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(previous_lyric_label, LV_OBJ_FLAG_HIDDEN);
+    return was_visible != (previous[0] != '\0');
 }
 
 static void update_local_clock(bool new_frame)
@@ -708,13 +1147,19 @@ static void update_local_clock(bool new_frame)
 
 static void refresh_display(lv_timer_t *timer)
 {
+    swarm_header_theme_t received;
+    if (swarm_header_receive(&received) && !store_header_colors(received.colors, &received)) {
+        ESP_LOGW(TAG, "Could not save shared header colors");
+    }
     const bool has_new_frame = xQueueReceive(frames, &current, 0) == pdTRUE;
+    update_retry_display();
     update_local_clock(has_new_frame);
     if (has_new_frame) {
         update_metadata_label(track_label, current.title);
         update_metadata_label(album_label, current.album);
     }
-    const double elapsed = (esp_timer_get_time() - current.received_us) / 1000000.0;
+    const int64_t now = esp_timer_get_time();
+    const double elapsed = (now - current.received_us) / 1000000.0;
     const int progress_pixels = (int)(SCREEN_WIDTH * player_media_fraction(&current, elapsed));
     if (progress_pixels != playback_pixels) {
         playback_pixels = progress_pixels;
@@ -727,9 +1172,11 @@ static void refresh_display(lv_timer_t *timer)
     }
     const unsigned previous_cue_index = current.future_index;
     const double position = player_advance_lyrics(&current, elapsed);
-    const bool preview_resized = update_next_lyric(has_new_frame, current.future_index != previous_cue_index);
-    const bool artwork_resized = update_art();
-    const bool resized = preview_resized || artwork_resized;
+    const bool preview_resized = update_next_lyric(position);
+    update_art();
+    const bool previous_resized = (has_new_frame || current.future_index != previous_cue_index)
+        && update_previous_lyric();
+    const bool resized = preview_resized || previous_resized;
     char line[TEXT_CAPACITY];
     normalize_display_text(line, sizeof(line), large_text(position));
     const bool lyric = current.state == TRACK_ACTIVE && *current.lyric;
@@ -743,6 +1190,7 @@ static void refresh_display(lv_timer_t *timer)
     if (!resized && !content_changed && rendered_edge == (size_t)(progress * sweep_width)) return;
 
     if (content_changed || resized) {
+        const int64_t prepare_started = esp_timer_get_time();
         if (content_changed && lyric) ESP_LOGI(TAG, "Lyric visit=%d cue=%.3fs rendered=%.3fs delta_ms=%.0f uptime_us=%lld",
             current.track_visit, current.cue_start, position, (position-current.cue_start)*1000, (long long)esp_timer_get_time());
         strcpy(rendered_line, line);
@@ -751,6 +1199,8 @@ static void refresh_display(lv_timer_t *timer)
         const int left = 24;
         const int bottom = lv_obj_has_flag(next_lyric_label, LV_OBJ_FLAG_HIDDEN)
             ? LYRIC_BOTTOM : PREVIEW_TOP - PREVIEW_GAP;
+        const int top = lv_obj_has_flag(previous_lyric_label, LV_OBJ_FLAG_HIDDEN)
+            ? LYRIC_TOP : PREVIOUS_BOTTOM + PREVIEW_GAP;
         const int available = SCREEN_WIDTH - left - 24;
         const lv_font_t *font = &lv_font_montserrat_48;
         lv_point_t measured;
@@ -762,10 +1212,10 @@ static void refresh_display(lv_timer_t *timer)
             width = available * 256 / scale;
             lv_text_get_size(&measured, line, font, 0, spacing, width, LV_TEXT_FLAG_NONE);
             if (atlas) measured.y += FRAME_EMOJI_SIZE;
-            if ((measured.y * scale / 256 <= bottom - LYRIC_TOP && measured.x <= width) || scale <= 128) break;
+            if ((measured.y * scale / 256 <= bottom - top && measured.x <= width) || scale <= 128) break;
             scale -= 16;
         }
-        const int height = LV_MIN(measured.y, (bottom - LYRIC_TOP) * 256 / scale);
+        const int height = LV_MIN(measured.y, (bottom - top) * 256 / scale);
         lv_label_set_text_static(line_group, rendered_line);
         lv_obj_set_width(line_group, width);
         lv_obj_set_height(line_group, height);
@@ -773,7 +1223,8 @@ static void refresh_display(lv_timer_t *timer)
         lv_obj_set_style_transform_scale_y(line_group, scale, 0);
         lv_obj_set_x(line_group, left);
         lv_obj_update_layout(line_group);
-        lv_obj_set_y(line_group, (bottom - LYRIC_TOP - height * scale / 256) / 2);
+        const int line_y = top - LYRIC_TOP + (bottom - top - height * scale / 256) / 2;
+        lv_obj_set_y(line_group, line_y);
         glyph_count = 0;
         for (uint32_t byte = 0; rendered_line[byte] && glyph_count < TEXT_CAPACITY; glyph_count++) {
             glyphs[glyph_count].codepoint = lv_text_encoded_next(rendered_line, &byte);
@@ -788,9 +1239,22 @@ static void refresh_display(lv_timer_t *timer)
             sweep_width += glyphs[i].advance;
         }
         layout_emoji(atlas, font);
+        rebuild_lyric_bitmaps(width, height);
+        ESP_LOGI(TAG, "Lyric preparation %.1f ms, cached=%d",
+                 (esp_timer_get_time() - prepare_started) / 1000.0, lyric_bitmap_ready);
     }
+    // The expensive cue setup above can consume part of the lyric's duration.
+    // Sample the playback clock after that work so the first rendered edge is current.
+    const int64_t ready_at = esp_timer_get_time();
+    const double ready_position = position + current.speed * (ready_at - now) / 1000000.0;
+    const double highlight = highlight_position(ready_position, ready_at);
+    progress = !lyric ? 0 : current.cue_end > current.cue_start ?
+        (highlight - current.cue_start) / (current.cue_end - current.cue_start) : 1;
+    progress = fmax(0.0, fmin(1.0, progress));
+    const unsigned before = rendered_edge;
     rendered_edge = (size_t)(progress * sweep_width);
-    lv_obj_invalidate(line_group);
+    if (content_changed || resized || !lyric_bitmap_ready) lv_obj_invalidate(line_group);
+    else invalidate_highlight_strip(before, rendered_edge);
 }
 
 void app_main(void)
@@ -805,7 +1269,7 @@ void app_main(void)
         return;
     }
 
-    ESP_ERROR_CHECK(display_board_start());
+    ESP_ERROR_CHECK(display_board_start(upside_down));
     current.state = *settings.ssid ? CONNECTING_WIFI : NEED_WIFI;
     ESP_ERROR_CHECK(esp_lv_adapter_lock(-1));
     create_lyrics_screen();
@@ -813,7 +1277,7 @@ void app_main(void)
     lv_screen_load(lyrics_screen);
     if (current.state == NEED_WIFI) open_settings(NULL);
     refresh_display(NULL);
-    lv_timer_create(refresh_display, 36, NULL);
+    lv_timer_create(refresh_display, 25, NULL);
     esp_lv_adapter_unlock();
     ESP_ERROR_CHECK(display_board_enable_backlight());
 
@@ -824,6 +1288,7 @@ void app_main(void)
         current.state = NEED_WIFI;
         esp_lv_adapter_unlock();
     }
+    swarm_header_seen(&last_shared_header);
     display_capture_start();
     display_board_start_recovery();
 }

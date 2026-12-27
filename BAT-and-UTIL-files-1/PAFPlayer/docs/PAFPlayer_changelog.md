@@ -1,5 +1,13 @@
 # PAFPlayer changelog
 
+## V832 - December 21, 2026
+
+- Align the SRT preview regression test with the player’s exact-path refresh behavior. [Release notes](../releases/PAFPlayer_v832_srt_editor_refresh_test_alignment.md).
+
+## V831 - December 21, 2026
+
+- Refresh the SRT editor with PAFPlayer colors, clearer cue and playback panels, readable timestamp fields, and direct save shortcuts. [Release notes](../releases/PAFPlayer_v831_srt_editor_refresh.md).
+
 ## V830 - December 21, 2026
 
 - Retain the last usable YouTube picture while the same browser window is in the background, reject near-black captures, and tolerate brief window detection failures. [Release notes](../releases/PAFPlayer_v830_youtube_frame_retention.md).

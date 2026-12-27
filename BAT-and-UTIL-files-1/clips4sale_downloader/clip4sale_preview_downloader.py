@@ -48,7 +48,7 @@ FORBIDDEN_CATEGORIES = {
     "sounding", "farting", "belching", "scat", "feces", "faeces", "poo",
     "poop", "urine", "urination", "pee", "piss", "vomit", "vomiting",
 }
-VERSION = "0.13.22"
+VERSION = "0.14.0"
 _ORIGINAL_CONSOLE_TITLE: str | None = None
 
 
@@ -471,6 +471,18 @@ def load_config(*, create: bool = False) -> dict:
     return config
 
 
+def save_config(config: dict) -> None:
+    """Write public portable settings atomically without dropping other keys."""
+    CONFIG_ROOT.mkdir(parents=True, exist_ok=True)
+    temporary = CONFIG_PATH.with_name(CONFIG_PATH.name + '.tmp')
+    with temporary.open('w', encoding='utf-8', newline='\n') as stream:
+        json.dump(config, stream, indent=2, ensure_ascii=False)
+        stream.write('\n')
+        stream.flush()
+        os.fsync(stream.fileno())
+    temporary.replace(CONFIG_PATH)
+
+
 def terminal_text(text: str, stream=None) -> str:
     """Keep emoji on capable terminals while avoiding cp1252 crashes on older consoles."""
     stream = stream or sys.stdout
@@ -498,6 +510,12 @@ class SiteBlocked(DownloadError):
 
 class RestartRequested(BaseException):
     """Internal control-flow signal raised only at a safe restart boundary."""
+
+    pass
+
+
+class SafeStopRequested(BaseException):
+    """Stop at a safe checkpoint without recording a media failure."""
 
     pass
 
@@ -811,6 +829,32 @@ def listing_scope(url: str) -> ListingScope:
                         studio_id, category_id, category_match[2] or "")
 
 
+def fetlife_scope(url: str) -> ListingScope:
+    """Match the durable scope key used by existing --later FetLife entries."""
+    key = 'fetlife:' + hashlib.sha256(url.encode()).hexdigest()[:24]
+    return ListingScope(key, 'studio', 'fetlife', None, '')
+
+
+def twitter_scope(url: str) -> ListingScope:
+    from modes import twitter
+    key = twitter.identity(url)
+    return ListingScope(key, 'studio', 'twitter', None, '')
+
+
+def job_identity(row: dict) -> str:
+    """Group trivial FetLife URL variants without changing legacy DB keys."""
+    url = urlsplit(str(row.get('listing_url') or ''))
+    if (url.hostname or '').casefold() in {'fetlife.com', 'www.fetlife.com'}:
+        return 'fetlife-url:' + (unquote(url.path).rstrip('/') or '/').casefold()
+    if (url.hostname or '').casefold() in {'x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'}:
+        from modes import twitter
+        try:
+            return twitter.identity(str(row.get('listing_url') or ''))
+        except ValueError:
+            pass
+    return str(row.get('scope_key') or '')
+
+
 def ask_rescan(scope: ListingScope, completed_at: str, studio: str = "", category: str = "",
                *, headless: bool = False, input_fn=input) -> bool:
     """Ask whether a completely downloaded cached scope should be checked for new clips."""
@@ -894,12 +938,15 @@ class SharedPacingGate:
 
 
 class RunControls:
-    """Console P/Q/Ctrl+R controls for safe pause, stop, and restart."""
+    """Console controls for pausing and choosing a job's next action."""
 
-    def __init__(self):
+    def __init__(self, allow_restart: bool = True):
+        self.allow_restart = allow_restart
         self.paused = threading.Event()
         self.stop_requested = threading.Event()
         self.restart_requested = threading.Event()
+        self.finish_requested = threading.Event()
+        self.skip_requested = threading.Event()
         self.stopped = threading.Event()
         self._suspended = 0
         self._lock = threading.Lock()
@@ -956,7 +1003,16 @@ class RunControls:
                 self.paused.set()
         elif key == "q":
             self.stop_requested.set()
-        elif key in ("\x12", "\x15") and not self.restart_requested.is_set():  # Ctrl+R / Ctrl+U
+        elif key == 'f' and self.paused.is_set():
+            self.finish_requested.set()
+            self.stop_requested.set()
+            self.paused.clear()
+        elif key == 'n' and self.paused.is_set():
+            self.skip_requested.set()
+            self.stop_requested.set()
+            self.paused.clear()
+        elif (self.allow_restart and key in ("\x12", "\x15")
+              and not self.restart_requested.is_set()):  # Ctrl+R / Ctrl+U
             if self._confirm_restart():
                 self.restart_requested.set()
                 self.stop_requested.set()
@@ -974,12 +1030,14 @@ class RunControls:
 
     def checkpoint(self, panel, label: str = "next safe checkpoint") -> bool:
         announced = False
+        restart_hint = ', Ctrl+R=restart' if self.allow_restart else ''
         while self.paused.is_set() and not self.stop_requested.is_set():
             if not announced:
-                panel.log(f"⏸️ Paused at {label}. Press P to resume, Q to stop, or Ctrl+R to restart.")
+                panel.log(f"⏸️ Paused at {label}. P=resume, F=mark caught up, N=next job, Q=stop{restart_hint}.")
                 announced = True
             if hasattr(panel, "draw_status"):
-                panel.draw_status("⏸️ Paused — P resumes; Q stops; Ctrl+R restarts")
+                panel.draw_status("⏸️ Paused — P resume | F finished | N next | Q stop" +
+                                  (" | Ctrl+R restart" if self.allow_restart else ""))
             time.sleep(0.1)
         if announced and not self.stop_requested.is_set():
             panel.log("▶️ Resumed.")
@@ -1262,7 +1320,7 @@ class DownloadDatabase:
     def previous_scope_activity(self, scope: ListingScope) -> dict | None:
         """Find the latest run, or an older listing cache from before run history existed."""
         row = self.connection.execute(
-            "SELECT * FROM run_history WHERE scope_key=? ORDER BY started_at DESC LIMIT 1",
+            "SELECT * FROM run_history WHERE scope_key=? ORDER BY started_at DESC, rowid DESC LIMIT 1",
             (scope.key,),
         ).fetchone()
         if row:
@@ -1302,26 +1360,43 @@ class DownloadDatabase:
         """Return the latest error-free completed run for the requested scope."""
         row = self.connection.execute(
             "SELECT * FROM run_history WHERE scope_key=? AND status='complete' "
-            "ORDER BY finished_at DESC LIMIT 1",
+            "ORDER BY finished_at DESC, rowid DESC LIMIT 1",
             (scope.key,),
         ).fetchone()
         return dict(row) if row else None
 
+    def completed_fetlife_activity(self, url: str) -> dict | None:
+        """Find a caught-up profile despite www, case, or trailing-slash changes."""
+        identity = job_identity({'listing_url': url})
+        rows = self.connection.execute(
+            "SELECT * FROM run_history WHERE studio_id='fetlife' AND status='complete' "
+            "ORDER BY finished_at DESC, rowid DESC"
+        )
+        return next((dict(row) for row in rows if job_identity(dict(row)) == identity), None)
+
+    def completed_twitter_activity(self, url: str) -> dict | None:
+        identity = job_identity({'listing_url': url})
+        rows = self.connection.execute(
+            "SELECT * FROM run_history WHERE studio_id='twitter' AND status='complete' "
+            "ORDER BY finished_at DESC, rowid DESC"
+        )
+        return next((dict(row) for row in rows if job_identity(dict(row)) == identity), None)
+
     def resumable_runs(self, limit: int | None = None) -> list[dict]:
-        """Return incomplete jobs; deduplicate scopes after reading all records."""
+        """Return the latest state of each scope, omitting completed jobs."""
         query = """SELECT * FROM run_history
-                   WHERE status NOT IN ('complete', 'planned', 'planned-with-errors', 'superseded', 'pruned')
-                   ORDER BY started_at DESC"""
-        if limit is None:
-            rows = self.connection.execute(query).fetchall()
-        else:
-            rows = self.connection.execute(query + " LIMIT ?", (int(limit),)).fetchall()
+                   ORDER BY started_at DESC, rowid DESC"""
+        rows = self.connection.execute(query).fetchall()
         result = []
         seen_scopes = set()
         active_scopes = active_run_scopes()
         for row in rows:
             item = dict(row)
-            if item.get("scope_key") in seen_scopes:
+            identity = job_identity(item)
+            if identity in seen_scopes:
+                continue
+            seen_scopes.add(identity)
+            if item.get('status') in {'complete', 'planned', 'planned-with-errors', 'superseded', 'pruned'}:
                 continue
             if item.get("status") == "running":
                 if item.get("scope_key") in active_scopes or self._pid_alive(item.get("owner_pid")):
@@ -1332,8 +1407,9 @@ class DownloadDatabase:
                     item["status"] = "interrupted"
             if item['status'] not in {'running', 'queued-for-later'} and job_is_reserved(item['scope_key']):
                 item['status'] = 'queued'
-            seen_scopes.add(item.get("scope_key"))
             result.append(item)
+            if limit is not None and len(result) >= limit:
+                break
         return result
 
     def supersede_prior_runs(self, scope: ListingScope, keep_run_id: str):
@@ -1415,9 +1491,12 @@ class DownloadDatabase:
         """Complete the current append-only history row with its final summary."""
         clips = report.get("clips") or []
         files = sum(len(item.get("files") or []) for item in clips)
-        errors = sum(len(item.get("errors") or []) for item in clips) + len(report.get("errors") or [])
+        errors = (int(report['error_count']) if report.get('error_count') is not None else
+                  sum(len(item.get("errors") or []) for item in clips) + len(report.get("errors") or []))
         if report.get("dry_run") and report.get("completed"):
             status = "planned-with-errors" if errors else "planned"
+        elif report.get('manual_caught_up'):
+            status = 'complete'
         elif report.get("restart_requested"):
             status = "restarting"
         elif report.get("safe_stop_requested"):
@@ -4603,22 +4682,22 @@ def read_jobs_inventory(database: Path) -> tuple[list[dict], int]:
             """SELECT scope_key, scope_kind, studio_id, studio, category,
                       listing_url, status, started_at, owner_pid
                FROM run_history
-               WHERE status NOT IN ('complete', 'planned', 'planned-with-errors',
-                                    'superseded', 'pruned')
-               ORDER BY started_at DESC"""
+               ORDER BY started_at DESC, rowid DESC"""
         ).fetchall()
         jobs = []
         seen = set()
         for record in records:
             row = dict(record)
-            key = row['scope_key']
+            key = job_identity(row)
             if key in seen:
                 continue
             seen.add(key)
+            if row['status'] in {'complete', 'planned', 'planned-with-errors', 'superseded', 'pruned'}:
+                continue
             if row['status'] == 'running' and not DownloadDatabase._pid_alive(row['owner_pid']):
                 row['status'] = 'interrupted'
             jobs.append(row)
-        return jobs, len(records) - len(jobs)
+        return jobs, len(records) - len(seen)
     finally:
         connection.close()
 
@@ -4626,6 +4705,14 @@ def read_jobs_inventory(database: Path) -> tuple[list[dict], int]:
 def job_inventory_type(row: dict) -> str:
     """Name the queued URL's site and scope without opening a browser."""
     url = urlsplit(str(row.get('listing_url') or ''))
+    if (url.hostname or '').casefold() in {'x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'}:
+        from modes import twitter
+        try:
+            _, kind, _ = twitter.url_parts(str(row.get('listing_url') or ''))
+            return 'Twitter/X ' + {'all': 'account', 'photos': 'photos', 'videos': 'videos',
+                                   'post': 'post'}[kind]
+        except (ValueError, KeyError):
+            return 'Twitter/X other'
     if (url.hostname or '').casefold() in {'fetlife.com', 'www.fetlife.com'}:
         parts = [part.casefold() for part in url.path.split('/') if part]
         if 'pictures' in parts:
@@ -4666,7 +4753,7 @@ def print_jobs_summary(database: Path | None = None, input_fn=input) -> int:
     for number, row in enumerate(jobs, 1):
         kind = job_inventory_type(row)
         state = str(row.get('status') or 'unknown')
-        if kind.startswith('FetLife'):
+        if kind.startswith(('FetLife', 'Twitter/X')):
             path = [part for part in urlsplit(str(row.get('listing_url') or '')).path.split('/') if part]
             label = path[1] if path and path[0].casefold() == 'users' and len(path) > 1 else (path[0] if path else '?')
         else:
@@ -4951,7 +5038,7 @@ def job_menu_input(prompt: str) -> str:
                 characters.pop()
                 print('\b \b', end='', flush=True)
         elif key.isprintable():
-            if not characters and key.casefold() in {'p', 'a', 'f', 'c'}:
+            if not characters and key.casefold() in {'p', 'a', 'f', 'c', 't', 'm'}:
                 print(key, flush=True)
                 return key.casefold()
             characters.append(key)
@@ -5000,6 +5087,78 @@ def choose_bulk_job_order(rows):
         if choice in {'', '1', '2', '3', '4', '5'}:
             return order_bulk_jobs(rows, choice or '2')
         print('Choose 1–5, or 0 to cancel.')
+
+
+def parse_job_numbers(answer: str, total: int) -> list[int]:
+    """Parse ordered menu indices; a plain 123 is job 123, S123 is 1,2,3."""
+    ordered = []
+    for token in re.split(r"[\s,]+", answer.strip().casefold()):
+        if not token:
+            continue
+        if re.fullmatch(r"\d+-\d+", token):
+            first, last = (int(part) for part in token.split('-', 1))
+            step = 1 if first <= last else -1
+            ordered.extend(range(first, last + step, step))
+        elif re.fullmatch(r"s\d+", token):
+            ordered.extend(int(char) for char in token[1:])
+        elif token.isdigit():
+            ordered.append(int(token))
+        else:
+            raise ValueError('Use job numbers, ranges, or S123 for jobs 1,2,3.')
+    if not ordered or any(number < 1 or number > total for number in ordered):
+        raise ValueError(f'Choose jobs numbered 1–{total}.')
+    return list(dict.fromkeys(ordered))
+
+
+def mark_jobs_caught_up(database: Path, rows: list[dict], input_fn=job_menu_input) -> int:
+    """Append manual completion markers without opening pages or checking files."""
+    answer = input_fn('Mark which job numbers caught up? (list/range, A=all, Enter=cancel): ').strip().casefold()
+    if not answer:
+        return 0
+    try:
+        numbers = list(range(1, len(rows) + 1)) if answer in {'a', 'all'} else parse_job_numbers(answer, len(rows))
+    except ValueError as exc:
+        print(exc)
+        return 0
+    candidates = [rows[number - 1] for number in numbers]
+    print(terminal_text(f'📅 Mark {len(candidates)} selected job(s) caught up now. No browsing or downloading will occur.'))
+    if input('Type YES to save these caught-up dates in private history: ').strip().casefold() != 'yes':
+        print('No jobs changed.')
+        return 0
+    ledger = DownloadDatabase(database)
+    marked = 0
+    try:
+        for row in candidates:
+            key = row['scope_key']
+            current = ledger.connection.execute(
+                'SELECT status, owner_pid FROM run_history WHERE scope_key=? '
+                'ORDER BY started_at DESC, rowid DESC LIMIT 1', (key,)
+            ).fetchone()
+            if (not current or current['status'] == 'complete' or
+                    (current['status'] == 'running' and ledger._pid_alive(current['owner_pid'])) or
+                    job_is_reserved(key)):
+                print(terminal_text(f"↩️ Skipped active/already complete job: {row['listing_url']}"))
+                continue
+            scope = ListingScope(key, row['scope_kind'], row['studio_id'], row.get('category_id'))
+            if scope.studio_id in {'fetlife', 'twitter'}:
+                from modes import fetlife
+                destination = fetlife.account_library_root()
+            else:
+                destination = Path(row.get('destination') or DEFAULT_DESTINATION)
+            run_id = ledger.start_scope_run(scope, row['listing_url'], destination)
+            ledger.finish_scope_run(run_id, {
+                'studio': row.get('studio'), 'category': row.get('category'),
+                'manual_caught_up': True, 'completed': True,
+                'discovered': row.get('discovered'), 'selected': row.get('selected'),
+                'clips': [], 'errors': [],
+            })
+            ledger.supersede_prior_runs(scope, run_id)
+            marked += 1
+            print(terminal_text(f"✅ Caught up: {row['listing_url']}"))
+    finally:
+        ledger.close()
+    print(terminal_text(f'📅 Recorded {marked} caught-up job(s) in {database}.'))
+    return marked
 
 
 def _choose_resumable_run_once(database: Path | None = None):
@@ -5053,15 +5212,18 @@ def _choose_resumable_run_once(database: Path | None = None):
                       f"{errors} ({error_pct}%) error")
             print(f"     \x1b[94mURL: {row.get('listing_url')}\x1b[0m\n"
                   f"     \x1b[92mSave: {row.get('destination') or '(choose destination again)'}\x1b[0m")
-        print("N=next page, B=previous page, G=go to page; A/F/C select from ALL pages.")
+        print("N=next page, B=previous page, G=go to page; A/F/C/T select from ALL pages.")
 
     show_page()
     while True:
-        answer = job_menu_input("Resume which job? (number/range/list, A=all, F=FetLife, C=Clips4Sale, N/B/G=pages, P=prune, L/?=refresh, Enter=cancel): ").strip().casefold()
+        answer = job_menu_input("Resume which job? (number/range/list, A=all, F=FetLife, C=Clips4Sale, T=Twitter/X, M=mark caught up, N/B/G=pages, P=prune, L/?=refresh, Enter=cancel): ").strip().casefold()
         if answer in {'l', '?', '\x12', '\x1b[15~'}:
             return 'refresh'
         if answer == 'p':
             prune_old_jobs(database)
+            return 'refresh'
+        if answer == 'm':
+            mark_jobs_caught_up(database, rows)
             return 'refresh'
         if answer in {'n', 'b'}:
             new_page = page + (1 if answer == 'n' else -1)
@@ -5081,10 +5243,11 @@ def _choose_resumable_run_once(database: Path | None = None):
             continue
         if not answer:
             return None
-        if answer in {"a", "all", "f", "fetlife", "c", "clips4sale"}:
+        if answer in {"a", "all", "f", "fetlife", "c", "clips4sale", "t", "twitter"}:
             filtered = [row for row in rows if answer in {'a', 'all'} or
                         (urlsplit(str(row.get('listing_url') or '')).hostname or '').casefold()
                         in ({'fetlife.com', 'www.fetlife.com'} if answer in {'f', 'fetlife'}
+                            else {'x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'} if answer in {'t', 'twitter'}
                             else {'clips4sale.com', 'www.clips4sale.com'})]
             if not filtered:
                 print('No listed jobs match that selection.')
@@ -5098,28 +5261,12 @@ def _choose_resumable_run_once(database: Path | None = None):
             print('All listed jobs are already running or queued. Press L to refresh.')
             continue
         try:
-            ordered_numbers = []
-            for token in re.split(r"[\s,]+", answer):
-                if not token:
-                    continue
-                if re.fullmatch(r"\d+-\d+", token):
-                    first, last = (int(part) for part in token.split("-", 1))
-                    step = 1 if first <= last else -1
-                    ordered_numbers.extend(range(first, last + step, step))
-                elif re.fullmatch(r's\d+', token):
-                    ordered_numbers.extend(int(char) for char in token[1:])
-                elif token.isdigit():
-                    ordered_numbers.append(int(token))
-                else:
-                    raise ValueError
-            if ordered_numbers and all(1 <= number <= len(rows) for number in ordered_numbers):
-                # Preserve the user's order: `8,4` means run job 8, then job 4.
-                ordered_numbers = list(dict.fromkeys(ordered_numbers))
-                reserved = reserve_job_selection([rows[number - 1] for number in ordered_numbers])
-                if reserved:
-                    return reserved
-                print('Those jobs are already running or queued. Press L to refresh.')
-                continue
+            ordered_numbers = parse_job_numbers(answer, len(rows))
+            reserved = reserve_job_selection([rows[number - 1] for number in ordered_numbers])
+            if reserved:
+                return reserved
+            print('Those jobs are already running or queued. Press L to refresh.')
+            continue
         except ValueError:
             pass
         print("Enter job numbers or ranges (e.g. 123 or 8,4 or 1-3); S123 selects 1,2,3.")
@@ -5350,6 +5497,10 @@ def run(args, output: Path, ffprobe: str) -> int:
     cache_started = time.monotonic()
     existing_listing = ledger.cached_discovery(args.url)
     cache_info = ledger.discovery_cache_info(args.url)
+    completed_scan = ledger.completed_scope_activity(scope) if scope.kind != 'clip' else None
+    previously_scanned_ids = ({(clip.studio_id, clip.id) for clip in existing_listing[0]}
+                              if completed_scan and existing_listing else set())
+    trust_completed_scan = False
     cached_listing = None if args.refresh_listing else existing_listing
     rescan_previous: list[Clip] | None = (existing_listing[0] if args.refresh_listing and existing_listing else None)
     if existing_listing and not args.dry_run:
@@ -5358,7 +5509,7 @@ def run(args, output: Path, ffprobe: str) -> int:
         cache_is_complete = bool(complete_scope_clips) and all(
             completed_media(clip) for clip in complete_scope_clips
         )
-        if cache_is_complete and not args.refresh_listing and scope.kind != "clip":
+        if (cache_is_complete or completed_scan) and not args.refresh_listing and scope.kind != "clip":
             completion = ledger.completed_scope_activity(scope) or prior_scope or cache_info or {}
             completed_at = completion.get("finished_at") or completion.get("completed_at") \
                 or completion.get("started_at") or "an earlier date"
@@ -5368,6 +5519,7 @@ def run(args, output: Path, ffprobe: str) -> int:
                 report["rescan_requested"] = True
             else:
                 report["rescan_requested"] = False
+                trust_completed_scan = bool(completed_scan)
         elif args.refresh_listing:
             report["rescan_requested"] = True
     if prior_scope and not existing_listing:
@@ -5409,7 +5561,7 @@ def run(args, output: Path, ffprobe: str) -> int:
     if cached_listing and not args.dry_run:
         cached_clips, cached_studio, cached_category = cached_listing
         selected, duplicates, failed_ids = prepare_selection(ledger, args, cached_clips)
-        pending = [clip for clip in selected if not completed_media(clip)]
+        pending = [] if trust_completed_scan else [clip for clip in selected if not completed_media(clip)]
         if not pending:
             report.update(
                 discovery_source="database-cache",
@@ -5424,7 +5576,9 @@ def run(args, output: Path, ffprobe: str) -> int:
                 failed_queued_last=sum((clip.studio_id, clip.id) in failed_ids for clip in selected),
             )
             panel.log(f"🗃️ Reusing {len(cached_clips)} clips from the completed listing cache; no listing rescan.")
-            panel.log(f"⚡ Cached filelist is complete; no browser startup required ({len(selected)} clips already downloaded).")
+            panel.log('⚡ Portable caught-up history is authoritative; old files may have been moved or removed.'
+                      if trust_completed_scan else
+                      f"⚡ Cached filelist is complete; no browser startup required ({len(selected)} clips already downloaded).")
             panel.set_total(len(selected), "Studio" if scope.kind == "studio" else "Category")
             for index, clip in enumerate(selected):
                 completed = completed_media(clip)
@@ -5477,10 +5631,12 @@ def run(args, output: Path, ffprobe: str) -> int:
                     if controls.restart_requested.is_set():
                         report["restart_requested"] = True
                         raise RestartRequested()
+                    if not controls.checkpoint(panel, 'current wait'):
+                        raise SafeStopRequested()
 
                 pacer = DownloadPacer(panel, pump=control_pump, shared_gate=shared_gate)
                 if controls.start():
-                    panel.log("⌨️ Controls: P pauses/resumes; Q stops safely; Ctrl+R prompts to restart this job.")
+                    panel.log("⌨️ Controls: P pauses; while paused use P=resume, F=finished, N=next job, Q=stop, Ctrl+R=restart.")
                 # Pacing is deliberately independent of the browser driver.
                 # A closed/unstable page must not abort an otherwise resumable
                 # download merely because the next delay is being displayed.
@@ -5522,6 +5678,11 @@ def run(args, output: Path, ffprobe: str) -> int:
                         else:
                             panel.log(f"💾 Stored the complete {len(clips)}-clip listing for future resume attempts.")
                 selected, duplicates, failed_ids = prepare_selection(ledger, args, clips)
+                if rescan_previous and previously_scanned_ids:
+                    selected = [clip for clip in selected
+                                if (clip.studio_id, clip.id) not in previously_scanned_ids]
+                    panel.log(f'🧭 Top-off: {len(selected)} newly discovered clips selected; '
+                              f'{len(previously_scanned_ids)} old clip IDs retained in portable history.')
                 report.update(studio=studio, category=category, discovered=len(clips),
                               studio_id=(selected[0].studio_id if selected else (clips[0].studio_id if clips else "")),
                               duplicate_editions=duplicates, selected=len(selected),
@@ -5542,9 +5703,7 @@ def run(args, output: Path, ffprobe: str) -> int:
                             report["restart_requested"] = True
                             panel.log("🔁 Restart confirmed; restarting from the saved job state.")
                             raise RestartRequested()
-                        report["safe_stop_requested"] = True
-                        panel.log("🛑 Safe stop requested; saved work remains resumable.")
-                        break
+                        raise SafeStopRequested()
                     entry = {"clip_id": clip.id, "url": clip.url, "title": clip.title,
                              "quality": quality_score(clip.raw), "files": [], "errors": []}
                     report["clips"].append(entry)
@@ -5789,6 +5948,17 @@ def run(args, output: Path, ffprobe: str) -> int:
                     }
                 else:
                     leave_browser_open(args, last_browser_url, report, panel)
+    except SafeStopRequested:
+        if controls is not None and controls.finish_requested.is_set():
+            report['manual_caught_up'] = True
+            report['completed'] = True
+            report['caught_up_at'] = datetime.now().isoformat(timespec='seconds')
+            print(terminal_text('✅ Marked this job caught up; the date is saved in private history.'))
+        else:
+            report['safe_stop_requested'] = True
+            report['skip_requested'] = bool(controls and controls.skip_requested.is_set())
+            print(terminal_text('⏭️ Skipping to the next job; this one stays resumable.' if report['skip_requested']
+                                else '🛑 Stopped safely; this job stays resumable.'))
     except RestartRequested:
         restart_run = True
         report["completed"] = False
@@ -5830,7 +6000,9 @@ def run(args, output: Path, ffprobe: str) -> int:
     failures = sum(bool(c["errors"]) for c in report["clips"])
     print(f"Finished: {len(report['clips'])} clips processed; {failures} clips with errors.")
     try:
-        args._run_completed = bool(report.get('completed'))
+        args._run_completed = bool(report.get('completed')) and not report.get('manual_caught_up')
+        args._manual_caught_up = bool(report.get('manual_caught_up'))
+        args._skip_requested = bool(report.get('skip_requested'))
         args._completed_studio = report.get("studio", "")
         args._completed_category = report.get("category", "")
         args._completed_processed = len(report.get("clips") or [])
@@ -5838,7 +6010,7 @@ def run(args, output: Path, ffprobe: str) -> int:
         args._completed_total = report.get("selected") or args._completed_processed
     except Exception:
         pass
-    return 1 if failures else 0
+    return 0 if report.get('manual_caught_up') or report.get('skip_requested') else (1 if failures else 0)
 
 
 def positive_float(value: str) -> float:
@@ -5882,7 +6054,7 @@ def parser(config: dict | None = None) -> argparse.ArgumentParser:
     p.add_argument("--enqueue", "--queue", "--job", "--addjob", "--later", "--add",
                    dest="enqueue", action="store_true",
                    help="Add this URL to the durable job list without downloading it")
-    p.add_argument("url", nargs="?", help="Clips4Sale listing/clip or FetLife member/gallery/item URL")
+    p.add_argument("url", nargs="?", help="Clips4Sale, FetLife, or Twitter/X profile/media/post URL")
     p.add_argument("extra_urls", nargs="*", metavar="URL", help="Additional URLs when using --later / --enqueue")
     p.add_argument("--output", type=Path, help="Add this destination to the mandatory numbered menu")
     p.add_argument("--confirmed-output", dest="confirmed_output", type=Path, help=argparse.SUPPRESS)
@@ -6011,6 +6183,93 @@ def main(argv=None) -> int:
             _QUEUE_LEASES.clear()
 
 
+def run_fetlife_job(args) -> int:
+    """Persist each FetLife job outcome in the portable private run history."""
+    from modes import fetlife
+    scope = fetlife_scope(args.url)
+    if not claim_queue_job(scope.key):
+        raise DownloadError('This FetLife job belongs to another instance. Transfer it in the resume menu.')
+    ledger = DownloadDatabase(PRIVATE_DATABASE_PATH)
+    run_id = None
+    result = None
+    failure = None
+    try:
+        args._fetlife_prior_completed = bool(ledger.completed_fetlife_activity(args.url))
+        run_id = ledger.start_scope_run(scope, args.url, fetlife.account_library_root())
+        register_active_run(scope.key, run_id)
+        ledger.supersede_prior_runs(scope, run_id)
+        try:
+            result = fetlife.run(args, sys.modules[__name__])
+            return result
+        except BaseException as exc:
+            failure = exc
+            raise
+    finally:
+        if run_id is not None:
+            report = {
+                'studio': getattr(args, '_fetlife_user', None) or urlsplit(args.url).path.strip('/').split('/')[0],
+                'category': getattr(args, '_fetlife_category', None) or 'All Media',
+                'discovered': getattr(args, '_fetlife_total_found', None),
+                'selected': getattr(args, '_fetlife_checked', None),
+                'error_count': getattr(args, '_fetlife_total_errors', 0) or (1 if result == 1 or failure else 0),
+                'completed': result in {0, 1} and not getattr(args, '_fetlife_stopped', False),
+                'safe_stop_requested': bool(getattr(args, '_fetlife_stopped', False)),
+                'manual_caught_up': bool(getattr(args, '_fetlife_manual_caught_up', False)),
+                'errors': ([f'Interrupted: {type(failure).__name__}: {failure}'] if failure else []),
+            }
+            ledger.finish_scope_run(run_id, report)
+            unregister_active_run(run_id)
+            if report['completed'] or report['manual_caught_up']:
+                print(terminal_text(f"✅ FetLife caught up as of {datetime.now().strftime('%Y-%m-%d %I:%M%p')}; "
+                                    f"saved in {PRIVATE_DATABASE_PATH}."))
+        ledger.close()
+        release_queued_job({'scope_key': scope.key})
+
+
+def run_twitter_job(args) -> int:
+    """Run X media discovery with a portable completion date and resumable queue entry."""
+    from modes import twitter, fetlife
+    scope = twitter_scope(args.url)
+    if not claim_queue_job(scope.key):
+        raise DownloadError('This Twitter/X job belongs to another instance. Transfer it in the resume menu.')
+    ledger = DownloadDatabase(PRIVATE_DATABASE_PATH)
+    run_id = None
+    result = None
+    failure = None
+    try:
+        args._twitter_prior_completed = bool(ledger.completed_twitter_activity(args.url))
+        run_id = ledger.start_scope_run(scope, args.url, fetlife.account_library_root())
+        register_active_run(scope.key, run_id)
+        ledger.supersede_prior_runs(scope, run_id)
+        try:
+            result = twitter.run(args, sys.modules[__name__])
+            return result
+        except BaseException as exc:
+            failure = exc
+            raise
+    finally:
+        if run_id is not None:
+            report = {
+                'studio': getattr(args, '_twitter_handle', None) or urlsplit(args.url).path.strip('/').split('/')[0],
+                'category': getattr(args, '_twitter_category', None) or 'All Media',
+                'discovered': getattr(args, '_twitter_total_found', None),
+                'selected': getattr(args, '_twitter_checked', None),
+                'error_count': getattr(args, '_twitter_errors', 0) or (1 if result == 1 or failure else 0),
+                'completed': result in {0, 1} and not getattr(args, '_twitter_stopped', False),
+                'dry_run': bool(args.dry_run),
+                'safe_stop_requested': bool(getattr(args, '_twitter_stopped', False)),
+                'manual_caught_up': bool(getattr(args, '_twitter_manual_caught_up', False)),
+                'errors': ([f'Interrupted: {type(failure).__name__}: {failure}'] if failure else []),
+            }
+            ledger.finish_scope_run(run_id, report)
+            unregister_active_run(run_id)
+            if report['completed'] or report['manual_caught_up']:
+                print(terminal_text(f"✅ Twitter/X caught up as of {datetime.now().strftime('%Y-%m-%d %I:%M%p')}; "
+                                    f"saved in {PRIVATE_DATABASE_PATH}."))
+        ledger.close()
+        release_queued_job({'scope_key': scope.key})
+
+
 def _main_impl(argv=None) -> int:
     config = load_config(create=False)
     p = parser(config)
@@ -6038,19 +6297,27 @@ def _main_impl(argv=None) -> int:
     print(terminal_text(f"🌈 Clips4Sale preview downloader v{VERSION}"))
     print(terminal_text(f"⚙️ Portable config: {CONFIG_PATH}"))
     print(terminal_text(f"🔐 Portable history: {PRIVATE_DATABASE_PATH}"))
+    review_today = datetime.now().date().isoformat() != str(config.get('startup_folder_review_date') or '')
     if _MAIN_DEPTH == 1 and sys.stdin.isatty() and not (args.doctor or args.kill_browsers or args.history is not None):
+        if review_today:
+            config['startup_folder_review_date'] = datetime.now().date().isoformat()
+            try:
+                save_config(config)
+            except OSError as exc:
+                print(terminal_text(f'⚠️ Could not save daily folder review date: {exc}'), file=sys.stderr)
         try:
             from modes import fetlife
-            print(terminal_text('🔎 Checking known preview folders for misplaced FetLife downloads...'), flush=True)
-            sources = [DEFAULT_DESTINATION, Path(r'T:\new\p\clips4sale_previews')]
-            if PRIVATE_DATABASE_PATH.is_file():
-                connection = sqlite3.connect(PRIVATE_DATABASE_PATH.resolve().as_uri() + '?mode=ro', uri=True, timeout=2)
-                try:
-                    sources.extend(Path(row[0]) for row in connection.execute(
-                        "SELECT DISTINCT destination FROM run_history WHERE destination IS NOT NULL AND lower(destination) LIKE '%clips4sale_previews%'") if row[0])
-                finally:
-                    connection.close()
-            fetlife.review_misplaced_downloads(sources, HISTORY_ROOT / 'fetlife-downloads.jsonl')
+            if review_today:
+                print(terminal_text('🔎 Checking known preview folders for misplaced FetLife downloads...'), flush=True)
+                sources = [DEFAULT_DESTINATION, Path(r'T:\new\p\clips4sale_previews')]
+                if PRIVATE_DATABASE_PATH.is_file():
+                    connection = sqlite3.connect(PRIVATE_DATABASE_PATH.resolve().as_uri() + '?mode=ro', uri=True, timeout=2)
+                    try:
+                        sources.extend(Path(row[0]) for row in connection.execute(
+                            "SELECT DISTINCT destination FROM run_history WHERE destination IS NOT NULL AND lower(destination) LIKE '%clips4sale_previews%'") if row[0])
+                    finally:
+                        connection.close()
+                fetlife.review_misplaced_downloads(sources, HISTORY_ROOT / 'fetlife-downloads.jsonl')
         except (OSError, sqlite3.Error, ImportError) as exc:
             print(terminal_text(f'⚠️ FetLife file review skipped: {exc}'), file=sys.stderr)
         try:
@@ -6060,7 +6327,14 @@ def _main_impl(argv=None) -> int:
                 connection.row_factory = sqlite3.Row
                 try:
                     roots = existing_roots(connection, [DEFAULT_DESTINATION, Path(r'T:\new\p\clips4sale_previews')])
-                    review_clips4sale_moves(connection, roots, safe_filename)
+                    if review_today:
+                        review_clips4sale_moves(connection, roots, safe_filename)
+                    else:
+                        count = sum(1 for row in connection.execute(
+                            "SELECT path FROM media WHERE status='success' AND path IS NOT NULL"
+                        ) if any((Path(row[0]).parent == root or root in Path(row[0]).parents)
+                                 for root in roots) and Path(row[0]).is_file())
+                        print(terminal_text(f'📦 {count} tracked Clips4Sale media file(s) in preview folders.'), flush=True)
                 finally:
                     connection.close()
         except (OSError, sqlite3.Error, ImportError, ValueError, EOFError) as exc:
@@ -6102,7 +6376,7 @@ def _main_impl(argv=None) -> int:
             return 1
     if args.enqueue:
         if not args.url:
-            p.error("--enqueue requires a listing, clip, or FetLife URL")
+            p.error("--enqueue requires a Clips4Sale, FetLife, or Twitter/X URL")
         try:
             # Windows command shells may pass pasted non-breaking spaces as
             # part of one argument rather than splitting the URLs.
@@ -6114,16 +6388,20 @@ def _main_impl(argv=None) -> int:
             for url in urls:
                 parsed = urlsplit(url)
                 if parsed.scheme != 'https' or parsed.hostname not in {
-                    'fetlife.com', 'www.fetlife.com', 'clips4sale.com', 'www.clips4sale.com'
+                    'fetlife.com', 'www.fetlife.com', 'clips4sale.com', 'www.clips4sale.com',
+                    'x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'
                 }:
                     raise DownloadError(f'Unsupported or invalid HTTPS URL: {url}')
                 if parsed.hostname in {'fetlife.com', 'www.fetlife.com'}:
                     from modes import fetlife
                     fetlife.account_url_parts(url)
                     identity = (parsed.path.rstrip('/') or '/').casefold()
-                    key = 'fetlife:' + hashlib.sha256(url.encode()).hexdigest()[:24]
-                    scope = ListingScope(key, 'studio', 'fetlife', None, '')
+                    scope = fetlife_scope(url)
                     dedup_key = 'fetlife:' + identity
+                elif parsed.hostname in {'x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'}:
+                    from modes import twitter
+                    scope = twitter_scope(url)
+                    dedup_key = twitter.identity(url)
                 else:
                     scope = listing_scope(url)
                     dedup_key = scope.key
@@ -6135,48 +6413,45 @@ def _main_impl(argv=None) -> int:
             destination = (args.output or DEFAULT_DESTINATION).expanduser().resolve()
             ledger = DownloadDatabase(PRIVATE_DATABASE_PATH)
             try:
-                from modes.organize import configured_accounts_roots, existing_roots
-                known_roots = existing_roots(ledger.connection, [DEFAULT_DESTINATION, Path(r'T:\new\p\clips4sale_previews')])
-                known_roots.extend(root for root in configured_accounts_roots() if root.is_dir())
                 fetlife_records = None
                 queued = 0
                 for scope, url in prepared:
                     if scope.studio_id == 'fetlife':
                         from modes import fetlife
-                        if fetlife_records is None:
-                            fetlife_records = fetlife.read_history(HISTORY_ROOT / 'fetlife-downloads.jsonl')
-                        user = urlsplit(url).path.strip('/').split('/')[0].casefold()
-                        count = sum(1 for record in fetlife_records.values()
-                                    if str(record.get('key', '')).casefold().startswith(user + ':'))
-                        if count:
-                            print(terminal_text(f'🔎 {user}: {count} saved item(s) already recorded in FetLife history.'))
-                            if sys.stdin.isatty() and input('Queue another scan anyway? [y/N]: ').strip().casefold() not in {'y', 'yes'}:
+                        completed = ledger.completed_fetlife_activity(url)
+                        if completed:
+                            print(terminal_text(f"🔎 FetLife job caught up on "
+                                                f"{completed.get('finished_at') or completed.get('started_at')}; "
+                                                "saved files may have been moved or removed."))
+                            if not sys.stdin.isatty() or input('Queue a new scan anyway? [y/N]: ').strip().casefold() not in {'y', 'yes'}:
+                                continue
+                        else:
+                            if fetlife_records is None:
+                                fetlife_records = fetlife.read_history(HISTORY_ROOT / 'fetlife-downloads.jsonl')
+                            user = urlsplit(url).path.strip('/').split('/')[0].casefold()
+                            count = sum(1 for record in fetlife_records.values()
+                                        if str(record.get('key', '')).casefold().startswith(user + ':'))
+                            if count:
+                                print(terminal_text(f'🔎 {user}: {count} saved item(s) already recorded in FetLife history.'))
+                                if not sys.stdin.isatty() or input('Queue another scan anyway? [y/N]: ').strip().casefold() not in {'y', 'yes'}:
+                                    continue
+                    elif scope.studio_id == 'twitter':
+                        completed = ledger.completed_twitter_activity(url)
+                        if completed:
+                            print(terminal_text(f"🔎 Twitter/X job caught up on "
+                                                f"{completed.get('finished_at') or completed.get('started_at')}; "
+                                                "saved files may have been moved or removed."))
+                            if not sys.stdin.isatty() or input('Queue a new scan anyway? [y/N]: ').strip().casefold() not in {'y', 'yes'}:
                                 continue
                     else:
                         completed = ledger.completed_scope_activity(scope)
                         if completed:
-                            # Confirm that recorded media still exists in the preview
-                            # root, a studio folder, or a DONE/_DONE subfolder.
-                            present = ledger.connection.execute(
-                                "SELECT path FROM media WHERE studio_id=? AND status='success' AND path IS NOT NULL",
-                                (scope.studio_id,),
-                            ).fetchall()
-                            roots = [root.resolve() for root in known_roots]
-                            found = False
-                            for item in present:
-                                path = Path(item['path'])
-                                if not path.is_file():
-                                    continue
-                                parents = set(path.resolve().parents)
-                                if any(root in parents for root in roots):
-                                    found = True
-                                    break
-                            if found:
-                                label = completed.get('studio') or f"Studio {scope.studio_id}"
-                                print(terminal_text(f"🔎 {label}: completed {completed.get('finished_at') or completed.get('started_at')}; "
-                                                    "saved media found in preview/studio/DONE folders."))
-                                if sys.stdin.isatty() and input('Queue a rescan anyway? [y/N]: ').strip().casefold() not in {'y', 'yes'}:
-                                    continue
+                            label = completed.get('studio') or f"Studio {scope.studio_id}"
+                            print(terminal_text(f"🔎 {label}: caught up on "
+                                                f"{completed.get('finished_at') or completed.get('started_at')}; "
+                                                "saved files may have been moved or removed."))
+                            if not sys.stdin.isatty() or input('Queue a new scan anyway? [y/N]: ').strip().casefold() not in {'y', 'yes'}:
+                                continue
                     run_id = ledger.enqueue_scope_run(scope, url, destination)
                     print(terminal_text(f"📌 Queued job {run_id[:12]} for later: {url}"))
                     queued += 1
@@ -6188,11 +6463,23 @@ def _main_impl(argv=None) -> int:
         except Exception as exc:
             print(f"Could not queue job: {exc}", file=sys.stderr)
             return 1
+    if args.url and urlsplit(args.url).hostname in {'x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'}:
+        try:
+            set_console_title(f'Twitter/X Downloader v{VERSION} — starting')
+            result = run_twitter_job(args)
+            set_console_title(f'Twitter/X Downloader v{VERSION} — finished')
+            return result
+        except (KeyboardInterrupt, EOFError):
+            print('\nTwitter/X run interrupted; verified downloads remain saved.', file=sys.stderr)
+            return 130
+        except Exception as exc:
+            print(f'Twitter/X run stopped: {exc}', file=sys.stderr)
+            return 1
     if args.url and urlsplit(args.url).hostname in {"fetlife.com", "www.fetlife.com"}:
         from modes import fetlife
         try:
             set_console_title(f"FetLife Downloader v{VERSION} — starting")
-            result = fetlife.run(args, sys.modules[__name__])
+            result = run_fetlife_job(args)
             set_console_title(f"FetLife Downloader v{VERSION} — finished")
             return result
         except (KeyboardInterrupt, EOFError):
@@ -6233,11 +6520,21 @@ def _main_impl(argv=None) -> int:
         if args.output is None and selected_run.get("destination"):
             args.output = Path(selected_run["destination"])
         print(terminal_text(f"🔁 Resuming: {args.url}"))
+        if urlsplit(args.url).hostname in {'x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'}:
+            try:
+                set_console_title(f'Twitter/X Downloader v{VERSION} — resuming')
+                return run_twitter_job(args)
+            except (KeyboardInterrupt, EOFError):
+                print('\nTwitter/X resume interrupted; verified downloads remain saved.', file=sys.stderr)
+                return 130
+            except Exception as exc:
+                print(f'Twitter/X resume stopped: {exc}', file=sys.stderr)
+                return 1
         if urlsplit(args.url).hostname in {"fetlife.com", "www.fetlife.com"}:
             from modes import fetlife
             try:
                 set_console_title(f"FetLife Downloader v{VERSION} — resuming")
-                return fetlife.run(args, sys.modules[__name__])
+                return run_fetlife_job(args)
             except (KeyboardInterrupt, EOFError):
                 print("\nFetLife resume interrupted; verified downloads remain saved.", file=sys.stderr)
                 return 130
@@ -6286,13 +6583,14 @@ def _main_impl(argv=None) -> int:
         if not args.dry_run and getattr(args, '_run_completed', False):
             _FINISHED_REVIEW_DESTINATIONS[output.resolve()] = (ffprobe or args.ffprobe,
                                                               shutil.which(args.ffmpeg) or args.ffmpeg)
-        print_completion_console(
-            output, status, getattr(args, "_completed_studio", ""),
-            getattr(args, "_completed_category", ""),
-            getattr(args, "_completed_processed", None),
-            getattr(args, "_completed_errors", None),
-            getattr(args, "_completed_total", None),
-        )
+        if not getattr(args, '_manual_caught_up', False) and not getattr(args, '_skip_requested', False):
+            print_completion_console(
+                output, status, getattr(args, "_completed_studio", ""),
+                getattr(args, "_completed_category", ""),
+                getattr(args, "_completed_processed", None),
+                getattr(args, "_completed_errors", None),
+                getattr(args, "_completed_total", None),
+            )
         set_console_title(f"Clips4Sale Downloader v{VERSION} — finished")
         return status
     except (KeyboardInterrupt, EOFError):

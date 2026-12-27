@@ -28,6 +28,65 @@ SRT2LRC_GITHUB_URLS = (
 _SRT2LRC_UPDATE_STARTED = False
 _SRT2LRC_UPDATE_LOCK = threading.Lock()
 
+_EDITOR_COLORS = {
+    'background': '#090b0f', 'panel': '#101722', 'panel-raised': '#172231',
+    'edge': '#405067', 'text': '#e8eef7', 'muted': '#9aa8ba',
+    'accent': '#67c9ff', 'accent-dark': '#18344a', 'field': '#0c121a',
+    'invalid-bg': '#382125', 'invalid-text': '#ffaaa7',
+}
+
+
+def configure_editor_style(root, ttk):
+    """Give the editor the same dark, blue-accented palette as PAFPlayer Web."""
+    palette = _EDITOR_COLORS
+    style = ttk.Style(root)
+    if 'clam' in style.theme_names():
+        style.theme_use('clam')
+    style.configure('.', font=('Segoe UI', 10), background=palette['background'],
+                    foreground=palette['text'])
+    style.configure('TFrame', background=palette['background'])
+    style.configure('Card.TFrame', background=palette['panel'])
+    style.configure('CardInset.TFrame', background=palette['field'])
+    style.configure('TLabel', background=palette['background'], foreground=palette['text'])
+    style.configure('Card.TLabel', background=palette['panel'], foreground=palette['text'])
+    style.configure('Muted.TLabel', background=palette['panel'], foreground=palette['muted'])
+    style.configure('Eyebrow.TLabel', background=palette['panel'], foreground=palette['accent'],
+                    font=('Segoe UI Semibold', 9))
+    style.configure('Hero.TLabel', background=palette['panel'], foreground=palette['text'],
+                    font=('Segoe UI Semibold', 16))
+    style.configure('Section.TLabel', background=palette['panel'], foreground=palette['text'],
+                    font=('Segoe UI Semibold', 11))
+    style.configure('Playback.TLabel', background=palette['panel-raised'], foreground=palette['accent'],
+                    font=('Segoe UI Semibold', 10), padding=(10, 7))
+    style.configure('TNotebook', background=palette['background'], borderwidth=0, tabmargins=(0, 5, 0, 0))
+    style.configure('TNotebook.Tab', background=palette['panel-raised'], foreground=palette['muted'],
+                    padding=(17, 9), borderwidth=0, font=('Segoe UI Semibold', 10))
+    style.map('TNotebook.Tab', background=[('selected', palette['panel'])],
+              foreground=[('selected', palette['accent'])], expand=[('selected', (0, 0, 0, 2))])
+    style.configure('Treeview', background=palette['field'], fieldbackground=palette['field'],
+                    foreground=palette['text'], borderwidth=0, relief='flat', rowheight=34,
+                    font=('Segoe UI', 10))
+    style.configure('Treeview.Heading', background=palette['panel-raised'], foreground=palette['muted'],
+                    borderwidth=0, relief='flat', font=('Segoe UI Semibold', 9), padding=(8, 9))
+    style.map('Treeview', background=[('selected', palette['accent-dark'])],
+              foreground=[('selected', palette['text'])])
+    style.configure('TEntry', fieldbackground=palette['field'], foreground=palette['text'],
+                    bordercolor=palette['edge'], lightcolor=palette['edge'], darkcolor=palette['edge'],
+                    padding=(9, 8), insertcolor=palette['text'])
+    style.configure('Primary.TButton', background=palette['accent'], foreground='#08121b',
+                    borderwidth=0, padding=(13, 8), font=('Segoe UI Semibold', 10))
+    style.map('Primary.TButton', background=[('pressed', '#42a9df'), ('active', '#8adaff')])
+    style.configure('Secondary.TButton', background=palette['panel-raised'], foreground=palette['text'],
+                    borderwidth=1, bordercolor=palette['edge'], padding=(11, 7))
+    style.map('Secondary.TButton', background=[('pressed', '#26384b'), ('active', '#223247')])
+    style.configure('Danger.TButton', background=palette['panel-raised'], foreground=palette['invalid-text'],
+                    borderwidth=1, bordercolor=palette['edge'], padding=(11, 7))
+    style.configure('Horizontal.TProgressbar', background=palette['accent'], troughcolor=palette['field'],
+                    bordercolor=palette['field'], lightcolor=palette['accent'], darkcolor=palette['accent'])
+    style.configure('Empty.TLabel', background=palette['field'], foreground=palette['muted'],
+                    font=('Segoe UI', 11), padding=12)
+    return style
+
 # Runtime freeze of Claire's SRT→LRC algorithm.  The materialized copy is the
 # immediately usable baseline; a validated GitHub copy may replace it only
 # after the six-month interval expires.
@@ -500,8 +559,11 @@ def _window(audio_path, clock, reference_loader, duration, on_saved=None,
     root = tk.Tk()
     root.withdraw()
     root.title('PAFPlayer — SRT Editor')
-    root.geometry('880x680')
-    root.minsize(600, 460)
+    root.geometry('1040x760')
+    root.minsize(760, 560)
+    palette = _EDITOR_COLORS
+    style = configure_editor_style(root, ttk)
+    root.configure(background=palette['background'])
     def report_callback_error(kind, value, trace):
         messagebox.showerror('SRT editor error', str(value), parent=root)
     root.report_callback_exception = report_callback_error
@@ -566,48 +628,97 @@ def _window(audio_path, clock, reference_loader, duration, on_saved=None,
         if plain_mode else 'F6 marks a start. F7 can mark its end.'
     ))
     title = tk.StringVar()
+    file_detail = tk.StringVar()
     playback = tk.StringVar()
     active = tk.StringVar(value='Active cue: none')
-    tk.Label(root, textvariable=title, anchor='w', justify='left').pack(fill='x', padx=10, pady=(8, 0))
-    tk.Label(root, textvariable=playback, anchor='w').pack(fill='x', padx=10)
-    tk.Label(root, textvariable=active, anchor='w').pack(fill='x', padx=10)
-    tabs = ttk.Notebook(root); tabs.pack(fill='both', expand=True, padx=10, pady=5)
-    editor = ttk.Frame(tabs); ref_tab = ttk.Frame(tabs)
+    header = ttk.Frame(root, style='Card.TFrame', padding=(18, 15))
+    header.pack(fill='x', padx=16, pady=(14, 9))
+    heading = ttk.Frame(header, style='Card.TFrame')
+    heading.grid(row=0, column=0, sticky='ew')
+    ttk.Label(heading, text='LYRICS  /  TIMING', style='Eyebrow.TLabel').pack(anchor='w')
+    ttk.Label(heading, textvariable=title, style='Hero.TLabel').pack(anchor='w', pady=(3, 1))
+    ttk.Label(heading, textvariable=file_detail, style='Muted.TLabel').pack(anchor='w')
+    header.columnconfigure(0, weight=1)
+    now_playing = ttk.Frame(root, style='Card.TFrame', padding=(14, 10))
+    now_playing.pack(fill='x', padx=16, pady=(0, 8))
+    ttk.Label(now_playing, text='PLAYBACK', style='Eyebrow.TLabel').grid(row=0, column=0, sticky='w')
+    ttk.Label(now_playing, textvariable=playback, style='Playback.TLabel').grid(row=0, column=1, sticky='e', padx=(10, 0))
+    progress = ttk.Progressbar(now_playing, mode='determinate', maximum=100, length=180)
+    progress.grid(row=0, column=2, sticky='ew', padx=(12, 10))
+    ttk.Label(now_playing, textvariable=active, style='Muted.TLabel').grid(row=0, column=3, sticky='e')
+    now_playing.columnconfigure(2, weight=1)
+
+    footer = ttk.Frame(root, style='Card.TFrame', padding=(12, 8))
+    footer.pack(side='bottom', fill='x', padx=16, pady=(7, 13))
+    ttk.Label(footer, textvariable=status, style='Card.TLabel').pack(side='left', fill='x', expand=True)
+    ttk.Label(footer, text='F6  Start    F7  End    Ctrl+S  Save', style='Muted.TLabel').pack(side='right', padx=(8, 2))
+
+    tabs = ttk.Notebook(root); tabs.pack(fill='both', expand=True, padx=16, pady=(0, 2))
+    editor = ttk.Frame(tabs, style='Card.TFrame', padding=12)
+    ref_tab = ttk.Frame(tabs, style='Card.TFrame', padding=12)
     tabs.add(editor, text='Lyrics Editor' if plain_mode else 'SRT Editor')
     tabs.add(ref_tab, text='Lyrics Reference')
     timing_warning = tk.StringVar()
-    warning = ttk.Label(editor, textvariable=timing_warning, foreground='#a5261b', wraplength=550)
-    table_frame = ttk.Frame(editor); table_frame.pack(fill='both', expand=True)
+    cue_summary = tk.StringVar()
+    warning = ttk.Label(editor, textvariable=timing_warning, foreground=palette['invalid-text'],
+                        background=palette['invalid-bg'], wraplength=760, padding=(10, 8))
+    cue_bar = ttk.Frame(editor, style='Card.TFrame')
+    cue_bar.pack(fill='x', pady=(1, 8))
+    ttk.Label(cue_bar, text='CUES', style='Eyebrow.TLabel').pack(side='left')
+    ttk.Label(cue_bar, textvariable=cue_summary, style='Muted.TLabel').pack(side='left', padx=(10, 0))
+    table_card = ttk.Frame(editor, style='CardInset.TFrame', padding=1)
+    table_card.pack(fill='both', expand=True)
+    table_frame = ttk.Frame(table_card, style='CardInset.TFrame'); table_frame.pack(fill='both', expand=True)
     table = ttk.Treeview(table_frame, columns=('start', 'end', 'text', 'cue'),
                          displaycolumns=('cue', 'start', 'end', 'text'), show='headings', selectmode='browse', height=10)
-    for col, label, width in [('cue', 'Cue', 45), ('start', 'Start', 130), ('end', 'End', 160), ('text', 'Lyric', 470)]:
-        table.heading(col, text=label); table.column(col, width=width, stretch=col == 'text')
-    table.tag_configure('invalid-timing', foreground='#a5261b')
+    for col, label, width, anchor in [('cue', 'NO.', 54, 'center'), ('start', 'START', 150, 'w'),
+                                      ('end', 'END', 165, 'w'), ('text', 'LYRIC TEXT', 520, 'w')]:
+        table.heading(col, text=label, anchor=anchor)
+        table.column(col, width=width, minwidth=48 if col == 'cue' else 100,
+                     stretch=col == 'text', anchor=anchor)
+    table.tag_configure('zebra', background='#111a25')
+    table.tag_configure('active-cue', background='#17344a', foreground=palette['accent'])
+    table.tag_configure('invalid-timing', background=palette['invalid-bg'], foreground=palette['invalid-text'])
     scroll = ttk.Scrollbar(table_frame, orient='vertical', command=table.yview)
     table.configure(yscrollcommand=scroll.set); scroll.pack(side='right', fill='y'); table.pack(side='left', fill='both', expand=True)
-    fields = ttk.Frame(editor); fields.pack(fill='both', pady=5)
-    ttk.Label(fields, text='Start').grid(row=0, column=0, sticky='w')
+    empty_hint = ttk.Label(table_frame, text='No cues yet\nAdd a cue to start building the subtitles',
+                           style='Empty.TLabel', justify='center')
+    empty_hint.place(relx=.5, rely=.5, anchor='center')
+
+    fields = ttk.Frame(editor, style='Card.TFrame', padding=(2, 12, 2, 2))
+    fields.pack(fill='x', pady=(9, 1))
+    ttk.Label(fields, text='START TIME', style='Eyebrow.TLabel').grid(row=0, column=0, sticky='w', padx=(1, 8))
     start_var = tk.StringVar(); end_var = tk.StringVar()
-    start_entry = ttk.Entry(fields, textvariable=start_var, width=17)
-    start_entry.grid(row=0, column=1, sticky='w', padx=4)
-    ttk.Label(fields, text='End').grid(row=0, column=2, sticky='w')
-    end_entry = ttk.Entry(fields, textvariable=end_var, width=17)
-    end_entry.grid(row=0, column=3, sticky='w', padx=4)
+    start_entry = ttk.Entry(fields, textvariable=start_var, width=18)
+    start_entry.grid(row=0, column=1, sticky='ew', padx=(0, 14), pady=(5, 8))
+    ttk.Label(fields, text='END TIME', style='Eyebrow.TLabel').grid(row=0, column=2, sticky='w', padx=(0, 8))
+    end_entry = ttk.Entry(fields, textvariable=end_var, width=18)
+    end_entry.grid(row=0, column=3, sticky='ew', padx=(0, 14), pady=(5, 8))
     if plain_mode:
         start_entry.configure(state='disabled')
         end_entry.configure(state='disabled')
-    ttk.Label(fields, text='Text').grid(row=1, column=0, sticky='nw')
-    text_box = tk.Text(fields, height=3, wrap='word', undo=True)
-    text_box.grid(row=1, column=1, columnspan=3, sticky='nsew', padx=4, pady=3)
-    fields.columnconfigure(3, weight=1)
-    buttons = ttk.Frame(editor); buttons.pack(fill='x')
-    ref_text = tk.Text(ref_tab, wrap='word', state='disabled')
+    ttk.Label(fields, text='LYRIC TEXT', style='Eyebrow.TLabel').grid(row=1, column=0, sticky='nw', padx=(1, 8))
+    text_box = tk.Text(fields, height=4, wrap='word', undo=True, relief='flat', borderwidth=0,
+                       background=palette['field'], foreground=palette['text'], insertbackground=palette['text'],
+                       selectbackground=palette['accent-dark'], selectforeground=palette['text'],
+                       font=('Segoe UI', 11), padx=10, pady=9, highlightthickness=1,
+                       highlightbackground=palette['edge'], highlightcolor=palette['accent'])
+    text_box.grid(row=1, column=1, columnspan=3, sticky='ew', padx=(0, 1), pady=(4, 3))
+    fields.columnconfigure(1, weight=1); fields.columnconfigure(3, weight=1)
+    buttons = ttk.Frame(editor, style='Card.TFrame', padding=(0, 10, 0, 1))
+    buttons.pack(fill='x')
+    ref_text = tk.Text(ref_tab, wrap='word', state='disabled', relief='flat', borderwidth=0,
+                       background=palette['field'], foreground=palette['text'],
+                       font=('Segoe UI', 11), padx=14, pady=12,
+                       highlightthickness=1, highlightbackground=palette['edge'])
     ref_scroll = ttk.Scrollbar(ref_tab, orient='vertical', command=ref_text.yview)
     ref_text.configure(yscrollcommand=ref_scroll.set); ref_scroll.pack(side='right', fill='y'); ref_text.pack(side='left', fill='both', expand=True)
 
     def set_title():
-        kind = 'Lyrics (limited text mode)' if plain_mode else 'SRT'
-        title.set(f'Track: {audio_path.name}\n{kind}: {path}' + ('  • Unsaved changes' if dirty else ''))
+        title.set(audio_path.name + ('  •  Unsaved changes' if dirty else ''))
+        kind = 'Plain lyrics' if plain_mode else 'SRT subtitles'
+        file_detail.set(f'{kind}  ·  {path}')
+        root.title(('● ' if dirty else '') + audio_path.name + ' — PAFPlayer SRT Editor')
     def mark_dirty():
         nonlocal dirty
         dirty = True; set_title()
@@ -625,13 +736,18 @@ def _window(audio_path, clock, reference_loader, duration, on_saved=None,
             table.insert('', 'end', iid=str(i),
                          values=(format_stamp(cue.start) if cue.start is not None and not plain_mode else '', end,
                                  cue.text.replace('\n', ' / '), i + 1),
-                         tags=('invalid-timing',) if invalid else ())
+                         tags=cue_row_tags(i))
+        cue_summary.set(f'{len(cues):,} ' + ('cue' if len(cues) == 1 else 'cues') + '  ·  Select a row to edit')
+        if cues:
+            empty_hint.place_forget()
+        else:
+            empty_hint.place(relx=.5, rely=.5, anchor='center')
         if plain_mode:
             warning.pack_forget()
         elif invalid_count:
             timing_warning.set('1 cue needs a later end time before saving.' if invalid_count == 1 else
                                f'{invalid_count} cues need later end times before saving.')
-            warning.pack(fill='x', pady=(0, 5), before=table_frame)
+            warning.pack(fill='x', pady=(0, 8), before=cue_bar)
         else:
             warning.pack_forget()
         if row is not None and 0 <= row < len(cues):
@@ -645,6 +761,15 @@ def _window(audio_path, clock, reference_loader, duration, on_saved=None,
         text_box.edit_modified(False)
         active.set('Active cue: ' + (str(session.active + 1) if session.active is not None else 'none'))
         loading = False
+    def cue_row_tags(index):
+        tags = []
+        if index % 2:
+            tags.append('zebra')
+        if session.active == index:
+            tags.append('active-cue')
+        if not plain_mode and cues[index].invalid_interval:
+            tags.append('invalid-timing')
+        return tuple(tags)
     def apply_fields():
         if selected is None or not 0 <= selected < len(cues): return
         cue = cues[selected]
@@ -759,10 +884,13 @@ def _window(audio_path, clock, reference_loader, duration, on_saved=None,
             answer = messagebox.askyesnocancel('Unsaved SRT', 'Save changes before closing?', parent=root)
             if answer is None or (answer and not save()): return
         root.destroy()
-    for label, command in [('Add cue', add), ('Delete cue', delete), ('Add reference lines', import_reference),
-                           ('Save', save), ('Save As…', lambda: save(True))]:
-        ttk.Button(buttons, text=label, command=command).pack(side='left', padx=3)
-    ttk.Label(root, textvariable=status, anchor='w').pack(fill='x', padx=10, pady=6)
+    for label, command, button_style in [
+            ('Add cue', add, 'Secondary.TButton'),
+            ('Delete cue', delete, 'Danger.TButton'),
+            ('Add reference lines', import_reference, 'Secondary.TButton'),
+            ('Save As…', lambda: save(True), 'Secondary.TButton'),
+            ('Save', save, 'Primary.TButton')]:
+        ttk.Button(buttons, text=label, command=command, style=button_style).pack(side='left', padx=(0, 8))
     def change_tab(event):
         step = -1 if event.state & 1 else 1
         tabs.select((tabs.index(tabs.select()) + step) % 2)
@@ -773,6 +901,8 @@ def _window(audio_path, clock, reference_loader, duration, on_saved=None,
     root.bind_class('PafSrtKeys', '<Control-Shift-Tab>', change_tab)
     root.bind_class('PafSrtKeys', '<F6>', lambda event: stamp(True))
     root.bind_class('PafSrtKeys', '<F7>', lambda event: stamp(False))
+    root.bind_class('PafSrtKeys', '<Control-s>', lambda event: (save(), 'break')[1])
+    root.bind_class('PafSrtKeys', '<Control-Shift-S>', lambda event: (save(True), 'break')[1])
     def install_shortcuts(widget):
         widget.bindtags(('PafSrtKeys',) + widget.bindtags())
         for child in widget.winfo_children(): install_shortcuts(child)
@@ -783,8 +913,15 @@ def _window(audio_path, clock, reference_loader, duration, on_saved=None,
             pos = clock()
         except Exception:
             pos = None
-        playback.set('Playback: ' + (format_stamp(pos) if pos is not None else 'track ended or changed — timing disabled'))
-        root.after(100, tick)
+        duration_value = float(duration or 0)
+        if pos is not None:
+            elapsed = format_stamp(pos)
+            playback.set(elapsed + (f'  /  {format_stamp(duration_value)}' if duration_value > 0 else '  ·  LIVE'))
+            progress.configure(value=max(0, min(100, 100 * pos / duration_value)) if duration_value > 0 else 0)
+        else:
+            playback.set('TRACK ENDED  ·  Timing disabled')
+            progress.configure(value=0)
+        root.after(200, tick)
     # Loading metadata may involve disk/probe work; do it away from Tk and playback.
     from queue import Queue, Empty
     loaded = Queue()

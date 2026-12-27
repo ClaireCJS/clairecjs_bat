@@ -67,6 +67,7 @@ static void read_track(const cJSON *root, player_frame_t *out)
     copy_display_text(song_text, sizeof(song_text), song);
     if (*artist_text && *song_text) {
         snprintf(out->title, sizeof(out->title), "%s - %s", artist_text, song_text);
+        out->band_title_bytes = strlen(artist_text);
     } else {
         copy_display_text(out->title, sizeof(out->title), *song_text ? song_text : artist_text);
     }
@@ -74,6 +75,31 @@ static void read_track(const cJSON *root, player_frame_t *out)
         strcpy(out->title, "Unknown track");
     }
     copy_display_text(out->album, sizeof(out->album), get_text(metadata, "Album"));
+    const cJSON *year_value = cJSON_GetObjectItemCaseSensitive(metadata, "Year");
+    const char *year_text = get_text(metadata, "Year");
+    if (!*year_text) year_text = get_text(metadata, "Date");
+    unsigned year = 0;
+    if (cJSON_IsNumber(year_value) && year_value->valuedouble >= 1000 &&
+        year_value->valuedouble <= 9999 && year_value->valuedouble == year_value->valueint) {
+        year = year_value->valueint;
+    } else if (strlen(year_text) >= 4 &&
+               isdigit((unsigned char)year_text[0]) && isdigit((unsigned char)year_text[1]) &&
+               isdigit((unsigned char)year_text[2]) && isdigit((unsigned char)year_text[3]) &&
+               !isdigit((unsigned char)year_text[4])) {
+        for (unsigned i = 0; i < 4; ++i) year = year * 10 + (unsigned)(year_text[i] - '0');
+    }
+    const size_t length = strlen(out->album);
+    if (length && year >= 1000 && year <= 9999) {
+        const char suffix[] = {' ', '(', '0' + year / 1000, '0' + year / 100 % 10,
+                               '0' + year / 10 % 10, '0' + year % 10, ')', '\0'};
+        const size_t suffix_length = sizeof(suffix) - 1;
+        if (length < suffix_length || strcmp(out->album + length - suffix_length, suffix) != 0) {
+            const size_t limit = sizeof(out->album) - suffix_length - 1;
+            size_t end = length < limit ? length : limit;
+            while (end && is_continuation(out->album[end])) --end;
+            memcpy(out->album + end, suffix, suffix_length + 1);
+        }
+    }
 }
 
 bool player_parse_status(const char *json, double transit_seconds, double server_time, player_frame_t *out)
@@ -141,6 +167,7 @@ bool player_parse_status(const char *json, double transit_seconds, double server
                 continue;
             }
             out->cue_start = time->valuedouble;
+            if (*out->lyric) strcpy(out->previous_lyric, out->lyric);
             copy_display_text(out->lyric, sizeof(out->lyric), text->valuestring);
         }
         if (out->cue_end <= out->cue_start) out->cue_end = out->cue_start + 4.0;
@@ -160,6 +187,7 @@ double player_advance_lyrics(player_frame_t *frame, double elapsed)
         frame->cue_start = frame->future_time[index];
         frame->cue_end = frame->future_index < frame->future_count
             ? frame->future_time[frame->future_index] : frame->cue_start + 4.0;
+        if (*frame->lyric) strcpy(frame->previous_lyric, frame->lyric);
         copy_display_text(frame->lyric, sizeof(frame->lyric),
                           frame->future_text + frame->future_offset[index]);
     }
@@ -170,6 +198,19 @@ const char *player_next_lyric(const player_frame_t *frame)
 {
     if (frame->state != TRACK_ACTIVE) return "";
     for (unsigned index = frame->future_index; index < frame->future_count; ++index) {
+        const char *text = frame->future_text + frame->future_offset[index];
+        while (isspace((unsigned char)*text)) ++text;
+        if (*text) return text;
+    }
+    return "";
+}
+
+const char *player_lyric_preview(const player_frame_t *frame, double position)
+{
+    if (frame->state != TRACK_ACTIVE) return "";
+    for (unsigned index = frame->future_index; index < frame->future_count; ++index) {
+        const double until = frame->future_time[index] - position;
+        if (until > 12.0 * (frame->speed > 0.0 ? frame->speed : 1.0)) break;
         const char *text = frame->future_text + frame->future_offset[index];
         while (isspace((unsigned char)*text)) ++text;
         if (*text) return text;

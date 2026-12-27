@@ -46,6 +46,16 @@ KNOWN_PLACEHOLDER_HASHES = {
 }
 
 
+class JobStopped(BaseException):
+    """A console pause-menu action stopped this job at a safe boundary."""
+
+
+def controlled_pump(page, controls, panel, milliseconds):
+    page.wait_for_timeout(milliseconds)
+    if controls and not controls.checkpoint(panel, 'FetLife wait'):
+        raise JobStopped()
+
+
 def say(message: str):
     """Keep older Windows code pages from rejecting decorative symbols."""
     encoding = sys.stdout.encoding or "utf-8"
@@ -217,7 +227,7 @@ def gallery_links(page, owners, kind: str):
             for href in hrefs if item_key(href, owners) and item_key(href, owners)[0] == kind}
 
 
-def discover(page, url: str, owner: str, kind: str, panel, max_scrolls=2000):
+def discover(page, url: str, owner: str, kind: str, panel, max_scrolls=2000, controls=None):
     panel.log(f"🔎 Opening {kind} gallery: {url}")
     page.goto(url, wait_until="domcontentloaded", timeout=45000)
     if "login" in urlsplit(page.url).path.casefold():
@@ -226,6 +236,8 @@ def discover(page, url: str, owner: str, kind: str, panel, max_scrolls=2000):
     owners = {owner}
     stable = 0
     for scroll in range(max_scrolls):
+        if controls and not controls.checkpoint(panel, 'gallery scroll'):
+            raise JobStopped()
         old_count = len(found)
         numeric = numeric_owner_from_gallery(page, kind)
         if numeric:
@@ -237,7 +249,8 @@ def discover(page, url: str, owner: str, kind: str, panel, max_scrolls=2000):
         if stable >= 5:
             break
         page.evaluate("() => window.scrollBy(0, Math.max(500, window.innerHeight * 0.8))")
-        panel.wait(random.uniform(2.0, 3.2), pump=page.wait_for_timeout,
+        panel.wait(random.uniform(2.0, 3.2),
+                   pump=lambda milliseconds: controlled_pump(page, controls, panel, milliseconds),
                    label=f"{kind} gallery scroll", title="FetLife Downloader")
     else:
         raise RuntimeError(f"{kind} gallery did not settle after {max_scrolls} scrolls; no partial gallery will be called complete.")
@@ -388,7 +401,7 @@ def video_duration(path: Path, ffprobe: str):
         return None
 
 
-def watch_video(page, path: Path, panel, ffprobe: str, *, long_watch: bool = False):
+def watch_video(page, path: Path, panel, ffprobe: str, *, long_watch: bool = False, controls=None):
     """Seek and play a random share of the saved video's duration, always muted."""
     duration = video_duration(path, ffprobe)
     if not duration:
@@ -416,7 +429,8 @@ def watch_video(page, path: Path, panel, ffprobe: str, *, long_watch: bool = Fal
             position = random.uniform(0, max(0, duration - segment))
             video.evaluate("(v, position) => { v.muted = true; v.defaultMuted = true; v.volume = 0; v.currentTime = position; const playing = v.play(); if (playing?.catch) playing.catch(() => {}); }", position)
             try:
-                panel.wait(segment, pump=page.wait_for_timeout,
+                panel.wait(segment,
+                           pump=lambda milliseconds: controlled_pump(page, controls, panel, milliseconds),
                            label=f"🔇 muted watch {watched + segment:.1f}/{watch_total:.1f}s • seek {position:.1f}s",
                            title="FetLife Downloader")
             finally:
@@ -684,7 +698,8 @@ def download_media(context, media_urls, kind, user, item_id, details, folder, pa
 
 
 def process_kind(page, context, owner, owners, user, kind, links, folder, history_path, panel,
-                 safe_filename, collision_path, max_items=None, ffmpeg="ffmpeg", ffprobe="ffprobe"):
+                 safe_filename, collision_path, max_items=None, ffmpeg="ffmpeg", ffprobe="ffprobe",
+                 controls=None, top_off=False):
     records = read_history(history_path)
     picture_counts = Counter(record.get("sha256") for record in records.values()
                              if ":pictures:" in record.get("key", ""))
@@ -703,9 +718,13 @@ def process_kind(page, context, owner, owners, user, kind, links, folder, histor
     done = errors = 0
     videos_until_long_watch = random.randint(10, 20)
     while remaining:
+        if controls and not controls.checkpoint(panel, 'next FetLife item'):
+            raise JobStopped()
         current = random.choice(tuple(remaining))
         chain_length = random.randint(0, 15)
         for _ in range(chain_length + 1):
+            if controls and not controls.checkpoint(panel, 'next FetLife item'):
+                raise JobStopped()
             if current not in remaining:
                 break
             remaining.remove(current)
@@ -715,9 +734,11 @@ def process_kind(page, context, owner, owners, user, kind, links, folder, histor
             old = records.get(cache_key)
             already_saved = bool(old and
                                  (kind != "pictures" or old.get("sha256") not in bad_picture_hashes) and
-                                 verified(folder / old.get("file", ""), old.get("sha256", "")))
+                                 (old.get('status') == 'forbidden-category' or
+                                  (top_off and old.get('sha256')) or
+                                  verified(folder / old.get("file", ""), old.get("sha256", ""))))
             if already_saved:
-                panel.log(f"↩️ Already saved: {old['file']}")
+                panel.log(f"↩️ Already recorded: {old.get('file') or key[1]}")
             else:
                 observed = []
                 def observe_video(response):
@@ -790,7 +811,8 @@ def process_kind(page, context, owner, owners, user, kind, links, folder, histor
                         long_watch = videos_until_long_watch <= 0
                         if long_watch:
                             videos_until_long_watch = random.randint(10, 20)
-                        watch_video(page, saved, panel, ffprobe, long_watch=long_watch)
+                        watch_video(page, saved, panel, ffprobe, long_watch=long_watch,
+                                    controls=controls)
                 except Exception as exc:
                     errors += 1
                     panel.log(f"⚠️ {kind} {key[1]}: {exc}")
@@ -805,7 +827,8 @@ def process_kind(page, context, owner, owners, user, kind, links, folder, histor
                 delay = random.uniform(3.2, 9.0) if kind == "pictures" else random.uniform(1.2, 4.0)
                 if random.random() < 0.12:
                     delay += random.uniform(1.0, 5.0)
-                panel.wait(delay, pump=page.wait_for_timeout,
+                panel.wait(delay,
+                           pump=lambda milliseconds: controlled_pump(page, controls, panel, milliseconds),
                            label=f"next {kind} item", title="FetLife Downloader")
             nxt = next_link(page, owners, kind) if remaining and not already_saved and current == page.url else None
             if not nxt or nxt not in remaining:
@@ -873,41 +896,58 @@ def run(args, parent):
                 raise RuntimeError("FetLife login is still required; no download was started.")
             user = (parent.safe_filename(vanity.group(1)) if vanity and vanity.group(1).casefold() != "users"
                     else username_from_page(page, owner, parent.safe_filename))
+            args._fetlife_user = user
             gallery_urls = profile_gallery_urls(page, owner, profile_url)
             # A batch's confirmed Clips4Sale folder is not a FetLife destination.
             folder = account_library_root() / (parent.safe_filename(user) + '@fetlife')
             folder.mkdir(parents=True, exist_ok=True)
             history_path = parent.HISTORY_ROOT / "fetlife-downloads.jsonl"
             panel = parent.ProgressPanel()
+            controls = parent.RunControls(allow_restart=False)
+            if controls.start():
+                panel.log('⌨️ Controls: P pauses; while paused use P=resume, F=finished, N=next job, Q=stop.')
             try:
                 collections = requested_collections(args.url, owner, requested_kind)
+                args._fetlife_category = (requested_kind or 'All Media').title()
                 total_errors = 0
                 total_found = 0
+                args._fetlife_checked = 0
+                args._fetlife_total_errors = 0
                 index = 0
                 while index < len(collections):
+                    if not controls.checkpoint(panel, 'next FetLife gallery'):
+                        raise JobStopped()
                     kind, individual_links = collections[index]
                     if individual_links is None:
                         parent.set_console_title(f"FetLife v{parent.VERSION} — discovering {kind} for {user}")
-                        links, owners = discover(page, gallery_urls[kind], owner, kind, panel, args.max_scrolls)
+                        links, owners = discover(page, gallery_urls[kind], owner, kind, panel,
+                                                 args.max_scrolls, controls=controls)
                     else:
                         links = individual_links
                         owners = {owner}
                         panel.log(f"🎞️ Individual {kind[:-1]} selected; skipping gallery discovery.")
                     total_found += len(links)
+                    args._fetlife_total_found = total_found
                     if links:
                         parent.set_console_title(f"FetLife v{parent.VERSION} — downloading {kind} for {user}")
                         done, errors = process_kind(page, context, owner, owners, user, kind, links, folder,
                                                     history_path, panel, parent.safe_filename,
                                                     parent.collision_path, args.max_clips,
-                                                    ffmpeg=args.ffmpeg, ffprobe=args.ffprobe)
+                                                    ffmpeg=args.ffmpeg, ffprobe=args.ffprobe,
+                                                    controls=controls,
+                                                    top_off=bool(getattr(args, '_fetlife_prior_completed', False))
+                                                    and not args.fresh)
                         total_errors += errors
+                        args._fetlife_checked += done
+                        args._fetlife_total_errors = total_errors
                         panel.log(f"✅ {kind.title()}: {done} checked; {errors} errors.")
                     if index == 0 and requested_kind in {"pictures", "videos"}:
                         other = "videos" if kind == "pictures" else "pictures"
                         panel.close()  # release fixed status rows before asking in the console
                         parent.set_console_title(f"FetLife v{parent.VERSION} — choose {other} for {user}")
                         try:
-                            answer = input(f"\nAlso download {other} for {user}? [y/N]: ").strip().casefold()
+                            with controls.suspend_input():
+                                answer = input(f"\nAlso download {other} for {user}? [y/N]: ").strip().casefold()
                         except EOFError:
                             answer = ""
                         if answer in {"y", "yes"}:
@@ -919,7 +959,19 @@ def run(args, parent):
                 report_duplicate_images(folder, user, panel)
                 panel.log(f"🌈 FetLife finished for {user}: {folder}")
                 return 1 if total_errors else 0
+            except JobStopped:
+                args._fetlife_stopped = True
+                args._fetlife_manual_caught_up = controls.finish_requested.is_set()
+                args._fetlife_skip_requested = controls.skip_requested.is_set()
+                if args._fetlife_manual_caught_up:
+                    panel.log('✅ Marked this FetLife job caught up; the date will be saved in private history.')
+                elif args._fetlife_skip_requested:
+                    panel.log('⏭️ Skipping to the next job; this one stays resumable.')
+                else:
+                    panel.log('🛑 Stopped safely; this job stays resumable.')
+                return 0
             finally:
+                controls.close()
                 panel.close()
         finally:
             context.close()

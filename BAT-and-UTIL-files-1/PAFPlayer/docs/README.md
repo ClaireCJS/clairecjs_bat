@@ -1,6 +1,6 @@
 # PAFPlayer documentation
 
-Current release: **V830** with the signed Windows Lock Screen companion **V532**.
+Current release: **V832** with the signed Windows Lock Screen companion **V532**.
 [Release notes](../releases/PAFPlayer_v820_waveshare_reverse_emojimaxx.md).
 
 With firmware v1.0.12, **Tiny emoji under lyric words on the frame** enables an experimental overlay for 25 common words. The checkbox applies to the current player session. The player renders the small color emoji sprites using the Windows emoji font, and the frame downloads them once when enabled.
@@ -139,10 +139,7 @@ pausing other registered PAFPlayer instances immediately before its audio resume
 
 [Full `#` command list](PAFPlayer_hash_commands.md).
 
-The SRT editor lets you retime lyrics while listening: press **Ctrl+Alt+E** / **Alt+F6** or enter `#edit srt` to open
-the two-tab editor, use **F6** for each line's start and optional **F7** for its
-end, and switch to the read-only lyric reference with **Ctrl+Tab**. The editor
-uses the playing track's clock and keeps the music running.
+The SRT editor uses PAFPlayer's dark palette and keeps the playing track's clock visible above the cue list. Select a cue to edit its start, end and lyric text in the separate editor below. The active cue is highlighted, invalid timing gets a warning, and the cue list has an empty-state message. Press **Ctrl+Alt+E** / **Alt+F6** or enter `#edit srt` to open it. Use **F6** to mark a start, **F7** to mark its end, **Ctrl+S** to save, and **Ctrl+Tab** to switch to the read-only lyric reference.
 
 Optional experimental Matter integration exposes player controls to compatible
 smart-home controllers. PAFPlayer provisions its own portable runtime when you
