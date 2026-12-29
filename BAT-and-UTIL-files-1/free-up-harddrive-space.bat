@@ -1,4 +1,5 @@
-Echo off
+@loadbtm on
+@Echo off
 @call bat-init
 
 
@@ -68,8 +69,8 @@ rem All done!
                         :CreateIfGone [dir_param]
                                 %COLOR_SUCCESS%
                                 set dir="%@UNQUOTE[%dir_param]"
-                                if not isdir %dir% (mkdir /s %dir%)
-                                if not isdir %dir% (call error.bat "There’s still a problem when Creating %dir%!")
+                                if not isdir "%dir%" (mkdir /s "%dir%")
+                                if not isdir "%dir%" (call error.bat "There’s still a problem when Creating %dir%!")
                         return
                         :deleteEverywhere [file]
                                 rem Be goddamned sure you know what you’re doing if you change this.  

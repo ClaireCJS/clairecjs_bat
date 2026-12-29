@@ -508,9 +508,9 @@ def validate_audio_decode(source, ffmpeg, *, visible=True):
 # Published releases are deliberately separate from the timestamped safety
 # backups that the auditor makes before replacements. Update both values only
 # when publishing a new named release.
-AUDIT_MUSIC_BATCH_VERSION = "v213"
-AUDIT_MUSIC_BATCH_RELEASE_NAME = "sound-effect-filename-marker"
-AUDIT_MUSIC_BATCH_RELEASE_DATE = "2026-12-10"
+AUDIT_MUSIC_BATCH_VERSION = "v214"
+AUDIT_MUSIC_BATCH_RELEASE_NAME = "disc-track-separator"
+AUDIT_MUSIC_BATCH_RELEASE_DATE = "2026-12-22"
 
 # Set this to a full executable path only when automatic discovery cannot find
 # your preferred image viewer. The V key first honors openimage.bat, then this
@@ -933,7 +933,8 @@ CANONICAL_RENAME_EXTS = AUDIO_EXTS | LYRIC_EXTS | IMAGE_EXTS | {
     ".json",
     ".log",
 }
-PLAYLIST_EXTS = {".m3u", ".m3u8"}
+# Generated playlists are disposable and excluded from automatic renames.
+PLAYLIST_EXTS: frozenset[str] = frozenset()
 GENERIC_ARTIST_FOLDER_NAMES = {
     "albums",
     "downloads",
@@ -2897,24 +2898,28 @@ def rename_title_and_suffix(path: Path, rest: str) -> tuple[str, str]:
     return match.group("title"), match.group("tail") + path.suffix
 
 
+DISC_TRACK_TITLE = re.compile(
+    r"^(?P<disc>\d{1,2})(?P<sep>[-_])(?P<track>\d{1,3})(?P<join>[_ ]+)(?P<rest>.+)$"
+)
+
+
 def album_uses_disc_track_prefix(files: list[Path]) -> bool:
     """Detect a repeated DISC_TRACK_TITLE convention from the audio files."""
     audio = [path for path in files if path.suffix.casefold() in AUDIO_EXTS]
     if len(audio) < 2:
         return False
-    matches = [
-        re.match(
-            r"^(?P<disc>\d{1,2})_(?P<track>\d{1,3})_(?P<title>.+)$",
-            path.stem,
-        )
-        for path in audio
-    ]
+    matches = [DISC_TRACK_TITLE.match(path.stem) for path in audio]
     if any(match is None for match in matches):
         return False
     discs = {str(match.group("disc")) for match in matches if match is not None}
-    # Requiring more than one disc/side prevents a title beginning with a number
-    # from being mistaken for compound numbering in an ordinary one-disc album.
-    return len(discs) >= 2
+    if len(discs) >= 2:
+        return (all(m["sep"] == m["join"] == "_" for m in matches)
+                or (len(discs) < len(audio) and all(len(m["track"]) >= 2 for m in matches)))
+    # A repeated disc and distinct padded tracks also identify a single CD.
+    tracks = {int(m["track"]) for m in matches}
+    return (len(tracks) == len(audio) and min(tracks) > 0
+            and all(len(m["track"]) >= 2 for m in matches)
+            and (max(tracks) < 10 or any(m["sep"] == "-" or "_" in m["join"] for m in matches)))
 
 
 def packed_disc_track_profile(files: list[Path]) -> dict[str, Any] | None:
@@ -3082,7 +3087,7 @@ def capitalized_album_filename_proposal(
         return proposed if proposed != path.name else None
     if compound_track_prefix:
         match = re.match(
-            r"^(?P<disc>\d{1,2})_(?P<track>\d{1,3})_(?P<rest>.+)$",
+            DISC_TRACK_TITLE,
             path.stem,
         )
         if match is None:
@@ -3147,7 +3152,7 @@ def all_caps_album_title_proposal(
         )
     elif compound_track_prefix:
         match = re.match(
-            r"^(?P<disc>\d{1,2})_(?P<track>\d{1,3})_(?P<rest>.+)$",
+            DISC_TRACK_TITLE,
             path.stem,
         )
         if match is None:
@@ -3897,7 +3902,7 @@ class BatchAudit:
             )
             compound_track_prefix = album_uses_disc_track_prefix(files)
             packed_track_profile = packed_disc_track_profile(files)
-            single_disc_track_profile = single_disc_track_prefix_profile(files)
+            single_disc_track_profile = None if compound_track_prefix else single_disc_track_prefix_profile(files)
             if packed_track_profile is not None:
                 track_identities = {
                     (match.group("disc"), match.group("track"))
@@ -3920,7 +3925,7 @@ class BatchAudit:
                     if path.suffix.lower() in AUDIO_EXTS
                     and (
                         match := re.match(
-                            r"^(?P<disc>\d{1,2})_(?P<track>\d{1,3})_",
+                            DISC_TRACK_TITLE,
                             path.name,
                         )
                     )
@@ -4009,8 +4014,7 @@ class BatchAudit:
                         f"in {len(renames)} album filenames."
                     ),
                     "Approve one grouped rename for the audio and matching "
-                    "sidecars/backups; local playlist references will be "
-                    "backed up and updated.",
+                    "sidecars/backups.",
                     artist=artist,
                     contextual_album=bool(context_names),
                     renames=renames,
@@ -4044,8 +4048,7 @@ class BatchAudit:
                     path,
                     "Track title is written entirely in capital letters.",
                     "Use the suggested capitalization or edit the filename "
-                    "yourself before the audio, sidecars, backups, and local "
-                    "playlist references are renamed together.",
+                    "yourself before the audio, sidecars and backups are renamed together.",
                     proposed_name=proposed_name,
                     track_count=album_track_count,
                 )
@@ -4115,8 +4118,7 @@ class BatchAudit:
                 f"{len(case_renames)} album filenames need normalized "
                 "track separators or song-title capitalization.",
                 "Approve one grouped rename for the audio and matching "
-                "sidecars/backups; local playlist references will be backed "
-                "up and updated.",
+                "sidecars/backups.",
                 renames=case_renames,
                 audio_count=len(case_audio_renames),
                 track_count=album_track_count,
@@ -17269,7 +17271,7 @@ def prompt_for_json_audio_rename(
     )
     print(
         rgb_text(
-            "            Matching sidecars, backups, and playlist references "
+            "            Matching sidecars and backups "
             "will follow the audio rename; this JSON will then be recycled.",
             145,
             180,

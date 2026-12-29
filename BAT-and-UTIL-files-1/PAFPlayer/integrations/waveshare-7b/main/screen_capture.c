@@ -1,5 +1,7 @@
 #include "board.h"
 #include "swarm.h"
+#include "lyric_layout.h"
+#include "esp_lv_adapter.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -74,6 +76,20 @@ static void capture_worker(void *context)
         if (uart_read_bytes(UART_NUM_0, &byte, 1, portMAX_DELAY) != 1) continue;
         if (byte == '\n' || byte == '\r') {
             if (length == sizeof(request) - 1 && !memcmp(command, request, length)) capture_screen();
+            if (length == 10 && !memcmp(command, "PAF_RESYNC", length)) display_board_resync();
+            if (length == 9 && !memcmp(command, "PAF_STATS", length)) {
+                display_scanout_stats_t stats;
+                display_board_scanout_stats(&stats);
+                printf("PAFSTATS frames=%u underruns=%u max_frame_us=%u\n",
+                    (unsigned)stats.frames, (unsigned)stats.underruns, (unsigned)stats.max_frame_us);
+            }
+            if (length == 15 && !memcmp(command, "PAF_LAYOUT_TEST", length)) {
+                if (esp_lv_adapter_lock(2000) == ESP_OK) {
+                    unsigned mismatches = lyric_layout_self_test();
+                    esp_lv_adapter_unlock();
+                    printf("PAFLAYOUT mismatches=%u\n", mismatches);
+                }
+            }
             if (length == 12 && !memcmp(command, "PAF_SHOT_ARM", length)) {
                 swarm_arm_snapshot();
                 puts("PAFSHOT HTTP READY");

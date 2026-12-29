@@ -38,6 +38,45 @@ def settings(runtime):
     result=dict(DEFAULTS);result.update(runtime.settings.get('windows_media',{}));return result
 
 
+from pathlib import Path
+
+MILKDROP_LYRICS = Path(r"C:\util2\MilkDrop3\Milkdrop latest\Milkdrop3\lyrics")
+
+
+def export_milkdrop_lyrics(app, track, artist, song):
+    """Seed MilkDrop's cache with local or embedded lyrics."""
+    audio_path = track.get('path')
+    if not audio_path or not song or not MILKDROP_LYRICS.parent.is_dir():
+        return
+    stem = ''.join(c if c.isalnum() or c in ' -_' else '_'
+                   for c in f'{artist} - {song}')
+    destination = MILKDROP_LYRICS / (stem.encode('utf-16-le')[:192]
+                                      .decode('utf-16-le', errors='ignore') + '.lrc')
+    try:
+        if destination.exists():
+            return
+        sidecar = app.raw_lyric_sidecar_for_audio(Path(audio_path), None, None, False, True)
+        if sidecar is not None:
+            contents = sidecar.read_bytes()
+        else:
+            lines = []
+            for start, _, text in app.load_lyrics(Path(audio_path)):
+                phrase = ' '.join(text.split())
+                if phrase:
+                    minutes, remainder = divmod(max(0, round(start * 100)), 6000)
+                    seconds, hundredths = divmod(remainder, 100)
+                    lines.append(f'[{minutes:02d}:{seconds:02d}.{hundredths:02d}]{phrase}')
+            if not lines:
+                return
+            contents = ('\n'.join(lines) + '\n').encode('utf-8')
+        MILKDROP_LYRICS.mkdir(exist_ok=True)
+        with destination.open('xb') as output:
+            output.write(contents)
+    except OSError:
+        # Missing lyrics or a cache write failure must not interrupt playback.
+        return
+
+
 def presentation(state,options):
     track=state.get('track') or {};tags=state.get('metadata') or state.get('tags') or {}
     if not isinstance(tags,dict): tags={}
@@ -153,6 +192,12 @@ class Bridge:
         c.is_next_enabled=options['previous_next'];c.is_previous_enabled=options['previous_next']
         c.playback_status=statuses.PAUSED if paused else statuses.PLAYING
         signature=(value['title'],value['artist'],value['album'],options['source'],options['artwork'],options['brightness'],getattr(self.runtime,'current_artwork_revision',0))
+        track = state.get('track') or {}
+        cache_key = (track.get('path'), value['artist'], value['title'])
+        if cache_key != getattr(self, 'milkdrop_cache_key', None):
+            app=self.runtime.app
+            export_milkdrop_lyrics(app, track, value['artist'], value['title'])
+            self.milkdrop_cache_key = cache_key
         if signature!=getattr(self,'signature',None):
             updater=c.display_updater;updater.type=types.MUSIC
             updater.music_properties.title=value['title'];updater.music_properties.artist=value['artist'];updater.music_properties.album_title=value['album']

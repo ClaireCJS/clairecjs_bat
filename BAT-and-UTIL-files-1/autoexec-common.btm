@@ -116,11 +116,6 @@ rem Minimize annoying programs...
 
 
 
-REM Common programs to start before we do our backups:
-        call chrome
-        call opera
-
-
 
 
 
@@ -136,6 +131,11 @@ rem Map drives
 
 
 
+
+
+REM Common programs to start before we do our backups:
+        call chrome
+        call opera
 
 
 

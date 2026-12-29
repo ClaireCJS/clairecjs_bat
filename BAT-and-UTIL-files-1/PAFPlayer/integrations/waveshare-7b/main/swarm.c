@@ -2,6 +2,7 @@
 #include "swarm_election.h"
 #include "swarm_update.h"
 #include "board.h"
+#include "text_shadow.h"
 
 #include <stdatomic.h>
 #include <stdio.h>
@@ -10,6 +11,9 @@
 #include "esp_heap_caps.h"
 #include "esp_http_server.h"
 #include "esp_mac.h"
+#include "esp_app_desc.h"
+#include "esp_system.h"
+#include "esp_wifi.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/idf_additions.h"
@@ -333,6 +337,78 @@ static void election_worker(void *context)
     }
 }
 
+
+static void reboot_worker(void *unused)
+{
+    vTaskDelay(pdMS_TO_TICKS(700));
+    esp_restart();
+}
+
+static esp_err_t device_info(httpd_req_t *request)
+{
+    char response[600], leader[INET_ADDRSTRLEN] = "";
+    display_scanout_stats_t scanout;
+    display_board_scanout_stats(&scanout);
+    unsigned shadow_hits, shadow_misses, shadow_bytes;
+    text_shadow_stats(&shadow_hits, &shadow_misses, &shadow_bytes);
+    wifi_ap_record_t ap = {.rssi = -127};
+    esp_wifi_sta_get_ap_info(&ap);
+    uint32_t address = swarm_remote_leader();
+    if (address) inet_ntop(AF_INET, &address, leader, sizeof(leader));
+    snprintf(response, sizeof(response),
+        "{\"id\":\"%012llx\",\"version\":\"%s\",\"leader\":%s,\"upstream\":\"%s\",\"uptime_ms\":%llu,\"rssi\":%d,\"internal_free\":%u,\"internal_largest\":%u,\"psram_free\":%u,\"rgb_frames\":%u,\"rgb_underruns\":%u,\"rgb_max_frame_us\":%u,\"shadow_hits\":%u,\"shadow_misses\":%u,\"shadow_bytes\":%u,\"rgb_first_underrun_ms\":%u,\"rgb_last_eof\":%u,\"rgb_expected_eof\":%u}",
+        (unsigned long long)self_id, esp_app_get_description()->version,
+        swarm_is_leader() ? "true" : "false", leader,
+        (unsigned long long)(esp_timer_get_time() / 1000), ap.rssi,
+        (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+        (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+        (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM), (unsigned)scanout.frames,
+        (unsigned)scanout.underruns, (unsigned)scanout.max_frame_us,
+        shadow_hits, shadow_misses, shadow_bytes,
+        (unsigned)scanout.first_underrun_ms, (unsigned)scanout.last_eof, (unsigned)scanout.expected_eof);
+    httpd_resp_set_type(request, "application/json");
+    return httpd_resp_sendstr(request, response);
+}
+
+static esp_err_t device_control(httpd_req_t *request)
+{
+    struct sockaddr_storage peer;
+    socklen_t size = sizeof(peer);
+    uint32_t source = 0;
+    if (getpeername(httpd_req_to_sockfd(request), (struct sockaddr *)&peer, &size) == 0) {
+        if (peer.ss_family == AF_INET) source = ((struct sockaddr_in *)&peer)->sin_addr.s_addr;
+        else if (peer.ss_family == AF_INET6) {
+            const struct sockaddr_in6 *v6 = (const struct sockaddr_in6 *)&peer;
+            if (IN6_IS_ADDR_V4MAPPED(&v6->sin6_addr)) memcpy(&source, &v6->sin6_addr.s6_addr[12], sizeof(source));
+        }
+    }
+    if (!source || source != group_id || httpd_req_get_hdr_value_len(request, "Origin")) {
+        return httpd_resp_send_err(request, HTTPD_403_FORBIDDEN, "Use the configured PAFPlayer fleet interface");
+    }
+    httpd_resp_set_type(request, "application/json");
+    if (!strcmp(request->uri, "/manage/reboot")) {
+        if (xTaskCreateWithCaps(reboot_worker, "fleet_reboot", 2048, NULL, 2, NULL,
+                MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS)
+            return httpd_resp_send_err(request, HTTPD_500_INTERNAL_SERVER_ERROR, "Busy");
+        return httpd_resp_sendstr(request, "{\"accepted\":true}");
+    }
+    if (strcmp(request->uri, "/manage/update") || request->content_len != 64)
+        return httpd_resp_send_err(request, HTTPD_400_BAD_REQUEST, "Expected a release SHA-256 digest");
+    char digest[65];
+    unsigned received = 0;
+    while (received < 64) {
+        int count = httpd_req_recv(request, digest + received, 64 - received);
+        if (count <= 0) return ESP_FAIL;
+        received += count;
+    }
+    digest[64] = 0;
+    if (!swarm_update_from(digest, group_id, 36662)) {
+        httpd_resp_set_status(request, "409 Conflict");
+        return httpd_resp_sendstr(request, "{\"accepted\":false,\"error\":\"Invalid digest or update already running\"}");
+    }
+    return httpd_resp_sendstr(request, "{\"accepted\":true}");
+}
+
 esp_err_t swarm_start(uint32_t group)
 {
     uint8_t mac[6];
@@ -352,8 +428,9 @@ esp_err_t swarm_start(uint32_t group)
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.server_port = HTTP_PORT;
     config.max_open_sockets = 5;
+    config.max_uri_handlers = 10;
     config.lru_purge_enable = true;
-    config.send_wait_timeout = 2;
+    config.send_wait_timeout = 15;
     config.uri_match_fn = httpd_uri_match_wildcard;
     result = httpd_start(&server, &config);
     if (result == ESP_OK) {
@@ -367,6 +444,14 @@ esp_err_t swarm_start(uint32_t group)
         if (result == ESP_OK) {
             const httpd_uri_t snapshot = {.uri = "/screen", .method = HTTP_GET, .handler = peer_snapshot};
             result = httpd_register_uri_handler(server, &snapshot);
+        }
+        if (result == ESP_OK) {
+            const httpd_uri_t info = {.uri = "/device", .method = HTTP_GET, .handler = device_info};
+            result = httpd_register_uri_handler(server, &info);
+        }
+        if (result == ESP_OK) {
+            const httpd_uri_t manage = {.uri = "/manage/*", .method = HTTP_POST, .handler = device_control};
+            result = httpd_register_uri_handler(server, &manage);
         }
         if (result == ESP_OK && xTaskCreateWithCaps(election_worker, "paf_swarm", 4096,
                 id, 3, NULL, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) == pdPASS) return ESP_OK;

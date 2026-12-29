@@ -1,5 +1,9 @@
 # AcidWarp 2030 changelog
 
+## 1.16.0
+
+Improves the HDR highlight shoulder so saturated colors keep their gradation near the display ceiling. Verified seven GPU color ramps, live 600/1500/3000-nit output and 4K fullscreen at 120 FPS. Adds a pinned DOS and older Windows SDL comparison for classic mode. [Release notes](../releases/AcidWarp2030_v1.16.0_notes.md).
+
 ## 1.15.0
 
 Adds a checked Settings → Start with Windows option to the tray and surface menus. It is off by default, uses a per-user Windows Run entry, and launches with existing saved mode and fullscreen defaults. The toggle gives immediate on-screen feedback. [Release notes](../releases/AcidWarp2030_v1.15.0_notes.md).

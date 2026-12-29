@@ -1043,3 +1043,18 @@ Waveshare firmware v1.0.23 displays a local AM/PM clock using the PC time suppli
 When the Waveshare requests its display feed, PAFPlayer can show a screenshot of the foreground YouTube browser window about every five seconds. Chrome, Edge, Firefox, Brave, Vivaldi and Opera are recognized on Windows. The window title must identify a YouTube page. The capture includes visible browser controls and page content, so fullscreen video gives the cleanest picture. When the browser loses focus, the last usable picture is retained while the same browser window and title remain open. Fresh screenshots resume when that window returns to the foreground. Background tabs are not followed. Nearly black captures are discarded, and a waiting screen appears until a usable image is available. This title-based detection can also match a YouTube page that is not playing a video.
 
 VLC's local video feed takes precedence. When the foreground window no longer qualifies, the display returns to PAFPlayer music artwork. Screen capture requires Pillow and a Windows desktop session. Screenshots are sent to the Waveshare over the existing PAFPlayer web connection. Avoid displaying sensitive information in the browser while using this feature.
+
+
+### Waveshare fleet controls (V833)
+
+In web configuration, open **Waveshare Frame Integration → Manage screens** on the player PC. Each discovered screen has **Reboot** and **Force code update** buttons. Confirm the selected screen action. Firmware v1.0.36 or later is required. Current-song, next-song and last-touched leadership continue independently. Management runs on port 36662; keep the chosen app-only image in `integrations/waveshare-7b/releases`. An older player can keep playing while the standalone service described in [V833 release notes](../releases/PAFPlayer_v833_waveshare_fleet_controls.md) runs alongside it.
+
+
+### MilkDrop local lyrics (V834)
+
+When Windows media publishing is enabled, PAFPlayer copies a matching local LRC sidecar into the MilkDrop lyrics cache before publishing the track. It preserves existing cache files. Use the Song only Windows media title format for clean lyrics lookup.
+
+
+### MilkDrop SRT and embedded lyrics (V835)
+
+MilkDrop uses an existing .lrc first. Otherwise PAFPlayer exports its loaded lyrics, including SRT sidecars and embedded lyrics, as LRC. Plain embedded lyrics use estimated timing. Existing cache entries are preserved.

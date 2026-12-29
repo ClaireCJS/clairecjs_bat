@@ -1,0 +1,266 @@
+[
+  {
+    "visit": 342,
+    "cue": 118.43,
+    "delay_ms": 17,
+    "preparation_ms": 0.9,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 120.31,
+    "delay_ms": 20,
+    "preparation_ms": 1.1,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 122.19,
+    "delay_ms": 1,
+    "preparation_ms": 1.0,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 123.99,
+    "delay_ms": 11,
+    "preparation_ms": 1.3,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 125.83,
+    "delay_ms": 31,
+    "preparation_ms": 0.8,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 127.65,
+    "delay_ms": 5,
+    "preparation_ms": 1.3,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 130.13,
+    "delay_ms": 7,
+    "preparation_ms": 0.8,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 131.79,
+    "delay_ms": 26,
+    "preparation_ms": 1.3,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 134.31,
+    "delay_ms": 15,
+    "preparation_ms": 1.0,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 136.43,
+    "delay_ms": 30,
+    "preparation_ms": 1.1,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 138.09,
+    "delay_ms": 21,
+    "preparation_ms": 0.7,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 140.13,
+    "delay_ms": 0,
+    "preparation_ms": 0.7,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 142.01,
+    "delay_ms": 11,
+    "preparation_ms": 1.0,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 144.41,
+    "delay_ms": 11,
+    "preparation_ms": 1.6,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 146.71,
+    "delay_ms": 22,
+    "preparation_ms": 0.7,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 147.85,
+    "delay_ms": 7,
+    "preparation_ms": 1.2,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 149.21,
+    "delay_ms": 24,
+    "preparation_ms": 0.6,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 151.73,
+    "delay_ms": 18,
+    "preparation_ms": 0.7,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 154.61,
+    "delay_ms": 27,
+    "preparation_ms": 0.6,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 156.59,
+    "delay_ms": 12,
+    "preparation_ms": 0.8,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 157.73,
+    "delay_ms": 23,
+    "preparation_ms": 0.6,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 160.51,
+    "delay_ms": 29,
+    "preparation_ms": 0.7,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 162.57,
+    "delay_ms": 15,
+    "preparation_ms": 0.6,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 164.99,
+    "delay_ms": 11,
+    "preparation_ms": 0.8,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 167.45,
+    "delay_ms": 9,
+    "preparation_ms": 0.8,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 169.61,
+    "delay_ms": 17,
+    "preparation_ms": 1.2,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 171.13,
+    "delay_ms": 2,
+    "preparation_ms": 0.6,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 173.17,
+    "delay_ms": 22,
+    "preparation_ms": 0.7,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 175.25,
+    "delay_ms": 18,
+    "preparation_ms": 0.7,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 177.01,
+    "delay_ms": 28,
+    "preparation_ms": 1.1,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 179.11,
+    "delay_ms": 6,
+    "preparation_ms": 0.9,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 180.75,
+    "delay_ms": 9,
+    "preparation_ms": 1.3,
+    "cached": 1,
+    "prelayout": 1
+  },
+  {
+    "visit": 342,
+    "cue": 182.47,
+    "delay_ms": 22,
+    "preparation_ms": 0.7,
+    "cached": 1,
+    "prelayout": 1
+  }
+]

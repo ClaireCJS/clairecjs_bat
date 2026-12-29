@@ -17,8 +17,23 @@ The preserved [older Windows SDL implementation](../archive/sdl-baseline) is a f
 
 The eight upstream palette IDs are four base families plus four lightning variants. `W_PAL` is grayscale, and `W_HALF_PAL` is grayscale with half the entries black. `RGBW_PAL` uses red, green, blue, and white sections. Thus some one- or two-color-looking scenes are intrinsic to the selected palette, rather than a failure of HDR tone mapping. The new highlight shoulder does not recolor these palettes. Version 1.13.0 adds an opt-in experimental vivid tint for these grayscale families in modern modes. It leaves 1990s mode and the original half of split comparison intact. A paused grayscale capture in [test reports](../tests/reports/vivid-gray-1.13.0.txt) verifies the difference and the 1990s invariant; visual judgment is still needed.
 
-## Reuse and remaining gap
+## Fixed comparison against DOS and older Windows SDL
 
-Keep using Boris' pattern and palette source; it supplies the recognizable visuals. Lively and MilkDrop3 are useful design references for wallpaper behavior and controls. The native DirectX HDR and synchronized multi-monitor path remains the differentiating work. No external code was copied as part of this survey.
+The older SDL 1 reference is the executable and source in the deprecated Windows SDL folder named in the original project brief. The archived SDL 2 executable is the newer build used as a development baseline. The pinned comparison compiled each older generator from its preserved source and ran it beside the current integer generator at 320×200. The harness fixes the seed, palette, roll directions and elapsed time. It uses the same Windows C runtime for the DOS-derived and Windows paths. The DOS harness replaces the VGA hardware write with a stub. [Reproduction script](../tests/classic_fixture.py) · [Fixture metrics](../tests/reports/classic-hdr-2026-12-10/classic-fixture.txt)
 
-A photographic side-by-side comparison of a fixed pattern and palette against the older SDL executable is still useful. The two programs do not expose a shared pattern/seed command in their normal UI, so the source-level comparison above is more controlled than two unrelated screenshots. If a visual fixture is added later, pin pattern ID, random seed, palette state, elapsed palette ticks, aspect handling, and monitor color mode before judging proportions and color.
+| Comparison | DOS 4.10 source | Older Windows SDL 1 | AcidWarp 2030 classic |
+| --- | --- | --- | --- |
+| Pattern center and color input | (160, 100), 256 | (159, 99), 255 | (160, 100), 256 |
+| Palette clock at default speed | 18.2065 Hz | Nominal 33.333 Hz, plus time spent processing each loop | 18.2065 Hz |
+| Controlled black fade from the RGBW palette | 62 ticks, about 3.41 s for the fade out | 62 ticks, about 1.86 s for the fade out | 1.5 s out and 1.5 s in by default, with configurable timing |
+| Relevant controls | Original keyboard and interrupt-driven palette updates | P pauses, N skips, L locks, Up/Down change speed, click toggles fullscreen | Pause/Break pauses, N/Space advance, L holds, Left/Right change speed, Alt+Enter toggles fullscreen |
+
+For sampled pattern IDs 0, 5, 12, 22 and 39, the classic generator matched the DOS-derived indices exactly. The older SDL images have recognizable proportions but match 13.81–29.43% of current indices at the same coordinates. Its one-pixel offset, color range and geometry expressions differ in the source. All four sampled initial 6-bit palette tables matched across the three generators. The 320×200 fixtures use square screenshot pixels. In the native fullscreen view these pixels scale to fill the output aspect ratio. [Pinned patterns](../tests/reports/classic-hdr-2026-12-10/classic-patterns.png)
+
+The cadence comparison contains 18 steps at one second for DOS and native versus 33 for the older port. The timing test also reached the same palette and interpolation phase at 30, 60, 120 and 144 presentation fps. The fade comparison shows the controlled fade to black on the older paths. The DOS program can also choose a white fade, and the old SDL N control can interrupt its fade. [Cadence animation](../tests/reports/classic-hdr-2026-12-10/classic-cadence.gif) · [Fade snapshots](../tests/reports/classic-hdr-2026-12-10/classic-fades.png)
+
+A separate live run of the original SDL 1 executable confirmed moving frames, a stable paused frame after P, and a changed frame after resume and N. The original binary selects its own pattern and palette at startup. The fixture above pins them at the source level for an exact comparison. [Live SDL captures](../tests/reports/classic-hdr-2026-12-10/older-sdl-live.png) · [Live test results](../tests/reports/classic-hdr-2026-12-10/older-sdl-live.txt)
+
+To reproduce the fixture, run `python -B tests\classic_fixture.py <empty-report-directory>` from the project root with i686 MinGW GCC on PATH and NumPy and Pillow available in Python. Create the report directory first. The script locates the DOS source in `archive/dos-4.10` and the older SDL source by the Windows path from the original brief.
+
+Keep the DOS palette cadence and current integer geometry for classic mode. The older SDL port remains useful for comparing controls and proportions, and the native renderer can preserve the DOS cadence as presentation gets smoother.

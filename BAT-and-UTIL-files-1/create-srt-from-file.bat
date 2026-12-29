@@ -247,7 +247,7 @@ REM values set from parameters:
         setdos /x0
         set ELRC_FILE=%SONGDIR%%SONGBASE%.elrc
         set  LRC_FILE=%SONGDIR%%SONGBASE%.lrc
-        unset /q CSFF_SKIP_IF_DONE CSFF_COMPLETED_SIDECAR CSFF_LAUNCH_LOCK_VERIFIED
+        unset /q CSFF_SKIP_IF_DONE CSFF_COMPLETED_SIDECAR CSFF_LAUNCH_LOCK_VERIFIED CSFF_AUDIO_JOB_LOCK_PATH
         set  SRT_FILE=%SONGDIR%%SONGBASE%.srt
         set  TXT_FILE=%SONGDIR%%SONGBASE%.txt
         set  JSN_FILE=%SONGDIR%%SONGBASE%.json
@@ -382,13 +382,6 @@ rem Process command line parameters:
                 goto /i process_for_mode_variants
         endiff    
         if "1" == "%CLEANUP%" (goto /i just_do_the_cleanup)
-
-        set CSFF_SKIP_IF_DONE=1
-        powershell.exe -NoProfile -File "%BAT%\transcription-job-claim.ps1" filter "%@UNQUOTE[%INPUT_FILE%]" %_PID
-        if "%_?" != "0" goto /i The_Very_END
-        if "%FORCE_REGEN%" == "1" .or. "%PROMPT_ANALYSIS_ONLY%" == "1" .or. "%SRT_QUICK_LRC%" == "1" set CSFF_SKIP_IF_DONE=0
-        gosub check_for_completed_karaoke
-        if defined CSFF_COMPLETED_SIDECAR goto /i csff_skip_completed
 
         if exist *collected_chunks*.wav (*del /q *collected_chunks*.wav)
         if exist     *vad_original*.srt (*del /q     *vad_original*.srt)
@@ -713,6 +706,16 @@ rem GOATGOATGOAT not sure which approach to use:
         call validate-file-extension "%INPUT_FILE%" %FILEMASK_VOCAL% 
         rem  validate-file-extension "%INPUT_FILE%" %TRANSCRIBER_VALID_EXTENSIONS%
         rem  for %%TmpExt in (%TRANSCRIBER_VALID_EXTENSIONS%) echo Checking to see if "%INPUT_FILE%" extension of %@EXT["%INPUT_FILE%"] is "%tmpExt"
+
+        rem Filter only after INPUT_FILE is set and validated; the claim helper
+        rem reads this variable directly so it cannot receive a shifted argument.
+        set CSFF_SKIP_IF_DONE=1
+        gosub csff_audio_job_filter
+        if "%CSFF_CLAIM_RESULT%" == "skip" goto /i The_Very_END
+        if "%CSFF_CLAIM_RESULT%" != "eligible" goto /i The_Very_END
+        if "%FORCE_REGEN%" == "1" .or. "%PROMPT_ANALYSIS_ONLY%" == "1" .or. "%SRT_QUICK_LRC%" == "1" set CSFF_SKIP_IF_DONE=0
+        gosub check_for_completed_karaoke
+        if defined CSFF_COMPLETED_SIDECAR goto /i csff_skip_completed
 
 
 REM If our input file is lyricless and we’ve approved its lyriclessness, then we’ve decided to transcribe without a lyrics file
@@ -1505,8 +1508,12 @@ rem Edit the AI prompt first?
 
 
 REM Updated Concurrency Check: wait on lock file
-        powershell.exe -NoProfile -File "%BAT%\transcription-job-claim.ps1" claim "%@UNQUOTE[%INPUT_FILE%]" %_PID
-        if "%_?" != "0" goto /i just_do_the_cleanup
+        gosub csff_audio_job_claim
+        if "%CSFF_CLAIM_RESULT%" == "error" call error "Could not create or inspect the per-audio queue lock for %INPUT_FILE%"
+        if "%CSFF_CLAIM_RESULT%" != "claimed" goto /i just_do_the_cleanup
+        rem A previous tab may have completed this while we were collecting lyrics or waiting.
+        gosub check_for_completed_karaoke
+        if defined CSFF_COMPLETED_SIDECAR goto /i csff_skip_completed
         on break goto :csff_onbreak
         :concurrency_checks
         :lockfile_again
@@ -2894,6 +2901,111 @@ goto /i skip_subroutines
                 on break cancel
         return                                     
 
+        :csff_audio_job_filter
+                set CSFF_CLAIM_RESULT=error
+                if not defined INPUT_FILE return
+                set CSFF_AUDIO_JOB_FILTER_PATH=%@FULL["%INPUT_FILE%"]
+                set CSFF_AUDIO_JOB_FILTER_PATH=%@UPPER["%CSFF_AUDIO_JOB_FILTER_PATH%"]
+                if "%@REGEX["[\\\[\(]CHIPTUNES?[\\\]\)]","%CSFF_AUDIO_JOB_FILTER_PATH%"]" == "1" goto /i csff_audio_job_filter_chiptune
+                if "%@REGEX["\\CHIPTUNES?\\","%CSFF_AUDIO_JOB_FILTER_PATH%"]" == "1" goto /i csff_audio_job_filter_chiptune
+                set CSFF_CLAIM_RESULT=eligible
+        return
+        :csff_audio_job_filter_chiptune
+                if "%@REGEX["\[HAS VOCALS\]","%CSFF_AUDIO_JOB_FILTER_PATH%"]" == "1" goto /i csff_audio_job_filter_vocal_exception
+                if "%@REGEX["\[WITH VOCALS\]","%CSFF_AUDIO_JOB_FILTER_PATH%"]" == "1" goto /i csff_audio_job_filter_vocal_exception
+                set CSFF_CLAIM_RESULT=skip
+                echo Skipping chiptune without a vocals marker: %CSFF_AUDIO_JOB_FILTER_PATH%
+        return
+        :csff_audio_job_filter_vocal_exception
+                set CSFF_CLAIM_RESULT=eligible
+        return
+
+        :csff_audio_job_claim
+                set CSFF_CLAIM_RESULT=error
+                if not defined INPUT_FILE return
+                if not isfile "%@UNQUOTE[%INPUT_FILE%]" return
+                set CSFF_AUDIO_JOB_NORMALIZED_PATH=%@FULL["%INPUT_FILE%"]
+                set CSFF_AUDIO_JOB_NORMALIZED_PATH=%@UPPER["%CSFF_AUDIO_JOB_NORMALIZED_PATH%"]
+                set CSFF_AUDIO_JOB_KEY=%@SHA256[s8,"%CSFF_AUDIO_JOB_NORMALIZED_PATH%"]
+                set CSFF_AUDIO_JOB_ROOT=%TEMP%\ClaireTranscriptionQueue
+                set CSFF_AUDIO_JOB_LOCK_PATH=%CSFF_AUDIO_JOB_ROOT%\%CSFF_AUDIO_JOB_KEY%.lock
+                if not isdir "%CSFF_AUDIO_JOB_ROOT%" md "%CSFF_AUDIO_JOB_ROOT%" >nul 2>nul
+                set CSFF_AUDIO_JOB_SAVED_LOCK_DEFINED=0
+                if defined TRANSCRIBER_LOCK_FILE set CSFF_AUDIO_JOB_SAVED_LOCK_DEFINED=1
+                set CSFF_AUDIO_JOB_SAVED_TRANSCRIBER_LOCK_FILE=%TRANSCRIBER_LOCK_FILE%
+                set TRANSCRIBER_LOCK_FILE=%CSFF_AUDIO_JOB_LOCK_PATH%
+                if exist "%TRANSCRIBER_LOCK_FILE%" goto /i csff_audio_job_claim_check_existing
+                goto /i csff_audio_job_claim_create
+
+        :csff_audio_job_claim_check_existing
+                gosub lockfile_read_lockfile_values
+                set CSFF_AUDIO_JOB_OWNER_PID=%lockfile_pid%
+                set CSFF_AUDIO_JOB_OWNER_START=%@STRIPANSI[%@LINE["%TRANSCRIBER_LOCK_FILE%",3]]
+                set CSFF_AUDIO_JOB_OWNER_COMMAND=%@PIDCOMMAND[%CSFF_AUDIO_JOB_OWNER_PID%]
+                set CSFF_AUDIO_JOB_OWNER_START_NOW=%@PROCESSTIME[%CSFF_AUDIO_JOB_OWNER_PID%,0]
+                if "%CSFF_AUDIO_JOB_OWNER_PID%" == "%_PID%" if "%CSFF_AUDIO_JOB_OWNER_START%" == "%_TCCSTART%" goto /i csff_audio_job_claim_owned
+                if "%CSFF_AUDIO_JOB_OWNER_COMMAND%" == "" goto /i csff_audio_job_claim_stale
+                if "%CSFF_AUDIO_JOB_OWNER_START%" == "" goto /i csff_audio_job_claim_busy
+                if "%CSFF_AUDIO_JOB_OWNER_START_NOW%" == "%CSFF_AUDIO_JOB_OWNER_START%" goto /i csff_audio_job_claim_busy
+
+        :csff_audio_job_claim_stale
+                set CSFF_AUDIO_JOB_STALE_PID=%CSFF_AUDIO_JOB_OWNER_PID%
+                set CSFF_AUDIO_JOB_STALE_START=%CSFF_AUDIO_JOB_OWNER_START%
+                delay /m 100
+                if not exist "%TRANSCRIBER_LOCK_FILE%" goto /i csff_audio_job_claim_create
+                gosub lockfile_read_lockfile_values
+                set CSFF_AUDIO_JOB_OWNER_START=%@STRIPANSI[%@LINE["%TRANSCRIBER_LOCK_FILE%",3]]
+                if "%lockfile_pid%" != "%CSFF_AUDIO_JOB_STALE_PID%" goto /i csff_audio_job_claim_check_existing
+                if "%CSFF_AUDIO_JOB_OWNER_START%" != "%CSFF_AUDIO_JOB_STALE_START%" goto /i csff_audio_job_claim_check_existing
+                attrib -r "%TRANSCRIBER_LOCK_FILE%" >nul 2>nul
+                *del /r /q "%TRANSCRIBER_LOCK_FILE%" >nul 2>nul
+                if exist "%TRANSCRIBER_LOCK_FILE%" goto /i csff_audio_job_claim_error
+
+        :csff_audio_job_claim_create
+                set CSFF_CREATING_AUDIO_JOB_CLAIM=1
+                gosub lockfile_create_transcriber_lock_file
+                unset /q CSFF_CREATING_AUDIO_JOB_CLAIM
+                if not exist "%TRANSCRIBER_LOCK_FILE%" goto /i csff_audio_job_claim_error
+                gosub lockfile_read_lockfile_values
+                set CSFF_AUDIO_JOB_OWNER_START=%@STRIPANSI[%@LINE["%TRANSCRIBER_LOCK_FILE%",3]]
+                if "%lockfile_pid%" == "%_PID%" if "%CSFF_AUDIO_JOB_OWNER_START%" == "%_TCCSTART%" goto /i csff_audio_job_claim_owned
+                goto /i csff_audio_job_claim_busy
+
+        :csff_audio_job_claim_owned
+                set CSFF_CLAIM_RESULT=claimed
+                set CSFF_AUDIO_JOB_LOCK_PATH=%TRANSCRIBER_LOCK_FILE%
+                goto /i csff_audio_job_claim_restore
+        :csff_audio_job_claim_busy
+                set CSFF_CLAIM_RESULT=busy
+                echo Already queued/transcribing in another tab: %CSFF_AUDIO_JOB_NORMALIZED_PATH%
+                goto /i csff_audio_job_claim_restore
+        :csff_audio_job_claim_error
+                set CSFF_CLAIM_RESULT=error
+        :csff_audio_job_claim_restore
+                if "%CSFF_AUDIO_JOB_SAVED_LOCK_DEFINED%" == "1" set TRANSCRIBER_LOCK_FILE=%CSFF_AUDIO_JOB_SAVED_TRANSCRIBER_LOCK_FILE%
+                if "%CSFF_AUDIO_JOB_SAVED_LOCK_DEFINED%" != "1" unset /q TRANSCRIBER_LOCK_FILE
+                unset /q CSFF_AUDIO_JOB_SAVED_LOCK_DEFINED CSFF_AUDIO_JOB_SAVED_TRANSCRIBER_LOCK_FILE
+        return
+
+        :csff_audio_job_release
+                if not defined CSFF_AUDIO_JOB_LOCK_PATH return
+                set CSFF_AUDIO_JOB_SAVED_LOCK_DEFINED=0
+                if defined TRANSCRIBER_LOCK_FILE set CSFF_AUDIO_JOB_SAVED_LOCK_DEFINED=1
+                set CSFF_AUDIO_JOB_SAVED_TRANSCRIBER_LOCK_FILE=%TRANSCRIBER_LOCK_FILE%
+                set TRANSCRIBER_LOCK_FILE=%CSFF_AUDIO_JOB_LOCK_PATH%
+                if not exist "%TRANSCRIBER_LOCK_FILE%" goto /i csff_audio_job_release_done
+                gosub lockfile_read_lockfile_values
+                set CSFF_AUDIO_JOB_OWNER_START=%@STRIPANSI[%@LINE["%TRANSCRIBER_LOCK_FILE%",3]]
+                if "%lockfile_pid%" != "%_PID%" goto /i csff_audio_job_release_done
+                if "%CSFF_AUDIO_JOB_OWNER_START%" != "%_TCCSTART%" goto /i csff_audio_job_release_done
+                attrib -r "%TRANSCRIBER_LOCK_FILE%" >nul 2>nul
+                *del /r /q "%TRANSCRIBER_LOCK_FILE%" >nul 2>nul
+        :csff_audio_job_release_done
+                if "%CSFF_AUDIO_JOB_SAVED_LOCK_DEFINED%" == "1" set TRANSCRIBER_LOCK_FILE=%CSFF_AUDIO_JOB_SAVED_TRANSCRIBER_LOCK_FILE%
+                if "%CSFF_AUDIO_JOB_SAVED_LOCK_DEFINED%" != "1" unset /q TRANSCRIBER_LOCK_FILE
+                unset /q CSFF_AUDIO_JOB_SAVED_LOCK_DEFINED CSFF_AUDIO_JOB_SAVED_TRANSCRIBER_LOCK_FILE CSFF_AUDIO_JOB_LOCK_PATH
+        return
+
         rem if not defined  AUDIO_FILE_LOCK_FILE set  AUDIO_FILE_LOCK_FILE=%@UNQUOTE[%@path["%INPUTFILE%"]].lock
         :lockfile_set_transcriber_lock_file_variables [opt]
                 if not defined TRANSCRIBER_LOCK_FILE set TRANSCRIBER_LOCK_FILE=%@UNQUOTE[%@path[%search%]%@NAME[%TRANSCRIBER_TO_USE%]].lock
@@ -2920,9 +3032,11 @@ goto /i skip_subroutines
                                 delay /m %@RANDOM[1000,5000]
                                 iff exist "%TRANSCRIBER_LOCK_FILE%" return 666
                                 echo %ansi_color_important_less%%STAR2% Creating lock file: %faint_on%“%italics_on%%@UNQUOTE["%TRANSCRIBER_LOCK_FILE%"]%italics_off%” [time=%_datetime]%faint_off%%ansi_color_normal%
-                                echo %ansi_color_green%%star2% Process %ansi_color_orange%%[_PID]%ansi_color_green% is transcribing: %ansi_color_cyan%“%ansi_color_pink%%SONGFILE%%ansi_color_cyan%”%ansi_color_green%%ansi_erase_to_end_of_line%>"%TRANSCRIBER_LOCK_FILE%"
+                                if "%CSFF_CREATING_AUDIO_JOB_CLAIM%" == "1" (echo %ansi_color_green%%star2% Process %ansi_color_orange%%[_PID]%ansi_color_green% is queued for transcription: %ansi_color_cyan%“%ansi_color_pink%%SONGFILE%%ansi_color_cyan%”%ansi_color_green%%ansi_erase_to_end_of_line%>"%TRANSCRIBER_LOCK_FILE%")
+                                if "%CSFF_CREATING_AUDIO_JOB_CLAIM%" != "1" (echo %ansi_color_green%%star2% Process %ansi_color_orange%%[_PID]%ansi_color_green% is transcribing: %ansi_color_cyan%“%ansi_color_pink%%SONGFILE%%ansi_color_cyan%”%ansi_color_green%%ansi_erase_to_end_of_line%>"%TRANSCRIBER_LOCK_FILE%")
                                 echo %ansi_color_green%                 %star2% beginning at %ansi_color_purple%%[_time]%ansi_color_green% on date %ansi_color_purple%%_date%>>"%TRANSCRIBER_LOCK_FILE%"
                                 echo %ansi_color_green%                 %star2% in folder “%_CWP”>>"%TRANSCRIBER_LOCK_FILE%"
+                                echo %_TCCSTART%>>"%TRANSCRIBER_LOCK_FILE%"
                                 attrib +r "%TRANSCRIBER_LOCK_FILE%"   >&nul
                         endiff
         return
@@ -3336,7 +3450,7 @@ rem ━━━━━━━━━━━━━━━━━━━━━━━━━�
 :csff_onbreak
 :nothing_generated
 :just_do_the_cleanup
-        powershell.exe -NoProfile -File "%BAT%\transcription-job-claim.ps1" release "%@UNQUOTE[%INPUT_FILE%]" %_PID
+        if defined CSFF_AUDIO_JOB_LOCK_PATH gosub csff_audio_job_release
 :aborted_because_lrc_already_exists
         rem Unlock the status bar: [moved from after to before “stop the timer” on 20260318]
                 setdos /x0
@@ -3360,7 +3474,7 @@ rem ━━━━━━━━━━━━━━━━━━━━━━━━━�
                 endiff
 
 :The_Very_END
-        if defined INPUT_FILE powershell.exe -NoProfile -File "%BAT%\transcription-job-claim.ps1" release "%@UNQUOTE[%INPUT_FILE%]" %_PID
+        if defined CSFF_AUDIO_JOB_LOCK_PATH gosub csff_audio_job_release
 :EOF
         rem Reset cursor/test color/size with ANSI:
                 setdos /x0
@@ -3391,7 +3505,7 @@ rem ━━━━━━━━━━━━━━━━━━━━━━━━━�
                 if "" != "%OVERRIDE_LANGUAGE%"       (call warning "%ITALICS_ON%％OVERRIDE_LANGUAGE％%ZZZ%%italics_off% is still set (value=“%OVERRIDE_LANGUAGE%”)"      big %+ sleep 3)
 
 :Unset_Variables
-        unset /q CSFF_SKIP_IF_DONE CSFF_COMPLETED_SIDECAR CSFF_LAUNCH_LOCK_VERIFIED
+        unset /q CSFF_SKIP_IF_DONE CSFF_COMPLETED_SIDECAR CSFF_LAUNCH_LOCK_VERIFIED CSFF_AUDIO_JOB_LOCK_PATH
         rem The big list of vars to unset:
                 unset /q failure_ads_result PROMPT_CONSIDERATION_TIME PROMPT_EDIT_CONSIDERATION_TIME JUST_APPROVED_LYRICLESSNESS goto_forcing_ai_generation LYRICS_SHOULD_BE_CONSIDERED_ACCEPTIBLE ABANDONED_SEARCH LYRICLESSNESS_STATUS AUTO_LYRIC_APPROVAL        ALREADY_HAND_EDITED FORCE_AI_ENCODE_FROM_LYRIC_GET JUST_RENAMED_TO_INSTRUMENTAL  goto_end abort_karaoke_kreation MAYBE_SRT* karaoke_status audio_file input_file postprocessed_lyrics LAUNCHING_AI_DISPLAYED WAITING_ON_LOCKFILE_ROW WAITING_ON_LOCKFILE_COL WAITING_FOR_COMPL_ROW WAITING_FOR_COMPL_COL  ALREADY_ASKED_TO_DELETE_LOCKEFILE SONG_PROBED_VIA_CALL_FROM_CREATE_SRT LOCKFILE_NOT_FOR_THIS_PROCESS_MENTIONED JUST_CONVERTED_SRT_TO_TEXT JUST_CONVERTED_LRC_TO_TEXT LYRICS_ACCEPTABLE OKAY_THAT_WE_HAVE_SRT_ALREADY UNFORTUNATELY_WE_COULD_NOT_CREATE_SAID JUST_RENAMED PROBED_OR_REFUSED_ALREADY_709 
                 rem DEBUG: call debug "CREATE_SRT_PARENT_BAT2=“%CREATE_SRT_PARENT_BAT%”"  silent

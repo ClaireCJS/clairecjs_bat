@@ -273,3 +273,4 @@ winget install mIRC.mIRC
 winget install Insecure.Nmap
 winget install Graphviz.Graphviz
 winget install Synthesia.Synthesia
+winget install Anthropic.ClaudeCode

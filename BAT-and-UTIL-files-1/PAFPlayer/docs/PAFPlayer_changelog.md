@@ -1,5 +1,17 @@
 # PAFPlayer changelog
 
+## V835 - December 28, 2026
+
+- MilkDrop uses an existing .lrc first. Otherwise PAFPlayer exports its loaded lyrics, including SRT sidecars and embedded lyrics, as LRC. Plain embedded lyrics use estimated timing. Existing cache entries are preserved.
+
+## V834 - December 27, 2026
+
+- When Windows media publishing is enabled, PAFPlayer copies a matching local LRC sidecar into the MilkDrop lyrics cache before publishing the track. It preserves existing cache files. Use the Song only Windows media title format for clean lyrics lookup.
+
+## V833 - December 27, 2026
+
+- Add per-screen reboot and forced app update controls, automatic fleet discovery and a companion service that preserves ongoing playback. [Release notes](../releases/PAFPlayer_v833_waveshare_fleet_controls.md).
+
 ## V832 - December 21, 2026
 
 - Align the SRT preview regression test with the player’s exact-path refresh behavior. [Release notes](../releases/PAFPlayer_v832_srt_editor_refresh_test_alignment.md).

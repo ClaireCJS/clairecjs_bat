@@ -1,11 +1,24 @@
 #include "player.h"
+#include "song_cache.h"
+#include <stdatomic.h>
+
+static atomic_int presented_visit;
+void player_display_presented(int visit) { atomic_store(&presented_visit, visit); }
+bool player_display_is_presented(int visit) { return visit != 0 && atomic_load(&presented_visit) == visit; }
 
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "cJSON.h"
+#include "esp_heap_caps.h"
+
+static void *status_json_alloc(size_t size)
+{
+    return heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+}
 
 static const char *string_value(const cJSON *value)
 {
@@ -104,6 +117,14 @@ static void read_track(const cJSON *root, player_frame_t *out)
 
 bool player_parse_status(const char *json, double transit_seconds, double server_time, player_frame_t *out)
 {
+    // Only the playback worker parses JSON. Keep whole-song JSON nodes out of
+    // the internal DMA/Wi-Fi heap, including small cJSON allocations.
+    static bool json_hooks_ready;
+    if (!json_hooks_ready) {
+        cJSON_Hooks hooks = {.malloc_fn = status_json_alloc, .free_fn = free};
+        cJSON_InitHooks(&hooks);
+        json_hooks_ready = true;
+    }
     cJSON *root = cJSON_ParseWithOpts(json, NULL, true);
     const cJSON *playing = cJSON_GetObjectItemCaseSensitive(root, "playing");
     const cJSON *paused = cJSON_GetObjectItemCaseSensitive(root, "paused");
@@ -136,8 +157,11 @@ bool player_parse_status(const char *json, double transit_seconds, double server
     out->speed = cJSON_IsTrue(playing) && !cJSON_IsTrue(paused)
         ? fmax(0.0, get_number(root, "speed", 1.0)) : 0.0;
     const double clock = get_number(root, "lyric_clock_epoch", server_time);
+    out->source_epoch = clock;
+    out->source_position = get_number(root, "lyric_position_seconds",
+        get_number(root, "position_seconds", 0.0)) + get_number(root, "karaoke_offset_seconds", 0.0);
     const double sample_age = server_time > 0.0 && clock > 0.0
-        ? fmin(2.0, fmax(0.0, server_time - clock)) : 0.0;
+        ? fmin(120.0, fmax(0.0, server_time - clock)) : 0.0; // A cached sample can be older than two seconds.
     const double advance = out->speed * (sample_age + fmin(0.25, fmax(0.0, transit_seconds)));
     const double media_clock = get_number(root, "position_seconds",
         get_number(root, "lyric_position_seconds", 0.0));
@@ -147,6 +171,7 @@ bool player_parse_status(const char *json, double transit_seconds, double server
         + get_number(root, "karaoke_offset_seconds", 0.0) + advance);
 
     const cJSON *timeline = cJSON_GetObjectItemCaseSensitive(root, "lyric_timeline");
+    song_cache_store(out->track_visit, timeline);
     if (cJSON_IsArray(timeline) && cJSON_GetArraySize(timeline)) {
         out->timed_text = true;
         const cJSON *cue;
@@ -181,6 +206,7 @@ bool player_parse_status(const char *json, double transit_seconds, double server
 double player_advance_lyrics(player_frame_t *frame, double elapsed)
 {
     const double position = frame->position + frame->speed * fmax(0.0, elapsed);
+    if (frame->state == TRACK_ACTIVE && song_cache_at(frame->track_visit, position, frame)) return position;
     while (frame->future_index < frame->future_count &&
            frame->future_time[frame->future_index] <= position) {
         const unsigned index = frame->future_index++;

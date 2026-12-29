@@ -1,5 +1,6 @@
 #include "network.h"
 #include "player.h"
+#include "player_clock.h"
 #include "swarm.h"
 
 #include <stdio.h>
@@ -151,7 +152,7 @@ static bool get_response(const char *path, response_t *response)
         .user_data = response,
         .timeout_ms = peer ? 1800 : response->limit == ART_LIMIT ? 8000 : response->limit == PREFETCH_LIMIT ? 1000 : 4500,
         .disable_auto_redirect = true,
-        .buffer_size = 4096,
+        .buffer_size = 1024,
     };
     esp_http_client_handle_t client = esp_http_client_init(&config);
     if (!client) return false;
@@ -172,6 +173,7 @@ static bool get_response(const char *path, response_t *response)
 
 static bool poll_player(player_frame_t *frame)
 {
+    static player_clock_t clock;
     const int previous_generation = frame->art_generation;
     const int previous_visit = frame->track_visit;
     response_t response = {.limit = STATUS_LIMIT};
@@ -182,6 +184,7 @@ static bool poll_player(player_frame_t *frame)
         (after - before) / 2000000.0, response.server_time, frame);
     if (valid) {
         frame->received_us = after;
+        player_clock_update(&clock, frame);
         frame->local_clock_plus_one = response.local_clock_plus_one;
         if (!upstream_peer) {
             if (frame->state != TRACK_ACTIVE || frame->art_generation != previous_generation ||
@@ -230,8 +233,8 @@ static void publish_art(album_art_t *art)
 {
     if (xQueueSend(art_queue, art, 0) == pdTRUE) return;
     album_art_t discarded;
-    if (xQueueReceive(art_queue, &discarded, 0) == pdTRUE) free(discarded.pixels);
-    if (xQueueSend(art_queue, art, 0) != pdTRUE) free(art->pixels);
+    if (xQueueReceive(art_queue, &discarded, 0) == pdTRUE) album_art_release(discarded.pixels);
+    if (xQueueSend(art_queue, art, 0) != pdTRUE) album_art_release(art->pixels);
 }
 
 static void prefetch_next_cover(album_art_t *cached, uint32_t *cached_key)
@@ -243,7 +246,7 @@ static void prefetch_next_cover(album_art_t *cached, uint32_t *cached_key)
         const uint32_t key = (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8)
             | ((uint32_t)bytes[2] << 16) | ((uint32_t)bytes[3] << 24);
         if (key && key != *cached_key) {
-            free(cached->pixels);
+            album_art_release(cached->pixels);
             *cached = (album_art_t){.prefetched = true};
             *cached_key = 0;
             if (album_art_decode(bytes + 4, response.size - 4, cached)) *cached_key = key;
@@ -290,7 +293,7 @@ static bool read_art(player_frame_t *frame, unsigned rotation, bool *canvas_avai
         return true;
     }
     free(response.data);
-    free(art.pixels);
+    album_art_release(art.pixels);
     return false;
 }
 
@@ -348,7 +351,7 @@ static void player_worker(void *context)
             frame->retry_count = misses;
             xQueueOverwrite(frame_queue, frame);
             generation = track_visit = -1;
-            free(cached.pixels);
+            album_art_release(cached.pixels);
             cached = (album_art_t){0};
             cached_key = 0;
             next_prefetch = 0;
@@ -400,9 +403,15 @@ static void player_worker(void *context)
             cached_key = 0;
             next_prefetch = esp_timer_get_time() + 3000000;
         } else if (cached.pixels && frame->movie) {
-            free(cached.pixels);
+            album_art_release(cached.pixels);
             cached = (album_art_t){0};
             cached_key = 0;
+        }
+        // Finish cold text/glyph rendering before concurrent JPEG decode and
+        // PSRAM image copies compete with RGB bounce-buffer refills.
+        if (frame->state == TRACK_ACTIVE && !player_display_is_presented(frame->track_visit)) {
+            vTaskDelay(pdMS_TO_TICKS(POLL_MS));
+            continue;
         }
         if (frame->reverse_emoji && !player_emoji_atlas() && esp_timer_get_time() >= next_emoji_attempt) {
             enum { ATLAS_BYTES = FRAME_EMOJI_SIZE * FRAME_EMOJI_SIZE * 4 * FRAME_EMOJI_COUNT };
@@ -422,6 +431,14 @@ static void player_worker(void *context)
             if ((changed || (canvas_available && frame->art_count > 1 && frame->speed > 0
                             && now >= next_art_rotation)) && now >= retry_art_us) {
                 if (changed) rotation = 0;
+                // Two reserved image buffers prevent fragmentation. Prioritize
+                // replacing the visible cover over retaining a decoded next one;
+                // the encoded next payload remains shared and can be decoded again.
+                if (cached.pixels) {
+                    album_art_release(cached.pixels);
+                    cached = (album_art_t){0}; cached_key = 0;
+                    next_prefetch = esp_timer_get_time() + 1000000;
+                }
                 if (read_art(frame, rotation++, &canvas_available)) {
                     generation = frame->art_generation;
                     track_visit = frame->track_visit;

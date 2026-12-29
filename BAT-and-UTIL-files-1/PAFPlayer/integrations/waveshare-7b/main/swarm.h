@@ -14,6 +14,7 @@ void swarm_publish(const char *path, const void *data, size_t size,
 void swarm_clear_art(void);
 bool swarm_is_leader(void);
 void swarm_update_request(const char *digest);
+bool swarm_update_from(const char *digest, uint32_t host, unsigned port);
 void swarm_apply_requested_update(void);
 void swarm_confirm_boot(void);
 void swarm_arm_snapshot(void);

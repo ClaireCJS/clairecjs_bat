@@ -18,6 +18,7 @@ typedef struct {
     unsigned retry_count;
     int64_t received_us;
     double position;
+    double source_position, source_epoch;
     double media_position, duration;
     double speed;
     bool reverse_emoji, movie, timed_text;
@@ -51,4 +52,8 @@ const char *player_lyric_preview(const player_frame_t *frame, double position);
 const char *player_caption(const player_frame_t *frame, double position);
 double player_media_fraction(const player_frame_t *frame, double elapsed);
 size_t player_highlight_bytes(const player_frame_t *frame, double elapsed);
+void player_display_presented(int visit);
+bool player_display_is_presented(int visit);
+bool album_art_buffers_init(void);
+void album_art_release(uint8_t *pixels);
 bool album_art_decode(const uint8_t *data, size_t size, album_art_t *art);

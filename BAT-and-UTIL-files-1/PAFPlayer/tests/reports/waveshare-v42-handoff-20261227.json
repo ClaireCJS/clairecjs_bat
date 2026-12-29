@@ -1,0 +1,38 @@
+{
+  "version": "1.0.42",
+  "app_sha256": "82c9f64a43f42fd4c2f7f9444c1e8d3775805dab008d481b0e106da19552323d",
+  "settings_unchanged": true,
+  "settings_sha256": "121a4f42415cde33fdd4814a4ff763aae277c416275c8211f6a3e13d78c20ced",
+  "device": {
+    "id": "288485aeaa8c",
+    "version": "1.0.42",
+    "leader": true,
+    "upstream": "",
+    "uptime_ms": 297997,
+    "rssi": -53,
+    "internal_free": 8855,
+    "internal_largest": 4096,
+    "psram_free": 1552680,
+    "rgb_frames": 9753,
+    "rgb_underruns": 1,
+    "rgb_max_frame_us": 31218,
+    "shadow_hits": 283,
+    "shadow_misses": 5,
+    "shadow_bytes": 476186
+  },
+  "player": {
+    "version": "V832",
+    "playing": true,
+    "paused": false
+  },
+  "fleet_release": "1.0.42",
+  "screenshot": "waveshare-v42-live-20261227.png",
+  "measured_cues": 83,
+  "maximum_cue_delay_ms": 30,
+  "maximum_cue_preparation_ms": 4.4,
+  "live_measured_cues": 33,
+  "live_maximum_delay_ms": 31,
+  "live_maximum_preparation_ms": 1.6,
+  "live_new_underruns": 0,
+  "physical_scanout_confirmed": false
+}

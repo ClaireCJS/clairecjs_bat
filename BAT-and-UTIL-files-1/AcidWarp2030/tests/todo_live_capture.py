@@ -17,7 +17,9 @@ CAPTURE, REPORT = map(lambda value: Path(value).resolve(), sys.argv[1:])
 SCRATCH = REPORT.with_name(REPORT.name + "-captures")
 SCRATCH = ROOT / "build" / SCRATCH.name
 SCRATCH.mkdir()
-TEST_EXE = SCRATCH / "AcidWarp2030.exe"
+RUN = ROOT / "tests" / "runs" / SCRATCH.name
+RUN.mkdir(parents=True)
+TEST_EXE = RUN / "AcidWarp2030.exe"
 shutil.copyfile(ROOT / "AcidWarp2030.exe", TEST_EXE)
 TEST_EXE.with_suffix(".ini").write_text(
     "[Warp]\nCenterX=.5\nCenterY=.5\nScale=1\n"

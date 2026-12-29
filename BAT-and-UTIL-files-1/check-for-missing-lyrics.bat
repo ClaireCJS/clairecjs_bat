@@ -215,7 +215,8 @@ rem Go through each audio file, seeing if it lacks approved lyrics:
                 if "%@FILES[%filemask_vocal%]" !=  "" set LIMIT=%@EVAL[%@FILES[%filemask_vocal%] * 2]  %+ rem doubling it out of pure superstition
         else    
                 set LIMIT=%most_songs_from_playlist_to_process_at_a_time%
-                randomize-file.pl  <"%Filelist_to_Check_for_Missing_Lyrics_in%" >%tmpfile2%
+                rem Filter chiptune entries before the per-file checks, then shuffle the temporary list. The caller's playlist is untouched.
+                randomize-file.pl --exclude-chiptunes <"%Filelist_to_Check_for_Missing_Lyrics_in%" >%tmpfile2%
                 set ENTITY_TO_USE=@"%tmpfile2%"
         endiff
         
@@ -415,10 +416,15 @@ rem —————————————————————————�
                                         set namey=%@FULL[%@UNQUOTE[%CFML_AudioFile%]]
                                         if "" == "%namey%" set namey=NULL
                                         set namey_upper=%@UPPER[%namey%]
+                                        if "%@EXT[%namey_upper%]" == "MID" .or. "%@EXT[%namey_upper%]" == "MIDI" return
                                         iff "1" == "%@RegEx[[\(\[]instrumental[\)\]],%namey%]" then
                                              return                                
                                         endiff
-                                        iff "1" == "%@RegEx[[\(\[\\]chiptunes?[\)\]\\],%namey%]" then
+                                        iff "1" == "%@REGEX[[\(\[]INSTRUMENTALS[\)\]],%namey_upper%]" then
+                                             return
+                                        endiff
+                                        rem Use the normalized full path and match the folder as a complete component.
+                                        iff "1" == "%@REGEX[\\CHIPTUNES\\,"%namey_upper%"]" then
                                              echo %ansi_color_yellow%%@CHAR[10060]%@CHAR[0] songfile is chiptune: %zzzzzzzz%%faint_on%%@UNQUOTE[%CFML_AudioFile%]%faint_off%``                        
                                              return                                
                                         endiff

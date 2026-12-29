@@ -6,6 +6,7 @@
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
 #include "esp_check.h"
+#include "esp_heap_caps.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_panel_rgb.h"
 #include "esp_lcd_touch_gt911.h"
@@ -13,6 +14,7 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/idf_additions.h"
 #include "freertos/task.h"
 #include "lvgl.h"
 
@@ -24,6 +26,52 @@ static const lv_draw_buf_t *last_scanout;
 static lv_display_t *display_handle;
 static esp_lcd_panel_handle_t panel_handle;
 static atomic_uint flush_count;
+static atomic_bool resync_requested;
+static atomic_uint rgb_frames, rgb_underruns, rgb_max_frame_us, rgb_last_frame_us;
+static atomic_uint first_underrun_ms, last_eof, expected_eof;
+
+// Optional driver probe, called in IRAM at VSYNC before underrun recovery.
+void IRAM_ATTR paf_rgb_frame_probe(unsigned completed, unsigned expected)
+{
+    const uint32_t now = (uint32_t)esp_timer_get_time();
+    const uint32_t previous = atomic_exchange_explicit(&rgb_last_frame_us, now, memory_order_relaxed);
+    atomic_fetch_add_explicit(&rgb_frames, 1, memory_order_relaxed);
+    if (completed < expected) {
+        atomic_fetch_add_explicit(&rgb_underruns, 1, memory_order_relaxed);
+        if (!atomic_load_explicit(&first_underrun_ms, memory_order_relaxed))
+            atomic_store_explicit(&first_underrun_ms, now / 1000, memory_order_relaxed);
+        atomic_store_explicit(&last_eof, completed, memory_order_relaxed);
+        atomic_store_explicit(&expected_eof, expected, memory_order_relaxed);
+    }
+    const unsigned period = now - previous;
+    if (previous && period > atomic_load_explicit(&rgb_max_frame_us, memory_order_relaxed))
+        atomic_store_explicit(&rgb_max_frame_us, period, memory_order_relaxed);
+}
+
+void display_board_scanout_stats(display_scanout_stats_t *stats)
+{
+    stats->frames = atomic_load(&rgb_frames);
+    stats->underruns = atomic_load(&rgb_underruns);
+    stats->max_frame_us = atomic_load(&rgb_max_frame_us);
+    stats->last_frame_us = atomic_load(&rgb_last_frame_us);
+    stats->first_underrun_ms = atomic_load(&first_underrun_ms);
+    stats->last_eof = atomic_load(&last_eof);
+    stats->expected_eof = atomic_load(&expected_eof);
+}
+
+void display_board_full_speed(void)
+{
+    static bool full_speed;
+    if (!full_speed && esp_lcd_rgb_panel_set_pclk(panel_handle, 30000000) == ESP_OK) {
+        full_speed = true;
+        ESP_LOGI(TAG, "Cold-cache startup complete; scanout 30 MHz");
+    }
+}
+
+void display_board_resync(void)
+{
+    atomic_store(&resync_requested, true);
+}
 
 static void note_touch(lv_event_t *event)
 {
@@ -138,7 +186,7 @@ static esp_err_t prepare_touch(i2c_master_bus_handle_t bus, esp_lcd_touch_handle
     return esp_lcd_touch_new_i2c_gt911(io, &config, touch);
 }
 
-esp_err_t display_board_start(bool upside_down)
+static esp_err_t start_board_on_render_core(bool upside_down)
 {
     i2c_master_bus_handle_t bus;
     i2c_master_bus_config_t bus_config = {
@@ -164,14 +212,14 @@ esp_err_t display_board_start(bool upside_down)
     const esp_lcd_rgb_panel_config_t panel_config = {
         .clk_src = LCD_CLK_SRC_DEFAULT,
         .timings = {
-            // Leave scanout headroom while Wi-Fi and LVGL access PSRAM.
-            .pclk_hz = 24000000,
+            // Vendor timing: the 45-line sync gives DMA recovery its VBlank window.
+            .pclk_hz = 12000000, // Cold caches get refill margin until first content is ready.
             .h_res = SCREEN_WIDTH,
             .v_res = SCREEN_HEIGHT,
             .hsync_pulse_width = 162,
             .hsync_back_porch = 152,
             .hsync_front_porch = 48,
-            .vsync_pulse_width = 10,
+            .vsync_pulse_width = 45,
             .vsync_back_porch = 13,
             .vsync_front_porch = 3,
             .flags.pclk_active_neg = true,
@@ -198,6 +246,7 @@ esp_err_t display_board_start(bool upside_down)
     esp_lv_adapter_config_t adapter = ESP_LV_ADAPTER_DEFAULT_CONFIG();
     adapter.task_stack_size = 12 * 1024;
     adapter.task_core_id = 1;
+    adapter.task_max_delay_ms = 1;
     ESP_RETURN_ON_ERROR(esp_lv_adapter_init(&adapter), TAG, "display task");
     esp_lv_adapter_display_config_t display_config = ESP_LV_ADAPTER_DISPLAY_RGB_DEFAULT_CONFIG(
         panel, NULL, SCREEN_WIDTH, SCREEN_HEIGHT, rotation);
@@ -215,6 +264,30 @@ esp_err_t display_board_start(bool upside_down)
     return esp_lv_adapter_start();
 }
 
+typedef struct {
+    bool upside_down;
+    TaskHandle_t caller;
+    esp_err_t result;
+} board_start_t;
+
+static void board_start_worker(void *argument)
+{
+    board_start_t *start = argument;
+    start->result = start_board_on_render_core(start->upside_down);
+    xTaskNotifyGive(start->caller);
+    vTaskDeleteWithCaps(NULL);
+}
+
+esp_err_t display_board_start(bool upside_down)
+{
+    // Allocate the RGB ISR on the render core without moving Wi-Fi initialization.
+    board_start_t start = {.upside_down = upside_down, .caller = xTaskGetCurrentTaskHandle()};
+    if (xTaskCreatePinnedToCoreWithCaps(board_start_worker, "panel_init", 12288, &start,
+            3, NULL, 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) return ESP_ERR_NO_MEM;
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    return start.result;
+}
+
 esp_err_t display_board_enable_backlight(void)
 {
     // The 7B controller's backlight duty is inverted. 0 means full brightness.
@@ -228,10 +301,23 @@ static void recover_display(void *context)
     unsigned previous = atomic_load_explicit(&flush_count, memory_order_relaxed);
     unsigned missed_checks = 0;
     unsigned control_errors = 0;
+    unsigned reported_underruns = 0;
     bool backlight_verified = false;
     bool rendered_since_boot = previous != 0;
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(CHECK_MS));
+        display_scanout_stats_t stats;
+        display_board_scanout_stats(&stats);
+        if (stats.underruns != reported_underruns) {
+            ESP_LOGW(TAG, "RGB refill missed: count=%u first_ms=%u EOF=%u/%u",
+                (unsigned)stats.underruns, (unsigned)stats.first_underrun_ms,
+                (unsigned)stats.last_eof, (unsigned)stats.expected_eof);
+            reported_underruns = stats.underruns;
+        }
+        if (atomic_exchange(&resync_requested, false)) {
+            const esp_err_t result = esp_lcd_rgb_panel_restart(panel_handle);
+            ESP_LOGW(TAG, "Requested scanout resynchronization: %s", esp_err_to_name(result));
+        }
         // Avoid changing the controller while the backlight is already correct.
         const esp_err_t light = verify_backlight();
         if (light != ESP_OK) {
@@ -285,7 +371,8 @@ static void recover_display(void *context)
 
 void display_board_start_recovery(void)
 {
-    if (xTaskCreate(recover_display, "paf_panel", 3072, NULL, 2, NULL) != pdPASS) {
+    if (xTaskCreateWithCaps(recover_display, "paf_panel", 3072, NULL, 2, NULL,
+            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
         ESP_LOGW(TAG, "Could not start display recovery task");
     }
 }
