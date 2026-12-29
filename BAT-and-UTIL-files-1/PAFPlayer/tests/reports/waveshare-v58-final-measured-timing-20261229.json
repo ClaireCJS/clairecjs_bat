@@ -1,0 +1,1488 @@
+{
+  "presented": [
+    {
+      "cue": 13.0,
+      "raw_delta_ms": -38.2,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 161.8,
+      "render_ms": 151.4
+    },
+    {
+      "cue": 14.3,
+      "raw_delta_ms": -19.1,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 180.9,
+      "render_ms": 151.5
+    },
+    {
+      "cue": 15.6,
+      "raw_delta_ms": -4.3,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 195.7,
+      "render_ms": 182.7
+    },
+    {
+      "cue": 16.9,
+      "raw_delta_ms": 8.3,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 208.3,
+      "render_ms": 181.8
+    },
+    {
+      "cue": 18.2,
+      "raw_delta_ms": -4.7,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 195.3,
+      "render_ms": 182.4
+    },
+    {
+      "cue": 20.8,
+      "raw_delta_ms": -45.5,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 154.5,
+      "render_ms": 149.6
+    },
+    {
+      "cue": 22.1,
+      "raw_delta_ms": -1.8,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 198.2,
+      "render_ms": 182.3
+    },
+    {
+      "cue": 23.4,
+      "raw_delta_ms": -40.9,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 159.1,
+      "render_ms": 151.5
+    },
+    {
+      "cue": 24.7,
+      "raw_delta_ms": -42.1,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 157.9,
+      "render_ms": 151.5
+    },
+    {
+      "cue": 26.0,
+      "raw_delta_ms": 6.1,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 206.1,
+      "render_ms": 182.2
+    },
+    {
+      "cue": 27.3,
+      "raw_delta_ms": -6.5,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 193.5,
+      "render_ms": 181.8
+    },
+    {
+      "cue": 28.6,
+      "raw_delta_ms": -0.0,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 200.0,
+      "render_ms": 181.9
+    },
+    {
+      "cue": 31.2,
+      "raw_delta_ms": -51.5,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 148.5,
+      "render_ms": 147.6
+    },
+    {
+      "cue": 32.5,
+      "raw_delta_ms": -3.1,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 196.9,
+      "render_ms": 182.7
+    },
+    {
+      "cue": 33.8,
+      "raw_delta_ms": -48.5,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 151.5,
+      "render_ms": 151.4
+    },
+    {
+      "cue": 35.1,
+      "raw_delta_ms": -33.4,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 166.6,
+      "render_ms": 151.1
+    },
+    {
+      "cue": 36.4,
+      "raw_delta_ms": 4.8,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 204.8,
+      "render_ms": 182.2
+    },
+    {
+      "cue": 37.7,
+      "raw_delta_ms": -15.3,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 184.7,
+      "render_ms": 181.8
+    },
+    {
+      "cue": 39.0,
+      "raw_delta_ms": 44.8,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 244.8,
+      "render_ms": 212.4
+    },
+    {
+      "cue": 56.3,
+      "raw_delta_ms": -34.8,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 165.2,
+      "render_ms": 163.4
+    },
+    {
+      "cue": 57.6,
+      "raw_delta_ms": -0.9,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 199.1,
+      "render_ms": 181.7
+    },
+    {
+      "cue": 58.9,
+      "raw_delta_ms": -19.6,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 180.4,
+      "render_ms": 151.3
+    },
+    {
+      "cue": 60.2,
+      "raw_delta_ms": -46.8,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 153.2,
+      "render_ms": 151.8
+    },
+    {
+      "cue": 61.5,
+      "raw_delta_ms": -6.7,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 193.3,
+      "render_ms": 182.6
+    },
+    {
+      "cue": 62.8,
+      "raw_delta_ms": 5.0,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 205.0,
+      "render_ms": 181.7
+    },
+    {
+      "cue": 64.1,
+      "raw_delta_ms": -10.4,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 189.6,
+      "render_ms": 182.3
+    },
+    {
+      "cue": 66.7,
+      "raw_delta_ms": -37.5,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 162.5,
+      "render_ms": 159.5
+    },
+    {
+      "cue": 68.0,
+      "raw_delta_ms": 1.4,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 201.4,
+      "render_ms": 182.2
+    },
+    {
+      "cue": 69.3,
+      "raw_delta_ms": -35.6,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 164.4,
+      "render_ms": 151.3
+    },
+    {
+      "cue": 70.6,
+      "raw_delta_ms": -18.1,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 181.9,
+      "render_ms": 151.5
+    },
+    {
+      "cue": 71.9,
+      "raw_delta_ms": 0.6,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 200.6,
+      "render_ms": 182.6
+    },
+    {
+      "cue": 73.2,
+      "raw_delta_ms": 5.5,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 205.5,
+      "render_ms": 181.7
+    },
+    {
+      "cue": 74.5,
+      "raw_delta_ms": 6.2,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 206.2,
+      "render_ms": 181.8
+    },
+    {
+      "cue": 77.1,
+      "raw_delta_ms": -55.1,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 144.9,
+      "render_ms": 142.5
+    },
+    {
+      "cue": 78.4,
+      "raw_delta_ms": -13.5,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 186.5,
+      "render_ms": 182.2
+    },
+    {
+      "cue": 79.7,
+      "raw_delta_ms": -47.1,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 152.9,
+      "render_ms": 151.3
+    },
+    {
+      "cue": 81.0,
+      "raw_delta_ms": -26.7,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 173.3,
+      "render_ms": 151.8
+    },
+    {
+      "cue": 82.3,
+      "raw_delta_ms": 108.5,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 308.5,
+      "render_ms": 304.7
+    },
+    {
+      "cue": 83.6,
+      "raw_delta_ms": -6.4,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 193.6,
+      "render_ms": 181.7
+    },
+    {
+      "cue": 84.9,
+      "raw_delta_ms": -2.9,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 197.1,
+      "render_ms": 181.8
+    },
+    {
+      "cue": 87.5,
+      "raw_delta_ms": -51.4,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 148.6,
+      "render_ms": 146.1
+    },
+    {
+      "cue": 88.8,
+      "raw_delta_ms": 2.1,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 202.1,
+      "render_ms": 181.7
+    },
+    {
+      "cue": 90.1,
+      "raw_delta_ms": -19.9,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 180.1,
+      "render_ms": 151.3
+    },
+    {
+      "cue": 91.4,
+      "raw_delta_ms": -20.4,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 179.6,
+      "render_ms": 151.5
+    },
+    {
+      "cue": 92.7,
+      "raw_delta_ms": -2.9,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 197.1,
+      "render_ms": 182.6
+    },
+    {
+      "cue": 94.0,
+      "raw_delta_ms": -14.6,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 185.4,
+      "render_ms": 181.8
+    },
+    {
+      "cue": 95.3,
+      "raw_delta_ms": 37.0,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 237.0,
+      "render_ms": 212.9
+    },
+    {
+      "cue": 112.6,
+      "raw_delta_ms": -24.5,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 175.5,
+      "render_ms": 174.9
+    },
+    {
+      "cue": 113.9,
+      "raw_delta_ms": -6.2,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 193.8,
+      "render_ms": 182.1
+    },
+    {
+      "cue": 115.2,
+      "raw_delta_ms": -37.3,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 162.7,
+      "render_ms": 151.7
+    },
+    {
+      "cue": 116.5,
+      "raw_delta_ms": -48.1,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 151.9,
+      "render_ms": 151.3
+    },
+    {
+      "cue": 117.8,
+      "raw_delta_ms": 8.2,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 208.2,
+      "render_ms": 182.0
+    },
+    {
+      "cue": 119.1,
+      "raw_delta_ms": 10.9,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 210.9,
+      "render_ms": 182.1
+    },
+    {
+      "cue": 120.4,
+      "raw_delta_ms": 24.3,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 224.3,
+      "render_ms": 212.5
+    },
+    {
+      "cue": 123.0,
+      "raw_delta_ms": -42.2,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 157.8,
+      "render_ms": 157.0
+    },
+    {
+      "cue": 124.3,
+      "raw_delta_ms": 5.3,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 205.3,
+      "render_ms": 182.7
+    },
+    {
+      "cue": 125.6,
+      "raw_delta_ms": -18.4,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 181.6,
+      "render_ms": 151.3
+    },
+    {
+      "cue": 126.9,
+      "raw_delta_ms": -27.2,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 172.8,
+      "render_ms": 151.7
+    },
+    {
+      "cue": 128.2,
+      "raw_delta_ms": -10.5,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 189.5,
+      "render_ms": 182.0
+    },
+    {
+      "cue": 129.5,
+      "raw_delta_ms": -8.8,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 191.2,
+      "render_ms": 182.1
+    },
+    {
+      "cue": 130.8,
+      "raw_delta_ms": 5.7,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 205.7,
+      "render_ms": 182.3
+    },
+    {
+      "cue": 133.4,
+      "raw_delta_ms": -33.7,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 166.3,
+      "render_ms": 165.5
+    },
+    {
+      "cue": 134.7,
+      "raw_delta_ms": 12.3,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 212.3,
+      "render_ms": 182.2
+    },
+    {
+      "cue": 136.0,
+      "raw_delta_ms": -39.1,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 160.9,
+      "render_ms": 151.2
+    },
+    {
+      "cue": 137.3,
+      "raw_delta_ms": -24.7,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 175.3,
+      "render_ms": 151.4
+    },
+    {
+      "cue": 138.6,
+      "raw_delta_ms": -6.6,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 193.4,
+      "render_ms": 182.5
+    },
+    {
+      "cue": 139.9,
+      "raw_delta_ms": 14.4,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 214.4,
+      "render_ms": 181.6
+    },
+    {
+      "cue": 141.2,
+      "raw_delta_ms": -3.8,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 196.2,
+      "render_ms": 182.2
+    },
+    {
+      "cue": 143.8,
+      "raw_delta_ms": -41.8,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 158.2,
+      "render_ms": 153.5
+    },
+    {
+      "cue": 145.1,
+      "raw_delta_ms": -1.5,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 198.5,
+      "render_ms": 182.1
+    },
+    {
+      "cue": 146.4,
+      "raw_delta_ms": -43.1,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 156.9,
+      "render_ms": 151.2
+    },
+    {
+      "cue": 147.7,
+      "raw_delta_ms": -30.7,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 169.3,
+      "render_ms": 151.4
+    },
+    {
+      "cue": 149.0,
+      "raw_delta_ms": 7.2,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 207.2,
+      "render_ms": 182.1
+    },
+    {
+      "cue": 150.3,
+      "raw_delta_ms": -12.3,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 187.7,
+      "render_ms": 181.7
+    },
+    {
+      "cue": 151.6,
+      "raw_delta_ms": 27.9,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 227.9,
+      "render_ms": 212.4
+    },
+    {
+      "cue": 168.9,
+      "raw_delta_ms": -39.2,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 160.8,
+      "render_ms": 156.9
+    },
+    {
+      "cue": 170.2,
+      "raw_delta_ms": -13.8,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 186.2,
+      "render_ms": 182.0
+    },
+    {
+      "cue": 171.5,
+      "raw_delta_ms": -38.1,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 161.9,
+      "render_ms": 151.6
+    },
+    {
+      "cue": 172.8,
+      "raw_delta_ms": -34.8,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 165.2,
+      "render_ms": 151.7
+    },
+    {
+      "cue": 174.1,
+      "raw_delta_ms": -11.3,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 188.7,
+      "render_ms": 181.9
+    },
+    {
+      "cue": 175.4,
+      "raw_delta_ms": 7.4,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 207.4,
+      "render_ms": 182.0
+    },
+    {
+      "cue": 176.7,
+      "raw_delta_ms": -15.7,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 184.3,
+      "render_ms": 182.7
+    },
+    {
+      "cue": 179.3,
+      "raw_delta_ms": -54.7,
+      "advance_ms": 200.0,
+      "intrinsic_ms": 145.3,
+      "render_ms": 140.9
+    }
+  ],
+  "advance_ms": 200.0,
+  "art_renders": 10,
+  "version": "1.0.58",
+  "app_sha256": "f7552156bd2cc5cae71f02b2ba5b4603a3ea43e09de1e75a4ff3966a4e941ffa",
+  "requests": {
+    "/api/status": 420,
+    "/firmware": 1,
+    "/api/art": 11,
+    "/api/waveshare/next-art": 15
+  },
+  "cues": [
+    {
+      "cue": 13.0,
+      "delay_ms": -190,
+      "preparation_ms": 0.4,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 14.3,
+      "delay_ms": -171,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 15.6,
+      "delay_ms": -187,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 16.9,
+      "delay_ms": -174,
+      "preparation_ms": 0.7,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 18.2,
+      "delay_ms": -187,
+      "preparation_ms": 0.6,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 20.8,
+      "delay_ms": -195,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 22.1,
+      "delay_ms": -184,
+      "preparation_ms": 1.0,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 23.4,
+      "delay_ms": -192,
+      "preparation_ms": 0.4,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 24.7,
+      "delay_ms": -194,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 26.0,
+      "delay_ms": -176,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 27.3,
+      "delay_ms": -188,
+      "preparation_ms": 0.7,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 28.6,
+      "delay_ms": -182,
+      "preparation_ms": 0.6,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 31.2,
+      "delay_ms": -199,
+      "preparation_ms": 0.6,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 32.5,
+      "delay_ms": -186,
+      "preparation_ms": 1.0,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 33.8,
+      "delay_ms": -200,
+      "preparation_ms": 0.4,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 35.1,
+      "delay_ms": -184,
+      "preparation_ms": 0.6,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 36.4,
+      "delay_ms": -177,
+      "preparation_ms": 0.6,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 37.7,
+      "delay_ms": -197,
+      "preparation_ms": 0.7,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 39.0,
+      "delay_ms": -168,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 56.3,
+      "delay_ms": -198,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 57.6,
+      "delay_ms": -183,
+      "preparation_ms": 0.8,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 58.9,
+      "delay_ms": -171,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 60.2,
+      "delay_ms": -199,
+      "preparation_ms": 0.7,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 61.5,
+      "delay_ms": -189,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 62.8,
+      "delay_ms": -177,
+      "preparation_ms": 0.7,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 64.1,
+      "delay_ms": -193,
+      "preparation_ms": 0.6,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 66.7,
+      "delay_ms": -197,
+      "preparation_ms": 0.6,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 68.0,
+      "delay_ms": -181,
+      "preparation_ms": 1.4,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 69.3,
+      "delay_ms": -187,
+      "preparation_ms": 0.4,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 70.6,
+      "delay_ms": -170,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 71.9,
+      "delay_ms": -182,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 73.2,
+      "delay_ms": -176,
+      "preparation_ms": 0.7,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 74.5,
+      "delay_ms": -176,
+      "preparation_ms": 0.6,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 77.1,
+      "delay_ms": -198,
+      "preparation_ms": 0.7,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 78.4,
+      "delay_ms": -196,
+      "preparation_ms": 0.8,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 79.7,
+      "delay_ms": -198,
+      "preparation_ms": 0.4,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 81.0,
+      "delay_ms": -178,
+      "preparation_ms": 0.6,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 82.3,
+      "delay_ms": -196,
+      "preparation_ms": 128.4,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 83.6,
+      "delay_ms": -188,
+      "preparation_ms": 0.7,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 84.9,
+      "delay_ms": -185,
+      "preparation_ms": 0.6,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 87.5,
+      "delay_ms": -197,
+      "preparation_ms": 0.7,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 88.8,
+      "delay_ms": -180,
+      "preparation_ms": 0.8,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 90.1,
+      "delay_ms": -171,
+      "preparation_ms": 0.4,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 91.4,
+      "delay_ms": -172,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 92.7,
+      "delay_ms": -185,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 94.0,
+      "delay_ms": -196,
+      "preparation_ms": 0.8,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 95.3,
+      "delay_ms": -176,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 112.6,
+      "delay_ms": -199,
+      "preparation_ms": 1.2,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 113.9,
+      "delay_ms": -188,
+      "preparation_ms": 0.8,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 115.2,
+      "delay_ms": -189,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 116.5,
+      "delay_ms": -199,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 117.8,
+      "delay_ms": -174,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 119.1,
+      "delay_ms": -171,
+      "preparation_ms": 0.7,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 120.4,
+      "delay_ms": -188,
+      "preparation_ms": 0.6,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 123.0,
+      "delay_ms": -199,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 124.3,
+      "delay_ms": -177,
+      "preparation_ms": 1.0,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 125.6,
+      "delay_ms": -170,
+      "preparation_ms": 0.4,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 126.9,
+      "delay_ms": -179,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 128.2,
+      "delay_ms": -193,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 129.5,
+      "delay_ms": -191,
+      "preparation_ms": 0.7,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 130.8,
+      "delay_ms": -177,
+      "preparation_ms": 0.6,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 133.4,
+      "delay_ms": -199,
+      "preparation_ms": 0.7,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 134.7,
+      "delay_ms": -170,
+      "preparation_ms": 1.0,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 136.0,
+      "delay_ms": -190,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 137.3,
+      "delay_ms": -176,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 138.6,
+      "delay_ms": -189,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 139.9,
+      "delay_ms": -167,
+      "preparation_ms": 0.7,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 141.2,
+      "delay_ms": -186,
+      "preparation_ms": 0.6,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 143.8,
+      "delay_ms": -195,
+      "preparation_ms": 0.7,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 145.1,
+      "delay_ms": -184,
+      "preparation_ms": 0.9,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 146.4,
+      "delay_ms": -194,
+      "preparation_ms": 0.4,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 147.7,
+      "delay_ms": -182,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 149.0,
+      "delay_ms": -175,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 150.3,
+      "delay_ms": -194,
+      "preparation_ms": 0.8,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 151.6,
+      "delay_ms": -184,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 168.9,
+      "delay_ms": -196,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 170.2,
+      "delay_ms": -196,
+      "preparation_ms": 0.8,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 171.5,
+      "delay_ms": -190,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 172.8,
+      "delay_ms": -187,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 174.1,
+      "delay_ms": -193,
+      "preparation_ms": 0.5,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 175.4,
+      "delay_ms": -175,
+      "preparation_ms": 0.7,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 176.7,
+      "delay_ms": -198,
+      "preparation_ms": 0.6,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    },
+    {
+      "cue": 179.3,
+      "delay_ms": -196,
+      "preparation_ms": 0.7,
+      "glyphs_ready": 1,
+      "prelayout": 1
+    }
+  ],
+  "scanout": [
+    {
+      "id": "288485aeaa8c",
+      "version": "1.0.58",
+      "leader": false,
+      "upstream": "192.168.87.72",
+      "uptime_ms": 24610,
+      "rssi": -29,
+      "internal_free": 4759,
+      "internal_largest": 3712,
+      "psram_free": 585312,
+      "rgb_frames": 565,
+      "rgb_underruns": 0,
+      "rgb_max_frame_us": 76631,
+      "shadow_hits": 211,
+      "shadow_misses": 6,
+      "shadow_bytes": 175172,
+      "rgb_first_underrun_ms": 0,
+      "rgb_last_eof": 0,
+      "rgb_expected_eof": 0,
+      "boot_count": 2,
+      "boot_reason": "Verified firmware update; restarting into the updated app",
+      "test_seconds": 12.047
+    },
+    {
+      "id": "288485aeaa8c",
+      "version": "1.0.58",
+      "leader": false,
+      "upstream": "192.168.87.72",
+      "uptime_ms": 39834,
+      "rssi": -29,
+      "internal_free": 7535,
+      "internal_largest": 4864,
+      "psram_free": 552076,
+      "rgb_frames": 1063,
+      "rgb_underruns": 0,
+      "rgb_max_frame_us": 76631,
+      "shadow_hits": 378,
+      "shadow_misses": 6,
+      "shadow_bytes": 217756,
+      "rgb_first_underrun_ms": 0,
+      "rgb_last_eof": 0,
+      "rgb_expected_eof": 0,
+      "boot_count": 2,
+      "boot_reason": "Verified firmware update; restarting into the updated app",
+      "test_seconds": 27.297
+    },
+    {
+      "id": "288485aeaa8c",
+      "version": "1.0.58",
+      "leader": false,
+      "upstream": "192.168.87.72",
+      "uptime_ms": 54993,
+      "rssi": -30,
+      "internal_free": 7451,
+      "internal_largest": 4864,
+      "psram_free": 516928,
+      "rgb_frames": 1560,
+      "rgb_underruns": 0,
+      "rgb_max_frame_us": 76631,
+      "shadow_hits": 541,
+      "shadow_misses": 6,
+      "shadow_bytes": 248956,
+      "rgb_first_underrun_ms": 0,
+      "rgb_last_eof": 0,
+      "rgb_expected_eof": 0,
+      "boot_count": 2,
+      "boot_reason": "Verified firmware update; restarting into the updated app",
+      "test_seconds": 42.453
+    },
+    {
+      "id": "288485aeaa8c",
+      "version": "1.0.58",
+      "leader": false,
+      "upstream": "192.168.87.72",
+      "uptime_ms": 70159,
+      "rssi": -26,
+      "internal_free": 4611,
+      "internal_largest": 3584,
+      "psram_free": 558084,
+      "rgb_frames": 2056,
+      "rgb_underruns": 0,
+      "rgb_max_frame_us": 76631,
+      "shadow_hits": 587,
+      "shadow_misses": 6,
+      "shadow_bytes": 198916,
+      "rgb_first_underrun_ms": 0,
+      "rgb_last_eof": 0,
+      "rgb_expected_eof": 0,
+      "boot_count": 2,
+      "boot_reason": "Verified firmware update; restarting into the updated app",
+      "test_seconds": 57.594
+    },
+    {
+      "id": "288485aeaa8c",
+      "version": "1.0.58",
+      "leader": false,
+      "upstream": "192.168.87.72",
+      "uptime_ms": 85429,
+      "rssi": -30,
+      "internal_free": 7475,
+      "internal_largest": 4864,
+      "psram_free": 552080,
+      "rgb_frames": 2556,
+      "rgb_underruns": 0,
+      "rgb_max_frame_us": 76631,
+      "shadow_hits": 750,
+      "shadow_misses": 6,
+      "shadow_bytes": 217756,
+      "rgb_first_underrun_ms": 0,
+      "rgb_last_eof": 0,
+      "rgb_expected_eof": 0,
+      "boot_count": 2,
+      "boot_reason": "Verified firmware update; restarting into the updated app",
+      "test_seconds": 72.875
+    },
+    {
+      "id": "288485aeaa8c",
+      "version": "1.0.58",
+      "leader": false,
+      "upstream": "192.168.87.72",
+      "uptime_ms": 100674,
+      "rssi": -29,
+      "internal_free": 7191,
+      "internal_largest": 4864,
+      "psram_free": 566036,
+      "rgb_frames": 3056,
+      "rgb_underruns": 0,
+      "rgb_max_frame_us": 76631,
+      "shadow_hits": 934,
+      "shadow_misses": 6,
+      "shadow_bytes": 198916,
+      "rgb_first_underrun_ms": 0,
+      "rgb_last_eof": 0,
+      "rgb_expected_eof": 0,
+      "boot_count": 2,
+      "boot_reason": "Verified firmware update; restarting into the updated app",
+      "test_seconds": 88.125
+    },
+    {
+      "id": "288485aeaa8c",
+      "version": "1.0.58",
+      "leader": false,
+      "upstream": "192.168.87.72",
+      "uptime_ms": 115887,
+      "rssi": -30,
+      "internal_free": 7447,
+      "internal_largest": 4864,
+      "psram_free": 517068,
+      "rgb_frames": 3554,
+      "rgb_underruns": 0,
+      "rgb_max_frame_us": 76631,
+      "shadow_hits": 1053,
+      "shadow_misses": 6,
+      "shadow_bytes": 248816,
+      "rgb_first_underrun_ms": 0,
+      "rgb_last_eof": 0,
+      "rgb_expected_eof": 0,
+      "boot_count": 2,
+      "boot_reason": "Verified firmware update; restarting into the updated app",
+      "test_seconds": 103.359
+    },
+    {
+      "id": "288485aeaa8c",
+      "version": "1.0.58",
+      "leader": false,
+      "upstream": "192.168.87.72",
+      "uptime_ms": 131148,
+      "rssi": -31,
+      "internal_free": 7483,
+      "internal_largest": 4864,
+      "psram_free": 552244,
+      "rgb_frames": 4054,
+      "rgb_underruns": 0,
+      "rgb_max_frame_us": 76631,
+      "shadow_hits": 1132,
+      "shadow_misses": 6,
+      "shadow_bytes": 217616,
+      "rgb_first_underrun_ms": 0,
+      "rgb_last_eof": 0,
+      "rgb_expected_eof": 0,
+      "boot_count": 2,
+      "boot_reason": "Verified firmware update; restarting into the updated app",
+      "test_seconds": 118.609
+    },
+    {
+      "id": "288485aeaa8c",
+      "version": "1.0.58",
+      "leader": false,
+      "upstream": "192.168.87.72",
+      "uptime_ms": 146323,
+      "rssi": -30,
+      "internal_free": 4527,
+      "internal_largest": 3456,
+      "psram_free": 551124,
+      "rgb_frames": 4550,
+      "rgb_underruns": 0,
+      "rgb_max_frame_us": 76631,
+      "shadow_hits": 1311,
+      "shadow_misses": 6,
+      "shadow_bytes": 198776,
+      "rgb_first_underrun_ms": 0,
+      "rgb_last_eof": 0,
+      "rgb_expected_eof": 0,
+      "boot_count": 2,
+      "boot_reason": "Verified firmware update; restarting into the updated app",
+      "test_seconds": 133.766
+    },
+    {
+      "id": "288485aeaa8c",
+      "version": "1.0.58",
+      "leader": false,
+      "upstream": "192.168.87.72",
+      "uptime_ms": 161383,
+      "rssi": -29,
+      "internal_free": 7175,
+      "internal_largest": 3712,
+      "psram_free": 574744,
+      "rgb_frames": 5044,
+      "rgb_underruns": 0,
+      "rgb_max_frame_us": 76631,
+      "shadow_hits": 1503,
+      "shadow_misses": 6,
+      "shadow_bytes": 189848,
+      "rgb_first_underrun_ms": 0,
+      "rgb_last_eof": 0,
+      "rgb_expected_eof": 0,
+      "boot_count": 2,
+      "boot_reason": "Verified firmware update; restarting into the updated app",
+      "test_seconds": 148.844
+    },
+    {
+      "id": "288485aeaa8c",
+      "version": "1.0.58",
+      "leader": false,
+      "upstream": "192.168.87.72",
+      "uptime_ms": 176656,
+      "rssi": -29,
+      "internal_free": 7455,
+      "internal_largest": 4864,
+      "psram_free": 516952,
+      "rgb_frames": 5544,
+      "rgb_underruns": 0,
+      "rgb_max_frame_us": 76631,
+      "shadow_hits": 1571,
+      "shadow_misses": 6,
+      "shadow_bytes": 248956,
+      "rgb_first_underrun_ms": 0,
+      "rgb_last_eof": 0,
+      "rgb_expected_eof": 0,
+      "boot_count": 2,
+      "boot_reason": "Verified firmware update; restarting into the updated app",
+      "test_seconds": 164.0
+    },
+    {
+      "id": "288485aeaa8c",
+      "version": "1.0.58",
+      "leader": false,
+      "upstream": "192.168.87.72",
+      "uptime_ms": 191784,
+      "rssi": -29,
+      "internal_free": 7287,
+      "internal_largest": 4864,
+      "psram_free": 531416,
+      "rgb_frames": 6039,
+      "rgb_underruns": 0,
+      "rgb_max_frame_us": 76631,
+      "shadow_hits": 1684,
+      "shadow_misses": 6,
+      "shadow_bytes": 236476,
+      "rgb_first_underrun_ms": 0,
+      "rgb_last_eof": 0,
+      "rgb_expected_eof": 0,
+      "boot_count": 2,
+      "boot_reason": "Verified firmware update; restarting into the updated app",
+      "test_seconds": 179.25
+    }
+  ],
+  "restored": {
+    "id": "288485aeaa8c",
+    "version": "1.0.58",
+    "leader": true,
+    "upstream": "",
+    "uptime_ms": 196913,
+    "rssi": -30,
+    "internal_free": 7375,
+    "internal_largest": 4864,
+    "psram_free": 503660,
+    "rgb_frames": 6207,
+    "rgb_underruns": 0,
+    "rgb_max_frame_us": 76631,
+    "shadow_hits": 1778,
+    "shadow_misses": 6,
+    "shadow_bytes": 195036,
+    "rgb_first_underrun_ms": 0,
+    "rgb_last_eof": 0,
+    "rgb_expected_eof": 0,
+    "boot_count": 2,
+    "boot_reason": "Verified firmware update; restarting into the updated app"
+  },
+  "player_before": {
+    "version": "V835",
+    "playing": true,
+    "paused": false
+  },
+  "player_after": {
+    "version": "V835",
+    "playing": true,
+    "paused": false
+  }
+}

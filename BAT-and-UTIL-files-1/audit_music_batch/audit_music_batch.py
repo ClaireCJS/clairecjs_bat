@@ -400,6 +400,26 @@ def tracked_rename(source, destination):
     _RENAMED_PATHS.append((source.resolve(), destination.resolve()))
 
 
+def rename_rule_would_cycle(source, destination, history):
+    """Check complete prior rename paths before beginning a new transaction."""
+    src = os.path.normcase(str(Path(source).resolve()))
+    dst = os.path.normcase(str(Path(destination).resolve()))
+    if src == dst:
+        return False
+    graph = defaultdict(set)
+    for before, after in history:
+        graph[os.path.normcase(str(before))].add(os.path.normcase(str(after)))
+    pending, visited = [dst], set()
+    while pending:
+        node = pending.pop()
+        if node == src:
+            return True
+        if node not in visited:
+            visited.add(node)
+            pending.extend(graph.get(node, ()))
+    return False
+
+
 def refresh_pending_paths(findings, root, mappings):
     """Refresh exact paths and descendants, including nested rename plans."""
     def refresh(value):
@@ -508,9 +528,14 @@ def validate_audio_decode(source, ffmpeg, *, visible=True):
 # Published releases are deliberately separate from the timestamped safety
 # backups that the auditor makes before replacements. Update both values only
 # when publishing a new named release.
-AUDIT_MUSIC_BATCH_VERSION = "v214"
-AUDIT_MUSIC_BATCH_RELEASE_NAME = "disc-track-separator"
-AUDIT_MUSIC_BATCH_RELEASE_DATE = "2026-12-22"
+AUDIT_MUSIC_BATCH_VERSION = "v216"
+_PENDING_ROOT_RENAME = None
+LYRIC_FINAL_TIMESTAMP_TOLERANCE_SECONDS = 2.0
+LYRIC_SRT_SUBSTANTIAL_OVERLAP_SECONDS = 0.25
+MAX_CONVERGENCE_VERIFICATION_PASSES = 5
+_ALBUM_METADATA_ACCEPTED_THIS_RUN = set()
+AUDIT_MUSIC_BATCH_RELEASE_NAME = "audit-root-coverage"
+AUDIT_MUSIC_BATCH_RELEASE_DATE = "2026-12-29"
 
 # Set this to a full executable path only when automatic discovery cannot find
 # your preferred image viewer. The V key first honors openimage.bat, then this
@@ -1023,6 +1048,9 @@ EXECUTABLE_CATEGORIES = {
     "wav_remaining",
     "xml_sidecar",
     "json_sidecar",
+    "missing_album_tracks",
+    "missing_album_discs",
+    "album_metadata_inconsistent",
 }
 GROUPED_RENAME_CATEGORIES = {
     "redundant_album_artist_filename_group",
@@ -3332,6 +3360,75 @@ class Finding:
         return out
 
 
+def inspect_lyric_sidecar(text: str, extension: str, duration: float | None) -> list[str]:
+    """Describe timing and obvious text anomalies without changing lyrics."""
+    issues: list[str] = []
+    ext = extension.casefold()
+    if ext == ".lrc":
+        times = []
+        for line in text.splitlines():
+            for match in re.finditer(r"\[(\d{1,4}):(\d{2})(?:[.:](\d{1,3}))?\]", line):
+                minute, second, fraction = match.groups()
+                if int(second) >= 60:
+                    issues.append("invalid LRC timestamp")
+                    continue
+                times.append(int(minute) * 60 + int(second) + float("0." + (fraction or "0")))
+        if any(b < a for a, b in zip(times, times[1:])):
+            issues.append("LRC timestamps go backwards")
+        if duration is not None:
+            if any(t > duration for t in times[:-1]) or (
+                times and times[-1] > duration + LYRIC_FINAL_TIMESTAMP_TOLERANCE_SECONDS
+            ):
+                issues.append("LRC timestamp exceeds audio duration")
+    elif ext == ".srt":
+        pattern = re.compile(r"(-?\d+):(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(-?\d+):(\d{2}):(\d{2})[,.](\d{1,3})")
+        cues = []
+        def to_seconds(parts):
+            hour, minute, second, fraction = parts
+            if int(minute) >= 60 or int(second) >= 60:
+                raise ValueError("invalid timestamp")
+            value = abs(int(hour)) * 3600 + int(minute) * 60 + int(second) + float("0." + fraction)
+            return -value if hour.startswith("-") else value
+        for match in pattern.finditer(text):
+            try:
+                cues.append((to_seconds(match.groups()[:4]), to_seconds(match.groups()[4:])))
+            except ValueError:
+                issues.append("invalid SRT timestamp")
+        if sum("-->" in line for line in text.splitlines()) > len(list(pattern.finditer(text))):
+            issues.append("malformed SRT timing line")
+        if any(start < 0 or end <= start for start, end in cues):
+            issues.append("negative or zero-duration SRT cue")
+        if any(b[0] < a[0] for a, b in zip(cues, cues[1:])):
+            issues.append("SRT cues go backwards")
+        if any(a[1] - b[0] > LYRIC_SRT_SUBSTANTIAL_OVERLAP_SECONDS for a, b in zip(cues, cues[1:])):
+            issues.append("SRT cues substantially overlap")
+        if duration is not None and any(start > duration or end > duration for start, end in cues):
+            issues.append("SRT cue exceeds audio duration")
+    if re.search(r"(?:Ã[©¨¡³±]|â[€™€œ]|ðŸ|�)", text):
+        issues.append("possible character-encoding damage")
+    if re.search(r"(?:subtitles?\s+by|transcribed\s+by|download(?:ed)?\s+(?:from|at)|visit\s+https?://)\s*\S+", text, re.I):
+        issues.append("possible transcription-service advertisement")
+    lines = [re.sub(r"^\s*(?:\[[^]]+\]\s*)+", "", line).strip().casefold()
+             for line in text.splitlines()]
+    lines = [line for line in lines if len(line) >= 12 and not line.isdigit() and "-->" not in line]
+    if any(lines[i:i + 4] == [lines[i]] * 4 for i in range(max(0, len(lines) - 3))):
+        issues.append("same lyric line repeated at least four consecutive times")
+    return list(dict.fromkeys(issues))
+
+
+def orphan_lyric_sidecar_kind(sidecar, audio_stems, timed_stems):
+    """Classify unmatched lyric sidecars; ambiguous TXT remains informational."""
+    suffix = sidecar.suffix.casefold()
+    if suffix not in {".lrc", ".srt", ".txt"} or "._vad_" in sidecar.name.casefold():
+        return None
+    key = (sidecar.parent, sidecar.stem.casefold())
+    if key in audio_stems:
+        return None
+    if suffix == ".txt" and "lyric" not in sidecar.stem.casefold() and key not in timed_stems:
+        return "possible_txt"
+    return "lyric"
+
+
 def split_genre_components(genres: list[str]) -> list[str]:
     """Split multi-value/semicolon genre tags into stable, unique components."""
     components: list[str] = []
@@ -3391,6 +3488,7 @@ class BatchAudit:
         self.check_silence = check_silence
         self.silence_threshold_seconds = float(silence_threshold_seconds)
         self.findings: list[Finding] = []
+        self.check_coverage: Counter[str] = Counter()
         self.files: list[Path] = []
         self.audio_files: list[Path] = []
         self.extension_counts: Counter[str] = Counter()
@@ -3598,6 +3696,10 @@ class BatchAudit:
             "title": [],
             "artist": [],
             "album": [],
+            "albumartist": [],
+            "tracknumber": [],
+            "discnumber": [],
+            "date": [],
             "genre": [],
             "comments": [],
             "urls": [],
@@ -3619,6 +3721,10 @@ class BatchAudit:
             out["title"] = list_values(tagmap.get("TITLE"))
             out["artist"] = list_values(tagmap.get("ARTIST"))
             out["album"] = list_values(tagmap.get("ALBUM"))
+            out["albumartist"] = list_values(tagmap.get("ALBUMARTIST") or tagmap.get("ALBUM ARTIST"))
+            out["tracknumber"] = list_values(tagmap.get("TRACKNUMBER"))
+            out["discnumber"] = list_values(tagmap.get("DISCNUMBER"))
+            out["date"] = list_values(tagmap.get("DATE") or tagmap.get("YEAR"))
             out["genre"] = list_values(tagmap.get("GENRE"))
             out["comments"] = list_values(tagmap.get("COMMENT"))
             out["urls"] = list_values(tagmap.get("URL")) + list_values(tagmap.get("WEBSITE"))
@@ -3644,6 +3750,10 @@ class BatchAudit:
                 out["title"] = frame_text(tags, "TIT2")
                 out["artist"] = frame_text(tags, "TPE1")
                 out["album"] = frame_text(tags, "TALB")
+                out["albumartist"] = frame_text(tags, "TPE2")
+                out["tracknumber"] = frame_text(tags, "TRCK")
+                out["discnumber"] = frame_text(tags, "TPOS")
+                out["date"] = frame_text(tags, "TDRC") or frame_text(tags, "TYER")
                 out["genre"] = frame_text(tags, "TCON")
                 out["art_count"] = len(tags.getall("APIC"))
                 out["art_types"] = [int(picture.type) for picture in tags.getall("APIC")]
@@ -3703,7 +3813,9 @@ class BatchAudit:
                 # Temporary marker/work files may legitimately disappear after
                 # enumeration; a filesystem audit must tolerate that race.
                 self.progress_update()
+                self.check_coverage["filesystem_unexamined"] += 1
                 continue
+            self.check_coverage["filesystem_examined"] += 1
             suffix = path.suffix.lower()
             name_lower = path.name.lower()
             size = stat_result.st_size
@@ -4125,8 +4237,114 @@ class BatchAudit:
                 playlists=case_playlists,
             )
 
+    def audit_album_consistency(self, folder, records):
+        """Conservative read-only checks for coherent numbered album folders."""
+        folder_named_album = bool(
+            re.match(r"^\s*(?:19|20)\d{2}\s*[-–]", folder.name)
+            or re.match(r"^c\s*-\s+", folder.name, re.I)
+            or re.search(r"\s\[(?:comp|compilation)\]$", folder.name, re.I)
+        )
+        if len(records) < 2 or not folder_named_album:
+            self.check_coverage["album_numbering_not_applicable"] += 1
+            return
+        parsed = []
+        for path, snapshot in records:
+            compound = re.match(r"^(\d{1,2})[-_](\d{2,3})[_ .-]+(.+)$", path.stem)
+            match = re.match(r"^(\d{1,3})([_ .-]+)(.+)$", path.stem)
+            if not match:
+                self.check_coverage["album_numbering_unexamined"] += 1
+                return
+            track = int(compound.group(2) if compound else match.group(1))
+            rest = compound.group(3) if compound else match.group(3)
+            sub = re.match(r"^(\d{1,2})_(.+)$", rest)
+            disc = int(compound.group(1)) if compound else 1
+            filename_disc = disc if compound else None
+            if snapshot.get("discnumber"):
+                try:
+                    tagged_disc = int(str(snapshot["discnumber"][0]).split("/")[0])
+                    if filename_disc is None:
+                        disc = tagged_disc
+                except ValueError:
+                    pass
+            parsed.append((path, snapshot, track, int(sub.group(1)) if sub else None, disc, match.group(2)))
+        if any(track < 1 or disc < 1 for _, _, track, _, disc, _ in parsed):
+            self.check_coverage["album_numbering_unexamined"] += 1
+            return
+        self.check_coverage["album_numbering_examined"] += 1
+        compilation = any(
+            p.casefold() == "compilations" or re.match(r"^c\s*-\s+", p, re.I)
+            or re.search(r"\s\[(?:comp|compilation)\]$", p, re.I)
+            for p in folder.parts
+        )
+        albums = {str(s["album"][0]).strip().casefold() for _, s in records if s.get("album")}
+        # Mixed album tags may represent several releases in one directory.
+        coherent = len(albums) <= 1
+        groups = defaultdict(list)
+        styles = set()
+        for path, snapshot, track, sub, disc, sep in parsed:
+            groups[(disc, track)].append((path, sub))
+            styles.add(sep)
+            for field, filename_number in (("tracknumber", track), ("discnumber", disc)):
+                values = snapshot.get(field) or []
+                if field == "discnumber" and not re.match(r"^\d{1,2}[-_]\d{2,3}[_ .-]+", path.stem):
+                    continue
+                if not values:
+                    continue
+                try:
+                    actual = int(str(values[0]).split("/")[0])
+                except ValueError:
+                    continue
+                if actual != filename_number:
+                    self.add("problem", "album_number_mismatch", path,
+                             f"Filename {field} {filename_number} differs from tag {actual}.",
+                             "Review the filename and tags; nothing was changed.")
+        for (disc, track), entries in groups.items():
+            subs = [sub for _, sub in entries]
+            if len(entries) > 1 and (None in subs or len(set(subs)) != len(subs)):
+                self.add("problem", "duplicate_track_number", folder,
+                         f"Disc {disc} has repeated track {track}: " + ", ".join(p.name for p, _ in entries),
+                         "Review whether these are alternate versions or duplicates.")
+        if len(styles) > 1:
+            self.add("problem", "inconsistent_track_separators", folder,
+                     "Album tracks use different separators after their numbers.",
+                     "Review the filename conventions before renaming.")
+        if coherent and "[incomplete]" not in folder.name.casefold() and not re.search(r"\b(?:partial|selection|sampler)\b", folder.name, re.I):
+            by_disc = defaultdict(set)
+            for _, _, track, _, disc, _ in parsed:
+                by_disc[disc].add(track)
+            # Joined tracks explicitly name their subsequent track numbers.
+            for path, _, _, _, disc, _ in parsed:
+                for match in re.finditer(r"(?:--|–|—)\s*(\d{1,3})_", path.stem):
+                    by_disc[disc].add(int(match.group(1)))
+            for disc, numbers in by_disc.items():
+                missing = sorted(set(range(1, max(numbers) + 1)) - numbers)
+                if missing:
+                    self.add("ask_first", "missing_album_tracks", folder,
+                             f"Disc {disc} has gaps: {', '.join(map(str, missing))}.",
+                             "Review the release before marking it incomplete or searching for tracks.",
+                             missing=missing, disc=disc)
+            discs = sorted(set(range(1, max(by_disc) + 1)) - by_disc.keys())
+            if discs:
+                self.add("ask_first", "missing_album_discs", folder,
+                         f"Disc numbers have gaps: {', '.join(map(str, discs))}.",
+                         "Review the release before marking it incomplete.")
+        for field in (("album", "albumartist", "date", "artist") if compilation
+                      else ("album", "albumartist", "date")):
+            values = {str(s[field][0]).strip() for _, s in records if s.get(field) and str(s[field][0]).strip()}
+            if len({v.casefold() for v in values}) > 1:
+                acknowledgement = (os.path.normcase(str(folder.resolve())), field)
+                if compilation and (acknowledgement in _ALBUM_METADATA_ACCEPTED_THIS_RUN
+                    or RememberedNoStore().folder_choice(
+                        f"album_metadata_inconsistent:{field}", folder) == "accept"):
+                    continue
+                self.add("ask_first" if compilation else "problem", "album_metadata_inconsistent", folder,
+                         f"{field} differs across this {'compilation' if compilation else 'album'}: {', '.join(sorted(values))}.",
+                         "Review the values; differences can be intentional.",
+                         field=field, compilation=compilation)
+
     def audit_audio_tags(self) -> None:
         if mutagen_file is None:
+            self.check_coverage["audio_unexamined"] += len(self.audio_files)
             self.add("problem", "dependency_missing", str(self.root), "mutagen is not available; tag checks were skipped.", "Install mutagen for full tag audit.")
             for _path in self.audio_files:
                 self.progress_update()
@@ -4136,14 +4354,42 @@ class BatchAudit:
             lambda: {"total": 0, "missing": []}
         )
         missing_srt_by_folder: dict[Path, list[Path]] = defaultdict(list)
+        album_snapshots: dict[Path, list[tuple[Path, dict[str, Any]]]] = defaultdict(list)
 
         for path in self.audio_files:
             self.progress_show_audio(path)
             snapshot = self.tag_snapshot(path)
             if "error" in snapshot:
+                self.check_coverage["audio_failed"] += 1
                 self.add("problem", "unreadable_audio", path, f"Could not read tags/audio: {snapshot['error']}", "Open/check/repair file.")
                 self.progress_update()
                 continue
+            self.check_coverage["audio_read_ok"] += 1
+            album_snapshots[path.parent].append((path, snapshot))
+
+            for ext in (".lrc", ".srt", ".txt"):
+                sidecar = self.sidecar(path, ext)
+                if sidecar is None:
+                    continue
+                try:
+                    lyric_text = read_text(sidecar)
+                    anomalies = inspect_lyric_sidecar(lyric_text, ext, snapshot.get("duration"))
+                except (OSError, UnicodeError, ValueError) as exc:
+                    self.check_coverage["lyric_failed"] += 1
+                    self.add("problem", "lyric_sidecar_read_error", sidecar,
+                             f"Could not inspect lyric sidecar: {type(exc).__name__}: {exc}",
+                             "Review the sidecar and its encoding.")
+                    continue
+                if anomalies:
+                    self.check_coverage["lyric_needs_review"] += 1
+                    self.add("problem", "lyric_sidecar_review", sidecar,
+                             "; ".join(anomalies) + ".",
+                             "Review the lyric sidecar; nothing was changed.",
+                             audio=self.rel(path), issues=anomalies)
+                else:
+                    self.check_coverage["lyric_no_issues"] += 1
+                if snapshot.get("duration") is None and ext in {".lrc", ".srt"}:
+                    self.check_coverage["lyric_duration_unexamined"] += 1
 
             corrupt_id3 = corrupted_legacy_id3_frames(path)
             if corrupt_id3:
@@ -4474,6 +4720,9 @@ class BatchAudit:
                     )
             self.progress_update()
 
+        for folder, records in album_snapshots.items():
+            self.audit_album_consistency(folder, records)
+
         for folder, status in sorted(
             replaygain_by_folder.items(), key=lambda item: str(item[0]).casefold()
         ):
@@ -4622,6 +4871,7 @@ class BatchAudit:
         # This object is reused after baking. Findings belong to this scan,
         # not every earlier scan performed with the same object.
         self.findings = []
+        self.check_coverage.clear()
         progress = None
         embedded: list[dict[str, Any]] = []
         embedding_failures: list[dict[str, str]] = []
@@ -4726,6 +4976,19 @@ class BatchAudit:
                 self.progress_update()
             self.progress_phase("📂 Checking filenames and sidecars", total=len(self.files))
             self.audit_filesystem()
+            audio_stems = {(p.parent, p.stem.casefold()) for p in self.audio_files}
+            timed_stems = {(p.parent, p.stem.casefold()) for p in self.files
+                           if p.suffix.casefold() in {".lrc", ".srt"}}
+            for sidecar in self.files:
+                if self.is_archive_path(sidecar):
+                    continue
+                orphan_kind = orphan_lyric_sidecar_kind(sidecar, audio_stems, timed_stems)
+                if orphan_kind:
+                    self.add("info" if orphan_kind == "possible_txt" else "problem",
+                             "orphan_lyric_sidecar", sidecar,
+                             "Unmatched TXT may be lyrics or an ordinary document." if orphan_kind == "possible_txt" else
+                             "No audio file with the same basename was found.",
+                             "Review whether this sidecar belongs to another file; nothing was changed.")
             self.progress_phase("🔁 Checking duplicates and archives")
             self.audit_duplicates_and_archives()
             self.progress_phase("🎵 Reading audio metadata and lyric/artwork tags", total=len(self.audio_files))
@@ -4742,6 +5005,7 @@ class BatchAudit:
         self.assign_codes()
         report = self.report_data()
         report["_observed_files"] = observed_files
+        report["check_coverage"] = dict(self.check_coverage)
         report["embedding_failures"] = embedding_failures
         if embed_lyrics_first:
             report["embedded_lyrics"] = embedded
@@ -16635,6 +16899,48 @@ def print_final_audit_verification(
     }
 
 
+def convergence_finding_key(finding):
+    """Stable identity: codes are reassigned every scan."""
+    return (str(finding.get("category", "")), os.path.normcase(
+        os.path.normpath(str(finding.get("path", "")))))
+
+
+def fresh_convergence_passes(initial_data, initial_result, scan, apply,
+                             *, max_passes=MAX_CONVERGENCE_VERIFICATION_PASSES):
+    """Review newly revealed findings without replaying failed/declined work."""
+    if max_passes < 1:
+        raise ValueError("At least one verification pass is required")
+    seen = {convergence_finding_key(f) for f in initial_data.get("findings", [])}
+    decisions = list(initial_result.get("decisions", []))
+    verification = None
+    status = "limit"
+    for pass_no in range(1, max_passes + 1):
+        print(console_safe_text(f"        🔎 Fresh verification pass {pass_no}/{max_passes}…"))
+        verification = scan()
+        new = [f for f in verification.get("findings", [])
+               if f.get("code") and convergence_finding_key(f) not in seen]
+        if not new:
+            status = "settled"
+            break
+        if pass_no == max_passes:
+            print(console_safe_text("        ⚠️ Verification limit reached; new findings remain for a later run."))
+            break
+        seen.update(convergence_finding_key(f) for f in new)
+        print(console_safe_text(f"        📋 {len(new)} newly actionable findings need review."))
+        review = dict(verification)
+        review["findings"] = new
+        result = apply(review)
+        decisions.extend(result.get("decisions", []))
+        if not result.get("applied_codes"):
+            status = "no_changes"
+            break
+    merged = {"decisions": decisions,
+              "applied_codes": "".join(d["code"] for d in decisions if d.get("applied")),
+              "skipped_codes": "".join(d["code"] for d in decisions if d.get("skipped")),
+              "failed_codes": "".join(d["code"] for d in decisions if d.get("error"))}
+    return verification, merged, status
+
+
 def retry_failed_findings(data, result, use_color, key_reader=None, input_reader=None):
     """Re-audit, filter to failed actions, and require fresh approvals; never replay stale plans."""
     failures = [d for d in result.get("decisions", []) if d.get("error")]
@@ -17690,6 +17996,8 @@ def render_usage(use_color: bool = True) -> str:
         "  * multichannel audio and ARGT-equivalent ReplayGain repair",
         "  * missing, multiple, or sidecar-less embedded cover artwork",
         "  * missing or stale embedded plain lyrics/timed karaoke on vocal tracks",
+        "  * lyric timing, likely encoding damage, orphan sidecars, and review warnings",
+        "  * album track/disc gaps, duplicate numbers, and inconsistent tags",
         "  * unsupported audio formats and matching MP3/FLAC duplicates",
         "  * redundant album-artist prefixes in grouped audio/sidecar filenames",
         "  * read-only or suspiciously tiny audio and noncanonical filename markers",
@@ -17700,6 +18008,11 @@ def render_usage(use_color: bool = True) -> str:
         "Every finding is explained. Validated lyric/karaoke embedding follows its",
         "configured automatic default; other concrete writes require your approval.",
         "Judgment calls remain visible without pretending they are executable.",
+        "Interactive fresh verification is bounded to five passes; unresolved",
+        "and previously declined findings remain visible without automatic retries.",
+        "An audited-root incomplete rename is deferred until scanning ends.",
+        "The command window may need to change directory before Windows permits it.",
+        "Unmatched TXT files are reported as possible documents, not assumed lyrics.",
         "",
         *usage_header(
             "✨✱✨ Interactive workflow features ✨✱✨",
@@ -19182,6 +19495,12 @@ def apply_redundant_album_artist_filename_group(
 
     if not mappings:
         return ["unchanged:grouped_rename_sources_refreshed"]
+    for source, destination in mappings:
+        if rename_rule_would_cycle(source, destination, _RENAMED_PATHS):
+            raise RuntimeError(
+                "Conflicting rename rules would restore an earlier filename; "
+                "the entire group was left unchanged for review."
+            )
     destinations = [str(destination).casefold() for _source, destination in mappings]
     if len(destinations) != len(set(destinations)):
         raise FileExistsError("Grouped album rename proposes duplicate destinations")
@@ -19823,7 +20142,7 @@ def _interactive_apply(
     input_reader=None,
     artwork_preview_renderer=None,
 ) -> dict[str, Any]:
-    global _ACTIVE_CHANGE_GUARD
+    global _ACTIVE_CHANGE_GUARD, _PENDING_ROOT_RENAME
     rename_first_categories = GROUPED_RENAME_CATEGORIES | {
         "all_caps_album_title",
         "filename_marker_style",
@@ -19873,6 +20192,84 @@ def _interactive_apply(
         refresh_pending_paths(coded, root, _RENAMED_PATHS[rename_cursor:])
         rename_cursor = len(_RENAMED_PATHS)
         target = safe_finding_path(root, finding)
+        if finding["category"] in {"missing_album_tracks", "missing_album_discs", "album_metadata_inconsistent"}:
+            category = finding["category"]
+            if (category == "album_metadata_inconsistent"
+                    and remembered_no_store.folder_choice(
+                        f"album_metadata_inconsistent:{finding.get('details', {}).get('field', '')}",
+                        target) == "accept"):
+                skipped.append(finding["code"])
+                decisions.append(dict(code=finding["code"], finding=finding,
+                                      applied=False, skipped=True, error=None,
+                                      actions=["permanent_album_metadata_acceptance"]))
+                continue
+            print(console_safe_text(f"        ⚠️ {target}: {finding['message']}"))
+            if category == "album_metadata_inconsistent":
+                prompt = "        ❓ Accept this compilation metadata? [Y=once / A=always for this folder / N=leave for review] "
+                valid = {"y", "a", "n"}
+            else:
+                prompt = "        ❓ Possible incomplete album: [I=mark folder incomplete / S=search MusicBrainz / N=leave unchanged] "
+                valid = {"i", "s", "n"}
+            print(console_safe_text(prompt), end="", flush=True)
+            reader = key_reader or read_single_key
+            while True:
+                key = reader()
+                if key == "\x03":
+                    raise KeyboardInterrupt
+                if key.casefold() in valid:
+                    choice = key.casefold()
+                    break
+                invalid_key_beep()
+            print(console_safe_text(choice.upper()))
+            actions = []
+            error = None
+            changed = False
+            try:
+                if category == "album_metadata_inconsistent" and choice == "a":
+                    remembered_no_store.remember_folder_choice(
+                        f"album_metadata_inconsistent:{finding.get('details', {}).get('field', '')}",
+                        target, "accept")
+                    actions.append("permanent_album_metadata_acceptance")
+                    _ALBUM_METADATA_ACCEPTED_THIS_RUN.add((os.path.normcase(str(target.resolve())), finding.get("details", {}).get("field", "")))
+                elif category == "album_metadata_inconsistent" and choice == "y":
+                    _ALBUM_METADATA_ACCEPTED_THIS_RUN.add((os.path.normcase(str(target.resolve())), finding.get("details", {}).get("field", "")))
+                    actions.append("album_metadata_accepted_this_run")
+                elif choice == "i":
+                    destination = target.with_name(target.name + " [incomplete]")
+                    if destination.exists():
+                        raise FileExistsError(f"Destination exists; nothing renamed: {destination}")
+                    if target.resolve() == root.resolve():
+                        print(console_safe_text(
+                            "        ⚠️ This is the audited root. Rename will be attempted only "
+                            "after the audit ends. Your command window may keep it locked."))
+                        if prompt_for_approval(
+                            "Schedule this root-folder rename after the audit?",
+                            False, use_color, key_reader=key_reader,
+                        ):
+                            _PENDING_ROOT_RENAME = (target.resolve(), destination.resolve())
+                            actions.append("root_rename_scheduled")
+                    else:
+                        tracked_rename(target, destination)
+                        actions.append(f"renamed:{destination}")
+                        changed = True
+                elif choice == "s":
+                    import webbrowser
+                    query = f"{target.parent.name} {target.name}"
+                    webbrowser.open("https://musicbrainz.org/search?" + urlencode({"query": query, "type": "release"}))
+                    actions.append("opened_musicbrainz_search")
+            except Exception as exc:
+                error = f"{type(exc).__name__}: {exc}"
+                print(console_safe_text(f"        ⚠️ {error}"))
+            if error:
+                failed.append(finding["code"])
+            elif changed:
+                applied.append(finding["code"])
+            else:
+                skipped.append(finding["code"])
+            decisions.append(dict(code=finding["code"], finding=finding,
+                                  applied=changed, skipped=not changed and not error,
+                                  error=error, actions=actions))
+            continue
         if (finding["category"] == "missing_embedded_art" and front_art_candidate(target) is None
                 and isinstance(_ART_SEARCH_CACHE.get(find_cover_group_key(target)), str)):
             skipped.append(finding["code"])
@@ -20389,6 +20786,14 @@ def _interactive_apply(
             should_delete_art = choice == "delete_art"
             if should_apply or should_delete_art:
                 try:
+                    proposed_name = finding.get("details", {}).get("proposed_name")
+                    if (should_apply and proposed_name
+                        and finding["category"] in {"filename_marker_style", "all_caps_album_title"}
+                        and rename_rule_would_cycle(target, target.with_name(proposed_name), _RENAMED_PATHS)):
+                        raise RuntimeError(
+                            "Conflicting rename rules would restore an earlier filename; "
+                            "the file was left unchanged for review."
+                        )
                     check_pending_change(target, consume=False)
                     if should_delete_art:
                         artwork = front_art_candidate(target)
@@ -28800,6 +29205,54 @@ def prompt_no_argument_menu(
         invalid_key_beep()
 
 
+def finish_scheduled_root_rename(*, use_color=True, key_reader=None):
+    """Attempt the scheduled root rename only after all scanning is finished."""
+    global _PENDING_ROOT_RENAME
+    pending = _PENDING_ROOT_RENAME
+    _PENDING_ROOT_RENAME = None
+    if pending is None:
+        return None
+    source, destination = pending
+    print(console_safe_text(f"        📁 Scheduled root rename: {source} → {destination}"))
+    if not prompt_for_approval(
+        "Move this process to the parent folder and attempt the rename now?",
+        False, use_color, key_reader=key_reader,
+    ):
+        return False
+    if destination.exists():
+        print(console_safe_text("        ⚠️ Destination already exists; nothing was renamed."))
+        return False
+    old_cwd = Path.cwd()
+    new_lock = None
+    try:
+        if not source.is_dir():
+            raise FileNotFoundError("The scheduled source folder no longer exists.")
+        guard = ActionChangeGuard(source)
+        new_lock = BatchFolderLock(destination)
+        os.chdir(source.parent)
+        if folder_file_states(source) != guard.expected:
+            raise ExternalFileChange("Folder contents changed during confirmation.")
+        tracked_rename(source, destination)
+    except (OSError, RuntimeError) as exc:
+        if old_cwd.is_dir():
+            os.chdir(old_cwd)
+        print(console_safe_text(
+            f"        ⚠️ Root folder was not renamed: {exc}. "
+            "Close other programs using it, change the command window to its "
+            "parent, and run the audit on the folder from there."
+        ))
+        return False
+    finally:
+        if new_lock is not None:
+            new_lock.close()
+    print(console_safe_text(
+        f"        ✅ Renamed root folder to {destination}. "
+        "Your parent command window cannot be moved by this program; change "
+        "its directory to the renamed folder before continuing."
+    ))
+    return True
+
+
 def _main(argv: list[str] | None = None) -> int:
     global _BATCH_FOLDER_LOCK
     _ART_SEARCH_CACHE.clear()
@@ -29182,7 +29635,9 @@ def _main(argv: list[str] | None = None) -> int:
     waveform_handoff: dict[str, Any] | None = None
     if args.interactive:
         result = interactive_apply(data, use_color=not args.no_color)
-        result = retry_failed_findings(data, result, use_color=not args.no_color)
+        if result.get("failed_codes"):
+            print(console_safe_text(
+                "        ⚠️ Failed actions remain for review; they will not be retried automatically."))
         print_interactive_results(result, not args.no_color)
         try:
             for before, after in _RENAMED_PATHS[bake_rename_cursor:]:
@@ -29218,20 +29673,55 @@ def _main(argv: list[str] | None = None) -> int:
         print()
         print("        🔎 Running final fresh verification scan…")
         try:
-            verification_audit = BatchAudit(
-                Path(args.root),
-                include_archives=args.include_archives,
-                check_silence=effective.check_silence,
-                silence_threshold_seconds=effective.silence_threshold_seconds,
+            def fresh_scan():
+                return BatchAudit(
+                    Path(args.root),
+                    include_archives=args.include_archives,
+                    check_silence=effective.check_silence,
+                    silence_threshold_seconds=effective.silence_threshold_seconds,
+                ).audit(embed_lyrics_first=False)
+            verification, result, convergence = fresh_convergence_passes(
+                data, result, fresh_scan,
+                lambda report: interactive_apply(report, use_color=not args.no_color),
             )
-            verification = verification_audit.audit(embed_lyrics_first=False)
+            print(f"        🔁 Verification outcome: {convergence}.")
             final_status = print_final_audit_verification(
                 verification,
-                action_failures=len(result.get("failed_codes", "")),
+                action_failures=sum(bool(d.get("error")) for d in result.get("decisions", [])),
                 waveform_result=waveform_handoff,
                 waveform_handoff_failed=waveform_handoff_failed,
                 use_color=not args.no_color,
             )
+            print(console_safe_text(
+                f"        📊 Coverage: {verification.get('counts', {}).get('files', 0):,} paths enumerated; "
+                f"{verification.get('counts', {}).get('active_audio', 0):,} audio files in scope."))
+            print(console_safe_text(
+                f"        ✅ Actions applied: {sum(bool(d.get('applied')) for d in result.get('decisions', []))}; "
+                f"declined/skipped: {sum(bool(d.get('skipped')) for d in result.get('decisions', []))}; "
+                f"action failures: {sum(bool(d.get('error')) for d in result.get('decisions', []))}."))
+            coverage = verification.get("check_coverage", {})
+            print(console_safe_text(
+                f"        🏷️ Audio tag reads: {coverage.get('audio_read_ok', 0)} succeeded; "
+                f"{coverage.get('audio_failed', 0)} failed; "
+                f"{coverage.get('audio_unexamined', 0)} not examined."))
+            print(console_safe_text(
+                f"        🎤 Lyric checks: {coverage.get('lyric_no_issues', 0)} without detected issues; "
+                f"{coverage.get('lyric_needs_review', 0)} need review; "
+                f"{coverage.get('lyric_failed', 0)} failed; "
+                f"{coverage.get('lyric_duration_unexamined', 0)} could not be checked against duration."))
+            print(console_safe_text(
+                f"        📂 Filesystem checks: {coverage.get('filesystem_examined', 0)} examined; "
+                f"{coverage.get('filesystem_unexamined', 0)} vanished before examination."))
+            print(console_safe_text(
+                f"        💿 Album numbering: {coverage.get('album_numbering_examined', 0)} folders examined; "
+                f"{coverage.get('album_numbering_not_applicable', 0)} not applicable; "
+                f"{coverage.get('album_numbering_unexamined', 0)} could not be interpreted."))
+            print(console_safe_text(
+                "        ℹ️ These are measured check totals, not a claim that every possible check ran."))
+            if not verification.get("mutagen_available", False):
+                print(console_safe_text("        ⚠️ Not examined: audio tags (Mutagen unavailable)."))
+            if not effective.check_silence:
+                print(console_safe_text("        ⏭️ Not examined: silence analysis (not enabled)."))
         except Exception as exc:
             batch_event(
                 "failure",
@@ -29255,6 +29745,12 @@ def _main(argv: list[str] | None = None) -> int:
                 not args.no_color,
             )
             final_status = {"complete": False, "verification_failed": True}
+    if args.interactive and _PENDING_ROOT_RENAME is not None:
+        if final_status and not final_status.get("verification_failed"):
+            finish_scheduled_root_rename(use_color=not args.no_color)
+        else:
+            print(console_safe_text(
+                "        ⚠️ Scheduled root rename cancelled because final verification failed."))
     return (
         1
         if (
@@ -29281,6 +29777,9 @@ def console_paging_enabled(raw_argv: list[str]) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     """Run with automatic paging unless explicitly disabled or redirected."""
+    _ALBUM_METADATA_ACCEPTED_THIS_RUN.clear()
+    global _PENDING_ROOT_RENAME
+    _PENDING_ROOT_RENAME = None
     raw_argv = sys.argv[1:] if argv is None else argv
     global _BATCH_SESSION, _BATCH_FOLDER_LOCK
     completed = False

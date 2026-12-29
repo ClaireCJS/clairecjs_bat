@@ -37,7 +37,8 @@ typedef struct {
     int64_t fetched_us;
     double server_time;
     unsigned local_clock;
-    char bytes[];
+    char *bytes;
+    bool owns_bytes;
 } payload_t;
 
 static _Atomic bool online;
@@ -144,7 +145,10 @@ static int payload_index(const char *path)
 
 static void release_payload(payload_t *payload)
 {
-    if (payload && --payload->references == 0) free(payload);
+    if (payload && --payload->references == 0) {
+        if (payload->owns_bytes) free(payload->bytes);
+        free(payload);
+    }
 }
 
 static void replace_payload(int index, payload_t *payload)
@@ -168,9 +172,25 @@ void swarm_publish(const char *path, const void *data, size_t size,
     payload_t *payload = heap_caps_malloc(sizeof(*payload) + size, MALLOC_CAP_SPIRAM);
     if (!payload) return;
     *payload = (payload_t){.references = 1, .size = size, .server_time = server_time,
-                          .local_clock = local_clock, .fetched_us = esp_timer_get_time()};
+                          .local_clock = local_clock, .fetched_us = esp_timer_get_time(),
+                          .bytes = (char *)(payload + 1)};
     memcpy(payload->bytes, data, size);
     replace_payload(index, payload);
+}
+
+bool swarm_publish_owned(const char *path, uint8_t **data, size_t size,
+                         double server_time, unsigned local_clock)
+{
+    const int index = payload_index(path);
+    if (!data || !*data || !size || !cache_lock || index < 0 || !atomic_load(&elected)) return false;
+    payload_t *payload = heap_caps_malloc(sizeof(*payload), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!payload) return false;
+    *payload = (payload_t){.references = 1, .size = size, .server_time = server_time,
+        .local_clock = local_clock, .fetched_us = esp_timer_get_time(),
+        .bytes = (char *)*data, .owns_bytes = true};
+    *data = NULL;
+    replace_payload(index, payload);
+    return true;
 }
 
 static esp_err_t peer_get(httpd_req_t *request)
@@ -341,12 +361,12 @@ static void election_worker(void *context)
 static void reboot_worker(void *unused)
 {
     vTaskDelay(pdMS_TO_TICKS(700));
-    esp_restart();
+    display_board_reboot("Reboot requested from PAFPlayer fleet controls");
 }
 
 static esp_err_t device_info(httpd_req_t *request)
 {
-    char response[600], leader[INET_ADDRSTRLEN] = "";
+    char response[900], leader[INET_ADDRSTRLEN] = "";
     display_scanout_stats_t scanout;
     display_board_scanout_stats(&scanout);
     unsigned shadow_hits, shadow_misses, shadow_bytes;
@@ -356,7 +376,7 @@ static esp_err_t device_info(httpd_req_t *request)
     uint32_t address = swarm_remote_leader();
     if (address) inet_ntop(AF_INET, &address, leader, sizeof(leader));
     snprintf(response, sizeof(response),
-        "{\"id\":\"%012llx\",\"version\":\"%s\",\"leader\":%s,\"upstream\":\"%s\",\"uptime_ms\":%llu,\"rssi\":%d,\"internal_free\":%u,\"internal_largest\":%u,\"psram_free\":%u,\"rgb_frames\":%u,\"rgb_underruns\":%u,\"rgb_max_frame_us\":%u,\"shadow_hits\":%u,\"shadow_misses\":%u,\"shadow_bytes\":%u,\"rgb_first_underrun_ms\":%u,\"rgb_last_eof\":%u,\"rgb_expected_eof\":%u}",
+        "{\"id\":\"%012llx\",\"version\":\"%s\",\"leader\":%s,\"upstream\":\"%s\",\"uptime_ms\":%llu,\"rssi\":%d,\"internal_free\":%u,\"internal_largest\":%u,\"psram_free\":%u,\"rgb_frames\":%u,\"rgb_underruns\":%u,\"rgb_max_frame_us\":%u,\"shadow_hits\":%u,\"shadow_misses\":%u,\"shadow_bytes\":%u,\"rgb_first_underrun_ms\":%u,\"rgb_last_eof\":%u,\"rgb_expected_eof\":%u,\"boot_count\":%u,\"boot_reason\":\"%s\"}",
         (unsigned long long)self_id, esp_app_get_description()->version,
         swarm_is_leader() ? "true" : "false", leader,
         (unsigned long long)(esp_timer_get_time() / 1000), ap.rssi,
@@ -365,7 +385,8 @@ static esp_err_t device_info(httpd_req_t *request)
         (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM), (unsigned)scanout.frames,
         (unsigned)scanout.underruns, (unsigned)scanout.max_frame_us,
         shadow_hits, shadow_misses, shadow_bytes,
-        (unsigned)scanout.first_underrun_ms, (unsigned)scanout.last_eof, (unsigned)scanout.expected_eof);
+        (unsigned)scanout.first_underrun_ms, (unsigned)scanout.last_eof, (unsigned)scanout.expected_eof,
+        display_board_boot_count(), display_board_boot_reason());
     httpd_resp_set_type(request, "application/json");
     return httpd_resp_sendstr(request, response);
 }
@@ -386,6 +407,10 @@ static esp_err_t device_control(httpd_req_t *request)
         return httpd_resp_send_err(request, HTTPD_403_FORBIDDEN, "Use the configured PAFPlayer fleet interface");
     }
     httpd_resp_set_type(request, "application/json");
+    if (!strcmp(request->uri, "/manage/screenshot")) {
+        swarm_arm_snapshot();
+        return httpd_resp_sendstr(request, "{\"accepted\":true}");
+    }
     if (!strcmp(request->uri, "/manage/reboot")) {
         if (xTaskCreateWithCaps(reboot_worker, "fleet_reboot", 2048, NULL, 2, NULL,
                 MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS)
@@ -402,7 +427,18 @@ static esp_err_t device_control(httpd_req_t *request)
         received += count;
     }
     digest[64] = 0;
-    if (!swarm_update_from(digest, group_id, 36662)) {
+    unsigned source_port = 36662;
+    char port_text[8];
+    if (httpd_req_get_hdr_value_len(request, "X-PAF-Firmware-Port")) {
+        if (httpd_req_get_hdr_value_str(request, "X-PAF-Firmware-Port", port_text, sizeof(port_text)) != ESP_OK)
+            return httpd_resp_send_err(request, HTTPD_400_BAD_REQUEST, "Invalid firmware server port");
+        char *end;
+        const unsigned long number = strtoul(port_text, &end, 10);
+        if (!*port_text || *end || number < 1 || number > 65535)
+            return httpd_resp_send_err(request, HTTPD_400_BAD_REQUEST, "Invalid firmware server port");
+        source_port = number;
+    }
+    if (!swarm_update_from(digest, group_id, source_port)) {
         httpd_resp_set_status(request, "409 Conflict");
         return httpd_resp_sendstr(request, "{\"accepted\":false,\"error\":\"Invalid digest or update already running\"}");
     }

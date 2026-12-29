@@ -3,6 +3,8 @@ import importlib.util
 import json
 from pathlib import Path
 import threading
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
 import unittest
 from unittest.mock import patch, MagicMock
 import urllib.request
@@ -51,14 +53,17 @@ class FleetTests(unittest.TestCase):
             with self.assertRaises(urllib.error.HTTPError) as caught:
                 urllib.request.urlopen(urllib.request.Request(base+'/api/fleet', headers={'Host':'evil.invalid:'+str(server.server_port)}))
             self.assertEqual(caught.exception.code, 403)
-            self.assertIn('Force code update', urllib.request.urlopen(base+'/screens').read().decode())
+            page=urllib.request.urlopen(base+'/screens').read().decode()
+            self.assertIn('Capture all screens', page)
+            self.assertLess(page.index('id="find"'),page.index('id="address"'))
             body = json.dumps({'ip':'192.168.87.101'}).encode()
             for headers in ({}, {'X-PAF-Fleet-Token':self.fleet.token,'Origin':'http://evil.invalid'}):
                 with self.assertRaises(urllib.error.HTTPError) as caught:
                     urllib.request.urlopen(urllib.request.Request(base+'/api/fleet/add', body, headers))
                 self.assertEqual(caught.exception.code, 403)
             request = urllib.request.Request(base+'/api/fleet/add', body, {'X-PAF-Fleet-Token':self.fleet.token,'Origin':base})
-            self.assertTrue(json.load(urllib.request.urlopen(request))['accepted'])
+            with patch.object(self.fleet, 'probe', return_value={'ip':'192.168.87.101','error':'Offline'}):
+                self.assertTrue(json.load(urllib.request.urlopen(request))['accepted'])
             self.assertEqual(len(self.fleet.read()), 2)
             with self.assertRaises(urllib.error.HTTPError) as caught:
                 urllib.request.urlopen(base+'/firmware')

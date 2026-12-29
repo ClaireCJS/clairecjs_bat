@@ -158,6 +158,7 @@ bool player_parse_status(const char *json, double transit_seconds, double server
         ? fmax(0.0, get_number(root, "speed", 1.0)) : 0.0;
     const double clock = get_number(root, "lyric_clock_epoch", server_time);
     out->source_epoch = clock;
+    out->lyric_advance_seconds = fmin(.5, fmax(0., get_number(root, "waveshare_lyric_advance_ms", 0.) / 1000.));
     out->source_position = get_number(root, "lyric_position_seconds",
         get_number(root, "position_seconds", 0.0)) + get_number(root, "karaoke_offset_seconds", 0.0);
     const double sample_age = server_time > 0.0 && clock > 0.0
@@ -205,7 +206,7 @@ bool player_parse_status(const char *json, double transit_seconds, double server
 
 double player_advance_lyrics(player_frame_t *frame, double elapsed)
 {
-    const double position = frame->position + frame->speed * fmax(0.0, elapsed);
+    const double position = frame->position + frame->speed * (fmax(0.0, elapsed) + frame->lyric_advance_seconds);
     if (frame->state == TRACK_ACTIVE && song_cache_at(frame->track_visit, position, frame)) return position;
     while (frame->future_index < frame->future_count &&
            frame->future_time[frame->future_index] <= position) {
@@ -262,7 +263,7 @@ double player_media_fraction(const player_frame_t *frame, double elapsed)
 size_t player_highlight_bytes(const player_frame_t *frame, double elapsed)
 {
     if (frame->cue_end <= frame->cue_start) return strlen(frame->lyric);
-    const double position = frame->position + frame->speed * fmax(0, elapsed);
+    const double position = frame->position + frame->speed * (fmax(0, elapsed) + frame->lyric_advance_seconds);
     const double fraction = fmin(1.0, fmax(0.0,
         (position - frame->cue_start) / (frame->cue_end - frame->cue_start)));
     // The source supplies cue timings. Like the raw SRT preview, advance across

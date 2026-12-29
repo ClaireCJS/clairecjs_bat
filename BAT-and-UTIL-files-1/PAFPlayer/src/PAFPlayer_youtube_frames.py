@@ -8,6 +8,7 @@ import ntpath
 import re
 import threading
 import time
+from PAFPlayer_browser_timeline import BrowserTimeline
 
 
 _BROWSERS = {"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "vivaldi.exe", "opera.exe"}
@@ -177,6 +178,7 @@ class YouTubeFrameFeed:
 
     def _watch(self):
         previous = None
+        timeline_reader = BrowserTimeline()
         next_capture = 0.0
         missing = 0
         try:
@@ -205,6 +207,7 @@ class YouTubeFrameFeed:
                         picture = waiting_picture(window[1])
                     except (ImportError, OSError, ValueError):
                         pass
+                progress = timeline_reader.read(window[1]) if window else None
                 with self.lock:
                     if window:
                         missing = 0
@@ -221,6 +224,7 @@ class YouTubeFrameFeed:
                                 "duration_seconds": 0, "lyric_timeline": [], "track_visit": self.visit,
                                 "metadata": {"Song": window[1], "Artist": "YouTube"},
                                 "art_count": 1, "source": "youtube_frames",
+                                **(progress or {"progress_available":False}),
                             })
                         else:
                             self.frame = None

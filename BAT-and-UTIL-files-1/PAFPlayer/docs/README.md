@@ -1058,3 +1058,12 @@ When Windows media publishing is enabled, PAFPlayer copies a matching local LRC 
 ### MilkDrop SRT and embedded lyrics (V835)
 
 MilkDrop uses an existing .lrc first. Otherwise PAFPlayer exports its loaded lyrics, including SRT sidecars and embedded lyrics, as LRC. Plain embedded lyrics use estimated timing. Existing cache entries are preserved.
+
+
+### Waveshare controls and timing (V837)
+
+Open **Waveshare Frame** from the main configuration tabs. Its panel expands inline; the ↗ link opens the screen fleet separately. Find screens first, then enter an IP if needed. Each card names whether the display is connected and is leader, follower, or waiting. It shows installed firmware, available update target, explicit from/to version, restart reason, and screenshot controls.
+
+Use **Lyric display advance** to schedule lyric updates early. The saved last-test summary shows the selected advance and the measured full-screen refresh latency separately; it also shows the actual post-compensation refresh offset. Measurements come from completion of an LVGL refresh, including its artwork repaint, and are tied to a versioned hardware report.
+
+Artist and song title animation each have 40 waveform choices. Speed and depth sliders appear when relevant, and some waveforms add a named shape control. #robot, #stackchan, #chan and #sc open the installed StackChan PC face, without enabling its physical robot mode. YouTube progress uses the matching browser Windows media timeline when that timeline is available.

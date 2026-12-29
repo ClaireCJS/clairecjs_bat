@@ -1,5 +1,9 @@
 # PAFPlayer changelog
 
+## V837 - December 29, 2026
+
+- Fix new attrib.lst records so the Marked comment starts after a blank line in the generated header. Add a timing advance and report measured full-refresh latency separately, plus inline Waveshare fleet controls, screen screenshots, 40 artist/title throb types and StackChan PC-face aliases.
+
 ## V835 - December 28, 2026
 
 - MilkDrop uses an existing .lrc first. Otherwise PAFPlayer exports its loaded lyrics, including SRT sidecars and embedded lyrics, as LRC. Plain embedded lyrics use estimated timing. Existing cache entries are preserved.

@@ -1,5 +1,6 @@
 #include "text_shadow.h"
 #include "text_halo.h"
+#include "alpha_scale.h"
 #include "player.h"
 #include <stdlib.h>
 #include <string.h>
@@ -21,6 +22,7 @@ typedef struct {
     uint8_t *pixels;
     size_t capacity;
     lv_image_dsc_t image;
+    lv_point_t ink_offset;
 } shadow_t;
 
 static shadow_t *shadows;
@@ -230,6 +232,22 @@ bool text_shadow_prepare(lv_obj_t *label, const char *text, unsigned owner, bool
     p->raw_text[0] = 0;
     p->image = (lv_image_dsc_t){.header = {.magic = LV_IMAGE_HEADER_MAGIC, .cf = LV_COLOR_FORMAT_A8,
         .w = image_width, .h = image_height, .stride = stride}, .data_size = bytes, .data = p->pixels};
+    alpha_box_t ink;
+    p->ink_offset = (lv_point_t){0, 0};
+    if (alpha_bounds(p->pixels, image_width, image_height, stride, &ink)) {
+        const unsigned pitch = (ink.width + 3) & ~3u;
+        for (unsigned y = 0; y < ink.height; ++y) {
+            uint8_t *dest = p->pixels + y * pitch;
+            memmove(dest, p->pixels + (y + ink.y) * stride + ink.x, ink.width);
+            memset(dest + ink.width, 0, pitch - ink.width);
+        }
+        const size_t packed_bytes = pitch * ink.height;
+        uint8_t *packed = heap_caps_realloc(p->pixels, packed_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (packed) { p->pixels = packed; p->capacity = packed_bytes; }
+        p->image.header.w = ink.width; p->image.header.h = ink.height;
+        p->image.header.stride = pitch; p->image.data_size = packed_bytes;
+        p->image.data = p->pixels; p->ink_offset = (lv_point_t){ink.x, ink.y};
+    }
     p->valid = true;
     return true;
 }
@@ -301,8 +319,9 @@ bool text_shadow_draw(lv_obj_t *label, lv_layer_t *layer, const char *text, unsi
     lv_draw_image_dsc_t image;
     lv_draw_image_dsc_init(&image);
     image.src = &p->image; image.recolor = lv_color_black(); image.recolor_opa = LV_OPA_COVER;
-    const lv_area_t area = {bounds.x1 - TEXT_HALO_PAD, bounds.y1 - TEXT_HALO_PAD,
-        bounds.x1 - TEXT_HALO_PAD - 1 + p->image.header.w, bounds.y1 - TEXT_HALO_PAD - 1 + p->image.header.h};
+    const int x = bounds.x1 - TEXT_HALO_PAD + p->ink_offset.x;
+    const int y = bounds.y1 - TEXT_HALO_PAD + p->ink_offset.y;
+    const lv_area_t area = {x, y, x - 1 + p->image.header.w, y - 1 + p->image.header.h};
     lv_draw_image(layer, &image, &area);
     layer->_clip_area = original;
     return true;

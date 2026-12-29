@@ -1,0 +1,14 @@
+{
+  "firmware": "v1.0.58",
+  "tested_at": "2026-12-29",
+  "advance_ms": 200.0,
+  "intrinsic_p95_ms": 214.4,
+  "raw_p95_ms": 14.4,
+  "raw_min_ms": -55.1,
+  "raw_max_ms": 108.5,
+  "sample_count": 83,
+  "maximum_preparation_ms": 128.4,
+  "timing_outlier_count": 1,
+  "measurement": "Measured from playback cue to completed LVGL refresh; intrinsic includes the selected advance. One 128.4 ms cue-preparation spike caused one 108.5 ms late refresh; the timing check did not pass its 5 ms preparation limit.",
+  "test_report": "tests/reports/waveshare-v58-final-measured-timing-20261229.json"
+}

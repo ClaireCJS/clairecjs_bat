@@ -2,6 +2,7 @@
 #include "options.hpp"
 #include "console_help.hpp"
 #include "readme_sync.hpp"
+#include "hdr_visual.hpp"
 #include <iomanip>
 #include <map>
 #include <set>
@@ -48,7 +49,7 @@ enum Action
     ShorterHold, CycleDecade, ToggleTen, CompareTen, KeyHelp, PatternInfo, FpsHud, LowerCap, RaiseCap, ForwardPalette, BackPalette, Favorite, SaveFavorite, ToggleEnhanced, CompareEnhanced, Gradient,
     DifferentScreens, SameScreens, SpanScreens, WarpLeft, WarpRight, WarpUp, WarpDown, WarpGrow, WarpShrink, WarpReset, SavePaletteSpeed, SavePatternDuration, SaveSpanCenter, ToggleMultiFullscreen, PreviousPattern, TransitionSettings,
     Nits600, Nits1500, Nits3000, Cap30, Cap60, Cap120, Cap144, Cap165, Cap240, Cap360, Cap500,
-    Era1990, Era2000, Era2010, Era2020, Era2030, ToggleVivid, LaunchAnsi, ToggleStartup
+    Era1990, Era2000, Era2010, Era2020, Era2030, ToggleVivid, LaunchAnsi, ToggleStartup, LaunchHdrTest
 };
 struct View
 {
@@ -60,18 +61,20 @@ struct View
 struct Request
 {
     int era = -1, place = -1, defaultEra = -1, defaultFull = -1, action = 0, nits = -1, defaultNits = -1;
-    bool status = false, help = false, ansi = false, ansiFullscreen = false;
+    bool status = false, help = false, ansi = false, ansiFullscreen = false, hdrTest = false;
     std::wstring readyEvent;
     bool defaultsOnly() const
     {
         return (defaultEra >= 0 || defaultFull >= 0 || defaultNits >= 0) && place < 0 && era < 0 && nits < 0 && !action && !status;
     }
 };
-static const wchar_t *help = LR"(AcidWarp 2030 1.16.0
+static const wchar_t *help = LR"(AcidWarp 2030 1.18.1
 
 COMMAND LINE
   AcidWarp2030.exe --mode 1990s|2000s|2010s|2020s|2030s
   --ansi                        ANSiWarp: interactive terminal-only AcidWarp
+  --hdr-test                    HDR nits comparison, waits for Space
+  HDR test: P/Backspace next/previous, S layout, 1/2/3 targets, Space keys, Q finish
   Tray / surface menu: Launch ANSiWarp in a new fullscreen terminal
   --windowed / --fullscreen / --wallpaper
   --switch-to-fullscreen
@@ -163,6 +166,7 @@ Request parse(const wchar_t *line)
             if(s==L"--nits") r.nits=n; else r.defaultNits=n;
         }
         else if(s==L"--ansi") r.ansi=true;
+        else if(s==L"--hdr-test") r.hdrTest=true;
         else if(s==L"--internal-ansi-fullscreen") r.ansiFullscreen=true;
         else if(s==L"--internal-worker") r.readyEvent=value();
         else if (s == L"--mode")
@@ -536,6 +540,20 @@ void action(int id)
         if(monitorCount()<2)break;
         layout=Layout(id-DifferentScreens);loadGeometry();persistGeometry();makeViews();break;
     case TransitionSettings:showTransitionSettings();break;
+    case LaunchHdrTest: {
+        wchar_t exe[32768]{};
+        DWORD count = GetModuleFileNameW(nullptr, exe, 32768);
+        if (!count || count >= 32768) throw std::runtime_error("Could not locate the HDR comparison executable");
+        std::wstring command = L"\"" + std::wstring(exe) + L"\" --hdr-test";
+        STARTUPINFOW startup{sizeof(startup)};
+        PROCESS_INFORMATION process{};
+        if (!CreateProcessW(exe, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
+                            nullptr, nullptr, &startup, &process))
+            throw std::runtime_error("Could not start the HDR nits comparison");
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+        break;
+    }
     case LaunchAnsi:launchAnsiWarp();break;
     case ToggleStartup:setStartWithWindows(!startWithWindows());break;
     case SavePatternDuration:
@@ -669,6 +687,7 @@ void action(int id)
     case Windowed: message=L"Windowed"; break; case Fullscreen: message=L"Fullscreen"; break; case Wallpaper: message=L"Desktop wallpaper"; break;
     case Pause: message=L"Paused"; break; case Resume: message=L"Resumed"; break;
     case LaunchAnsi:message=L"Launching ANSiWarp";break;
+    case LaunchHdrTest:message=L"HDR comparison waiting for Space";break;
     case ToggleStartup:message=startWithWindows()?L"Start with Windows enabled for this account":L"Start with Windows disabled";break;
     case CycleDecade:case Era1990:case Era2000:case Era2010:case Era2020:case Era2030:
         message=std::to_wstring(1990+10*scene->decade)+L"s mode"; break;
@@ -834,6 +853,7 @@ void menu()
     item(overlays,KeyHelp,L"Keyboard summary",scene->helpVisible);
     item(overlays,PatternInfo,L"Preset, resolution, color and pattern (F4)",scene->infoVisible);
     item(overlays,FpsHud,L"Frames per second",scene->fpsVisible);
+    item(root,LaunchHdrTest,L"HDR nits comparison...");
     item(root,LaunchAnsi,L"Launch ANSiWarp (fullscreen terminal)");
     item(root,scene->paused?Resume:Pause,scene->paused?L"Resume":L"Pause");
     item(root,Quit,L"Quit");
@@ -1094,6 +1114,7 @@ int runApplication()
             showHelp();
             return 0;
         }
+        if(r.hdrTest) return runHdrVisualTest();
         if(r.ansi){
             int initial=r.era>=0?r.era:readValue(L"Modern",1);
             const int decades[]={0,4,1,2,3};
@@ -1285,7 +1306,7 @@ int wmain()
     Request request;
     try{request=parse(GetCommandLineW());}
     catch(...){request.help=true;}
-    if(!request.readyEvent.empty() || request.help || request.ansi || request.status || request.defaultsOnly() ||
+    if(!request.readyEvent.empty() || request.help || request.ansi || request.hdrTest || request.status || request.defaultsOnly() ||
        request.action==Quit || FindWindowW(controlClass,nullptr))
         return runApplication();
     // Console commands keep the caller waiting. A visualizer runs in a

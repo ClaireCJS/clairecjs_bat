@@ -201,6 +201,23 @@ Ctrl+Alt+arrows moves the center in increments of 2.5% of the canvas. Ctrl+Alt+p
 
 Ctrl+Alt+Numpad Plus now controls warp size. Use Ctrl+Alt+T for the original/enhanced color comparison.
 
+## HDR nits comparison
+
+Choose **HDR nits comparison...** at the top level of the visualizer or tray right-click menu, or run `AcidWarp2030.exe --hdr-test`. A separate comparison window opens on the active HDR display with the highest reported peak. Press **Space** in that window to begin. It starts with a single frozen pattern at 600 nits.
+
+| Key | Comparison control |
+| --- | --- |
+| S | Toggle single view and side-by-side columns |
+| 1 / 2 / 3 | In single view, select 600 / 1500 / 3000 nits. In columns, toggle the corresponding section |
+| P / Backspace | Next / previously visited frozen pattern on all sections |
+| G | Toggle the current frozen pattern and a grayscale ramp |
+| Space | Show or hide the comparison key summary after starting |
+| Q / Esc | Finish the test and choose a saved nits default |
+
+Visible columns expand equally to fill the screen. One visible section stays fullscreen, and the final visible section stays enabled. The same frozen pattern and palette are used for all targets. The labels show the requested targets, while the HDR renderer maps them to the reported display capability. The comparison opens at its Space prompt on every launch. P cycles through all 40 patterns with a shared frozen palette and seed, and every visible section updates together. Backspace retraces the patterns visited during this test, using the same shared seed and frozen palette in every section. At the first pattern, Backspace keeps that pattern visible. P and Backspace during the ramp return to the pattern view.
+
+When you finish with Q, Esc, or the window close button, a smaller window shows the current saved default. Select 600, 1500, or 3000 nits with 1, 2, or 3, then press Enter to save it for future launches. Q or Esc closes that window while keeping the current default. The choice is saved as [Display] PeakNits in the executable's INI sidecar.
+
 ## HDR brightness
 
 `--nits 3000` sets the active session's HDR peak. When sent to a running graphical copy, it also shows per-monitor target and reported-maximum feedback. `--set-default-nits 3000` saves the default for future launches. Accepted values are 80–10000 nits. The built-in fallback is 3000 nits; your INI currently specifies 1500 nits. This is a requested rendering target. Enhanced HDR rolls each color smoothly into the lower of the target and the available display peak. This preserves gradation in saturated highlights even when conversion to scRGB would raise a channel above the ceiling. Use --status to see mapped_peak. The actual display luminance depends on the monitor and signal path. See docs/HDR-COLOR-RESEARCH.md for the mapping and its limits.

@@ -11,6 +11,8 @@ void swarm_online(bool online);
 uint32_t swarm_remote_leader(void);
 void swarm_publish(const char *path, const void *data, size_t size,
                    double server_time, unsigned local_clock);
+bool swarm_publish_owned(const char *path, uint8_t **data, size_t size,
+                         double server_time, unsigned local_clock);
 void swarm_clear_art(void);
 bool swarm_is_leader(void);
 void swarm_update_request(const char *digest);

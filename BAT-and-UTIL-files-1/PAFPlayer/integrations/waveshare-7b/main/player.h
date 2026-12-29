@@ -21,6 +21,7 @@ typedef struct {
     double source_position, source_epoch;
     double media_position, duration;
     double speed;
+    double lyric_advance_seconds;
     bool reverse_emoji, movie, timed_text;
     double cue_start;
     double cue_end;

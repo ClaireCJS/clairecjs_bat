@@ -1,3 +1,4 @@
+#include "board.h"
 #include "swarm.h"
 #include "swarm_update.h"
 
@@ -101,7 +102,7 @@ done:
     free(expected);
     if (result == ESP_OK) {
         ESP_LOGI(TAG, "Verified peer firmware. Restarting.");
-        esp_restart();
+        display_board_reboot("Verified firmware update; restarting into the updated app");
     }
     ESP_LOGW(TAG, "Peer update failed. Check the leader, release digest and OTA partition layout.");
     atomic_store(&updating, false);

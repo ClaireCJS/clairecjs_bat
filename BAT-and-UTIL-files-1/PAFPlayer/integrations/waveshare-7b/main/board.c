@@ -12,6 +12,8 @@
 #include "esp_lcd_touch_gt911.h"
 #include "esp_lv_adapter.h"
 #include "esp_system.h"
+#include "esp_attr.h"
+#include <stdio.h>
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/idf_additions.h"
@@ -20,6 +22,51 @@
 
 // Pin assignments and 7B timing are documented in THIRD-PARTY-NOTICES.md.
 static const char *TAG = "waveshare_7b";
+static RTC_NOINIT_ATTR struct {
+    uint32_t magic, count;
+    char reason[160];
+} boot_record;
+enum { BOOT_RECORD_MAGIC = 0x50414652 };
+
+static const char *reset_name(esp_reset_reason_t reason)
+{
+    switch (reason) {
+    case ESP_RST_POWERON: return "Power on";
+    case ESP_RST_EXT: return "External reset button";
+    case ESP_RST_SW: return "Software restart";
+    case ESP_RST_PANIC: return "Firmware panic";
+    case ESP_RST_INT_WDT: return "Interrupt watchdog timeout";
+    case ESP_RST_TASK_WDT: return "Task watchdog timeout";
+    case ESP_RST_WDT: return "Watchdog reset";
+    case ESP_RST_BROWNOUT: return "Power supply brownout";
+    default: return "Hardware reset";
+    }
+}
+
+void display_board_boot_log(void)
+{
+    const esp_reset_reason_t reset = esp_reset_reason();
+    const bool valid = boot_record.magic == BOOT_RECORD_MAGIC;
+    if (!valid || reset == ESP_RST_POWERON) boot_record.count = 0;
+    if (!valid || reset != ESP_RST_SW)
+        snprintf(boot_record.reason, sizeof(boot_record.reason), "%s", reset_name(reset));
+    boot_record.magic = BOOT_RECORD_MAGIC;
+    ++boot_record.count;
+    ESP_LOGW(TAG, "Device boot %u; reason: %s", (unsigned)boot_record.count, boot_record.reason);
+}
+
+const char *display_board_boot_reason(void) { return boot_record.reason; }
+unsigned display_board_boot_count(void) { return boot_record.count; }
+
+void display_board_reboot(const char *reason)
+{
+    boot_record.magic = BOOT_RECORD_MAGIC;
+    snprintf(boot_record.reason, sizeof(boot_record.reason), "%s", reason);
+    ESP_LOGW(TAG, "Rebooting: %s", boot_record.reason);
+    vTaskDelay(pdMS_TO_TICKS(80));
+    esp_restart();
+}
+
 static const gpio_num_t touch_interrupt = GPIO_NUM_4;
 static i2c_master_dev_handle_t control_chip;
 static const lv_draw_buf_t *last_scanout;
@@ -364,7 +411,7 @@ static void recover_display(void *context)
                 (missed_checks >= RESET_AFTER || control_errors >= RESET_AFTER)) {
             ESP_LOGE(TAG, "Display recovery exhausted: missed flushes=%u, panel control errors=%u. Rebooting.",
                      missed_checks, control_errors);
-            esp_restart();
+            display_board_reboot("Display watchdog: no completed screen flush after recovery attempts");
         }
     }
 }

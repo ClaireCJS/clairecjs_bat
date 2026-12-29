@@ -102,8 +102,11 @@ static bool song_characters_ready;
 static bool pending_full_speed;
 static bool normal_scanout;
 
+static void record_presented_cue(void);
+
 static void acknowledge_presented_frame(lv_event_t *event)
 {
+    record_presented_cue();
     player_display_presented(song_characters_ready ? pending_display_visit : 0);
     if (pending_full_speed) {
         display_board_full_speed();
@@ -116,14 +119,36 @@ typedef struct {
     int64_t timestamp;
     bool changed, cached, prelayout;
     unsigned work_kind;
+    unsigned scale, future_scale, sync_builds, jobs, cache_bytes;
+    double advance_ms, speed;
 } cue_metric_t;
 static QueueHandle_t cue_metrics;
+static cue_metric_t pending_cue;
+static bool pending_cue_ready;
+static void record_presented_cue(void)
+{
+    if (!pending_cue_ready || !cue_metrics) return;
+    pending_cue_ready = false;
+    const int64_t ready = esp_timer_get_time();
+    pending_cue.position += pending_cue.speed * (ready - pending_cue.timestamp) / 1000000.;
+    pending_cue.preparation_ms = (ready - pending_cue.timestamp) / 1000.;
+    pending_cue.work_kind = 4;
+    xQueueSend(cue_metrics, &pending_cue, 0);
+}
 
 static void log_cue_metrics(void *unused)
 {
     cue_metric_t metric;
     for (;;) {
         if (xQueueReceive(cue_metrics, &metric, portMAX_DELAY) != pdTRUE) continue;
+        if (metric.work_kind == 4) {
+            const double delta_ms = (metric.position-metric.cue)*1000.;
+            ESP_LOGI(TAG, "Lyric refresh-complete cue=%.3f raw_delta_ms=%.1f advance_ms=%.1f intrinsic_ms=%.1f render_ms=%.1f",
+                metric.cue, delta_ms, metric.advance_ms,
+                (metric.speed > 0 ? delta_ms/metric.speed : delta_ms) + metric.advance_ms,
+                metric.preparation_ms);
+            continue;
+        }
         if (metric.work_kind) {
             ESP_LOGI(TAG, "Render profile kind=%u work_ms=%.1f cue=%.3f",
                 metric.work_kind, metric.preparation_ms, metric.cue);
@@ -133,8 +158,9 @@ static void log_cue_metrics(void *unused)
             "Lyric visit=%d cue=%.3fs rendered=%.3fs delta_ms=%.0f uptime_us=%lld",
             metric.visit, metric.cue, metric.position, (metric.position-metric.cue)*1000,
             (long long)metric.timestamp);
-        ESP_LOGI(TAG, "Lyric preparation %.1f ms, cached=%d prelayout=%d",
-            metric.preparation_ms, metric.cached, metric.prelayout);
+        ESP_LOGI(TAG, "Lyric preparation %.1f ms, cached=%d prelayout=%d scale=%u future_scale=%u sync=%u jobs=%u cache=%u",
+            metric.preparation_ms, metric.cached, metric.prelayout, metric.scale, metric.future_scale,
+            metric.sync_builds, metric.jobs, metric.cache_bytes);
     }
 }
 
@@ -605,27 +631,36 @@ static cached_glyph_t *prepare_glyph(uint32_t codepoint)
     glyph->fill.data = memory + span;
     glyph->outline_offset = glyph->fill_offset = (lv_point_t){-TEXT_HALO_PAD, -TEXT_HALO_PAD};
     glyph->memory_bytes = span * 2;
-    alpha_box_t ink;
-    if (alpha_bounds(memory + span, width, height, stride, &ink)) {
+    // Compact both masks in place; empty canvas margins must not consume the
+    // RAM needed to receive the next cover and prepare the next lyric.
+    const uint8_t *source_masks[2] = {memory, memory + span};
+    lv_image_dsc_t *masks[2] = {&glyph->outline, &glyph->fill};
+    lv_point_t *offsets[2] = {&glyph->outline_offset, &glyph->fill_offset};
+    size_t packed_total = 0;
+    for (unsigned n = 0; n < 2; ++n) {
+        alpha_box_t ink;
+        if (!alpha_bounds(source_masks[n], width, height, stride, &ink))
+            ink = (alpha_box_t){0, 0, 1, 1};
         const int left = LV_MAX(0, ink.x - 1), top = LV_MAX(0, ink.y - 1);
-        const unsigned packed_width = LV_MIN(width, ink.x + (int)ink.width + 1) - left;
-        const unsigned packed_height = LV_MIN(height, ink.y + (int)ink.height + 1) - top;
-        const unsigned packed_stride = (packed_width + 3) & ~3u;
-        const size_t packed_span = (packed_stride * packed_height + 63) & ~(size_t)63;
-        uint8_t *packed = heap_caps_aligned_alloc(64, span + packed_span, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-        if (packed) {
-            memcpy(packed, memory, span);
-            memset(packed + span, 0, packed_span);
-            for (unsigned y = 0; y < packed_height; ++y)
-                memcpy(packed + span + y * packed_stride, memory + span + (y + top) * stride + left, packed_width);
-            glyph->memory = packed; glyph->memory_bytes = span + packed_span;
-            glyph->outline.data = packed;
-            glyph->fill.data = packed + span;
-            glyph->fill.header.w = packed_width; glyph->fill.header.h = packed_height;
-            glyph->fill.header.stride = packed_stride; glyph->fill.data_size = packed_stride * packed_height;
-            glyph->fill_offset = (lv_point_t){left - TEXT_HALO_PAD, top - TEXT_HALO_PAD};
-            free(memory);
+        const unsigned w = LV_MIN(width, ink.x + (int)ink.width + 1) - left;
+        const unsigned h = LV_MIN(height, ink.y + (int)ink.height + 1) - top;
+        const unsigned pitch = (w + 3) & ~3u;
+        for (unsigned y = 0; y < h; ++y) {
+            uint8_t *dest = memory + packed_total + y * pitch;
+            memmove(dest, source_masks[n] + (y + top) * stride + left, w);
+            memset(dest + w, 0, pitch - w);
         }
+        masks[n]->header.w = w; masks[n]->header.h = h;
+        masks[n]->header.stride = pitch; masks[n]->data_size = pitch * h;
+        masks[n]->data = memory + packed_total;
+        *offsets[n] = (lv_point_t){left - TEXT_HALO_PAD, top - TEXT_HALO_PAD};
+        packed_total += (pitch * h + 63) & ~(size_t)63;
+    }
+    const size_t fill_offset = glyph->fill.data - memory;
+    uint8_t *packed = heap_caps_realloc(memory, packed_total, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (packed) {
+        glyph->memory = packed; glyph->outline.data = packed;
+        glyph->fill.data = packed + fill_offset; glyph->memory_bytes = packed_total;
     }
     prepared_glyph_bytes += glyph->memory_bytes;
     return glyph;
@@ -639,7 +674,7 @@ typedef struct {
 static scaled_glyph_t *scaled_cache;
 static char *scaled_future_text;
 static unsigned scaled_future_scale, scaled_bytes, scaled_generation;
-enum { SCALED_GLYPH_COUNT = 64, SCALED_GLYPH_LIMIT = 320 * 1024 };
+enum { SCALED_GLYPH_COUNT = 64, SCALED_GLYPH_LIMIT = 448 * 1024 };
 
 static bool scaled_is_pinned(const cached_glyph_t *p)
 {
@@ -667,7 +702,7 @@ typedef struct { cached_glyph_t glyph; unsigned pending_index; } scaled_result_t
 typedef struct { uint32_t cp; unsigned scale, bytes; bool active; } scaled_pending_t;
 static scaled_pending_t *scaled_pending;
 static QueueHandle_t scale_jobs, scale_results;
-static unsigned pending_bytes, pending_count;
+static unsigned pending_bytes, pending_count, synchronous_builds;
 static bool scale_worker_started;
 
 static bool make_scaled_plan(cached_glyph_t *base, uint32_t cp, unsigned scale, scaled_job_t *job)
@@ -731,7 +766,7 @@ static bool ensure_scaled_cache(void)
     if (!scale_results) scale_results = xQueueCreateWithCaps(SCALED_GLYPH_COUNT, sizeof(scaled_result_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (scale_jobs && scale_results && !scale_worker_started)
         scale_worker_started = xTaskCreatePinnedToCoreWithCaps(scale_worker, "glyph_scale", 8192,
-            NULL, 1, NULL, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) == pdPASS;
+            NULL, 6, NULL, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) == pdPASS;
     return true;
 }
 
@@ -810,6 +845,7 @@ static cached_glyph_t *scaled_glyph(uint32_t cp, unsigned scale, bool create, bo
     if (!create) return NULL;
     scaled_job_t job;
     if (!make_scaled_plan(base, cp, scale, &job) || !scaled_room(job.total)) return NULL;
+    ++synchronous_builds;
     return publish_scaled(build_scaled_job(&job), future);
 }
 
@@ -1232,7 +1268,9 @@ static void create_lyrics_screen(void)
     lv_obj_remove_flag(lyric_viewport, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_OVERFLOW_VISIBLE);
     lv_obj_set_size(lyric_viewport, SCREEN_WIDTH, LYRIC_BOTTOM - LYRIC_TOP);
     lv_obj_set_pos(lyric_viewport, 0, LYRIC_TOP);
-    line_group = lv_label_create(lyric_viewport);
+    line_group = lv_obj_create(lyric_viewport);
+    lv_obj_remove_style_all(line_group);
+    lv_obj_remove_flag(line_group, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_transform_pivot_x(line_group, 0, 0);
     lv_obj_set_style_transform_pivot_y(line_group, 0, 0);
     lv_obj_set_style_text_font(line_group, &lv_font_montserrat_48, 0);
@@ -1675,6 +1713,7 @@ static void refresh_display_work(lv_timer_t *timer)
 
     if (content_changed || resized) {
         const int64_t prepare_started = esp_timer_get_time();
+        const unsigned builds_before = synchronous_builds;
         strcpy(rendered_line, line);
         rendered_as_lyric = lyric;
         rendered_with_emoji = atlas != NULL;
@@ -1692,7 +1731,7 @@ static void refresh_display_work(lv_timer_t *timer)
             bottom - top, lyric ? 640 : 256, spacing, atlas ? FRAME_EMOJI_SIZE : 0);
         if (!layout) return;
         lv_obj_set_style_text_line_space(line_group, spacing, 0);
-        lv_label_set_text_static(line_group, rendered_line);
+        // Geometry and raster masks are already prepared; do not run LVGL text layout again.
         rendered_scale = layout->scale;
         lv_obj_set_size(line_group, layout->width * rendered_scale / 256,
             layout->height * rendered_scale / 256);
@@ -1731,9 +1770,13 @@ static void refresh_display_work(lv_timer_t *timer)
             lv_obj_set_style_transform_scale_y(line_group, layout->scale, 0);
         }
         const cue_metric_t metric = {.visit = current.track_visit, .cue = current.cue_start,
-            .position = position, .timestamp = now,
+            .position = position - current.speed * current.lyric_advance_seconds, .timestamp = now,
+            .advance_ms = current.lyric_advance_seconds * 1000., .speed = current.speed,
             .preparation_ms = (esp_timer_get_time()-prepare_started)/1000.0,
-            .changed = content_changed && lyric, .cached = lyric_bitmap_ready && prepared_native_size, .prelayout = prelayout};
+            .changed = content_changed && lyric, .cached = lyric_bitmap_ready && prepared_native_size, .prelayout = prelayout,
+            .scale = rendered_scale, .future_scale = scaled_future_scale, .sync_builds = synchronous_builds - builds_before,
+            .jobs = pending_count, .cache_bytes = scaled_bytes};
+        if (metric.changed) { pending_cue = metric; pending_cue_ready = true; }
         if (cue_metrics) xQueueSend(cue_metrics, &metric, 0);
     }
     // The expensive cue setup above can consume part of the lyric's duration.
@@ -1779,6 +1822,7 @@ static void profile_render(lv_event_t *event)
 
 void app_main(void)
 {
+    display_board_boot_log();
     ESP_ERROR_CHECK(nvs_flash_init());
     load_settings();
     glyphs = heap_caps_calloc(TEXT_CAPACITY, sizeof(*glyphs), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);

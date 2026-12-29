@@ -1,4 +1,5 @@
 #include "network.h"
+#include "board.h"
 #include "player.h"
 #include "player_clock.h"
 #include "swarm.h"
@@ -110,6 +111,15 @@ static esp_err_t receive_http(esp_http_client_event_t *event)
             response->local_clock_plus_one = (unsigned)second + 1;
         }
     }
+    if (event->event_id == HTTP_EVENT_ON_HEADER && event->header_key && event->header_value &&
+            strcasecmp(event->header_key, "Content-Length") == 0 && !response->data) {
+        char *end;
+        const unsigned long length = strtoul(event->header_value, &end, 10);
+        if (end != event->header_value && !*end && length && length <= response->limit) {
+            response->data = heap_caps_malloc(length + 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+            if (response->data) response->capacity = length + 1;
+        }
+    }
     if (event->event_id != HTTP_EVENT_ON_DATA || event->data_len <= 0) return ESP_OK;
     const size_t incoming = (size_t)event->data_len;
     if (response->failed || incoming > response->limit - response->size) {
@@ -189,7 +199,7 @@ static bool poll_player(player_frame_t *frame)
         if (!upstream_peer) {
             if (frame->state != TRACK_ACTIVE || frame->art_generation != previous_generation ||
                 frame->track_visit != previous_visit) swarm_clear_art();
-            swarm_publish("/api/status", response.data, response.size, response.server_time,
+            swarm_publish_owned("/api/status", &response.data, response.size, response.server_time,
                           response.local_clock_plus_one);
         }
     }
@@ -241,7 +251,6 @@ static void prefetch_next_cover(album_art_t *cached, uint32_t *cached_key)
 {
     response_t response = {.limit = PREFETCH_LIMIT};
     if (get_response("/api/waveshare/next-art", &response) && response.size > 4) {
-        if (!upstream_peer) swarm_publish("/api/waveshare/next-art", response.data, response.size, 0, 0);
         const uint8_t *bytes = response.data;
         const uint32_t key = (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8)
             | ((uint32_t)bytes[2] << 16) | ((uint32_t)bytes[3] << 24);
@@ -251,6 +260,7 @@ static void prefetch_next_cover(album_art_t *cached, uint32_t *cached_key)
             *cached_key = 0;
             if (album_art_decode(bytes + 4, response.size - 4, cached)) *cached_key = key;
         }
+        if (!upstream_peer) swarm_publish_owned("/api/waveshare/next-art", &response.data, response.size, 0, 0);
     }
     free(response.data);
 }
@@ -287,7 +297,7 @@ static bool read_art(player_frame_t *frame, unsigned rotation, bool *canvas_avai
     // the artwork download. The queue holds its own copy of the earlier status.
     if (poll_player(frame) && frame->state == TRACK_ACTIVE
             && frame->art_generation == art.generation && frame->track_visit == art.track_visit) {
-        if (!upstream_peer) swarm_publish("/api/art", response.data, response.size, 0, 0);
+        if (!upstream_peer) swarm_publish_owned("/api/art", &response.data, response.size, 0, 0);
         free(response.data);
         publish_art(&art);
         return true;
@@ -389,6 +399,11 @@ static void player_worker(void *context)
             } else {
                 frame->retry_count = misses;
                 xQueueOverwrite(frame_queue, frame);
+            }
+            if (misses >= 100) {
+                char reason[150];
+                snprintf(reason, sizeof(reason), "Waiting for PAFPlayer failed %u consecutive tries; server %s:666", misses, player_host);
+                display_board_reboot(reason);
             }
             vTaskDelay(pdMS_TO_TICKS(650));
             continue;

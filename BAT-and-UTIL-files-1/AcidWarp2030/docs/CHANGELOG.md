@@ -1,5 +1,17 @@
 # AcidWarp 2030 changelog
 
+## 1.18.1
+
+Backspace returns to the previous visited frozen pattern in the HDR nits comparison, synchronized across all visible sections. The comparison key summary and help describe the new control. [Release notes](../releases/AcidWarp2030_v1.18.1_notes.md).
+
+## 1.18.0
+
+HDR comparison adds P for synchronized frozen pattern changes, Q to finish, and Space for its own key summary. The finish screen offers 600, 1500, or 3000 nits as a saved startup default with an explicit Enter-to-save action. [Release notes](../releases/AcidWarp2030_v1.18.0_notes.md).
+
+## 1.17.0
+
+Adds HDR nits comparison to both right-click menus and --hdr-test. Space starts the comparison, S toggles single view and columns, and 1/2/3 select targets or toggle sections that expand to fill the screen. [Release notes](../releases/AcidWarp2030_v1.17.0_notes.md).
+
 ## 1.16.0
 
 Improves the HDR highlight shoulder so saturated colors keep their gradation near the display ceiling. Verified seven GPU color ramps, live 600/1500/3000-nit output and 4K fullscreen at 120 FPS. Adds a pinned DOS and older Windows SDL comparison for classic mode. [Release notes](../releases/AcidWarp2030_v1.16.0_notes.md).
