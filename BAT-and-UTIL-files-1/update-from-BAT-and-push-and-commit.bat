@@ -129,7 +129,8 @@ rem Manually-selected copies from locations other than C:\BAT\ ——— Step #1
         rem Set vars for files & folders in subfolders that we want to publish:                
                 set PRIMARY_AUTOEXEC_BAT=%BAT%\%MACHINENAME_SCRIPT_AND_DROPBOX_AUTHORITY%\autoexec.btm
                 set        COLORTOOL_EXE=%UTIL%\ColorTool\ColorTool.exe
-                set        SOUNDS_FOLDER=%BAT%\sounds
+                set        SOUNDS_FOLDER_1=%BAT%\sounds
+                set        SOUNDS_FOLDER_2=%UTIL\sounds
         rem Set vars for files & folders in subfolders that we want to publish of stuff I created myself: documentation / sample folders:
                 set                       DOCS_FOLDER=%BAT%\docs
                 set                    SAMPLES_FOLDER=%BAT%\samples
@@ -152,7 +153,7 @@ rem Validate the above (and other) values that we will be using here:
         if 1 eq %DOCS_ONLY (
                 set to_validate=DOCS_FOLDER
         ) else (                
-                set to_validate=BAT UTIL PUBCL NOTES GIRDER_CONFIGURATION AUDIO_PROCESSING_NOTES PERL_SITELIB_CLAIRE_ZIP PERL_SITELIB_FULL_ZIP COLORTOOL_EXE PRIMARY_AUTOEXEC_BAT TCMD_INI TCMD_START_SCRIPT WINAMP_SETUP_NOTES WINDOWS_TERMINAL_SETTINGS DIVIDERS_FOLDER SAMPLES_FOLDER PYTHON_OFFICIAL_SITELIB_CLAIRE DOCS_FOLDER SOUNDS_FOLDER PAFPLAYER_FOLDER AUDIT_MUSIC_BATCH_FOLDER CLIPS4SALE_DOWNLOADER_FOLDER IMAGE_CAPTION_GENDER_FIXER_FOLDER AcidWarp2030_FOLDER
+                set to_validate=BAT UTIL PUBCL NOTES GIRDER_CONFIGURATION AUDIO_PROCESSING_NOTES PERL_SITELIB_CLAIRE_ZIP PERL_SITELIB_FULL_ZIP COLORTOOL_EXE PRIMARY_AUTOEXEC_BAT TCMD_INI TCMD_START_SCRIPT WINAMP_SETUP_NOTES WINDOWS_TERMINAL_SETTINGS DIVIDERS_FOLDER SAMPLES_FOLDER PYTHON_OFFICIAL_SITELIB_CLAIRE DOCS_FOLDER SOUNDS_FOLDER_1 SOUNDS_FOLDER_2 PAFPLAYER_FOLDER AUDIT_MUSIC_BATCH_FOLDER CLIPS4SALE_DOWNLOADER_FOLDER IMAGE_CAPTION_GENDER_FIXER_FOLDER AcidWarp2030_FOLDER
         )           
         call validate-environment-variables %to_validate%
 
@@ -197,7 +198,8 @@ rem Manually-selected files from locations other than C:\BAT\ ——— Step #3 
 
 
                 rem Subfolders that need to be copied once: pieces/artifacts:
-                        if isdir "%SOUNDS_FOLDER%"    %copy_S%  /E  %SOUNDS_FOLDER%    %TARGET_MAIN%\sounds
+                        if isdir "%SOUNDS_FOLDER_1%"  %copy_S%  /E  %SOUNDS_FOLDER_1%  %TARGET_MAIN%\sounds
+                        if isdir "%SOUNDS_FOLDER_2%"  %copy_S%  /E  %SOUNDS_FOLDER_2%  %TARGET_MAIN%\sounds
                         if isdir "%SAMPLES_FOLDER%"   %copy_S%  /E  %SAMPLES_FOLDER%   %TARGET_MAIN%\samples
                         if isdir "%DIVIDERS_FOLDER%"  %copy_S%  /E  %DIVIDERS_FOLDER%  %TARGET_MAIN%\dividers
 
