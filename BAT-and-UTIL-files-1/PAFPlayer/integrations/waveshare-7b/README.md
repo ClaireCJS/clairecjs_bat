@@ -4,9 +4,11 @@ Firmware for the **Waveshare ESP32-S3-Touch-LCD-7B, SKU 31726**. The 1024×600 d
 
 On first boot, enter your 2.4 GHz Wi-Fi details on the touchscreen. The default PAFPlayer address is `192.168.0.17` on port `666`. **Settings** lets you edit the address and choose the background, text, and sung lyric colors. The sung lyric color accepts **Rainbow** or a hex color. The screen saves your settings and resumes its lyrics view automatically on later power-ups.
 
-The title uses the full header width and wraps onto a second line when needed. The local clock sits at the lower left of the screen. Very long titles use a smaller font to fit the available space. Header and clock colors are configurable per screen or across the swarm.
+Long titles wrap and use a smaller font to fit. In the display's gear menu, set **Clock corner** to any corner or **Hidden**, and **Clock style** to **Digital** or **Analog (ticking seconds)**. The default is digital at the lower left. Clock-only changes apply as soon as you tap **Save**. Clock placement and style are saved separately for each display. Header and clock colors are configurable per screen or across the swarm.
 
 ## USB release
+
+The [v1.0.60 clock update](releases/PAFPlayer_Waveshare_7B_v1.0.60_release_notes.md) is an app-only update for existing installations.
 
 See [v1.0.49 release notes](releases/PAFPlayer_Waveshare_7B_v1.0.49_release_notes.md). Use the full image for a first installation and the app-only image for updates to an existing PAFPlayer 7B installation.
 

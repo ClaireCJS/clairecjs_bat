@@ -48,7 +48,7 @@ class WindowsVersionTests(unittest.TestCase):
 
     def test_bundled_sources_match_editable_sources(self):
         tree=ast.parse((ROOT/'PAFPlayer.py').read_text(encoding='utf-8-sig'))
-        for name,path in [('PAFPlayer_lockscreen_installer','lockscreen/lockscreen_installer.py'),('PAFPlayer_lockscreen','lockscreen/src/PAFPlayer_lockscreen.py'),('PAFPlayer_remote_lockscreen','src/PAFPlayer_remote_lockscreen.py')]:
+        for name,path in [('PAFPlayer_lockscreen_installer','integrations/lockscreen/lockscreen_installer.py'),('PAFPlayer_lockscreen','integrations/lockscreen/src/PAFPlayer_lockscreen.py'),('PAFPlayer_remote_lockscreen','src/PAFPlayer_remote_lockscreen.py')]:
             values=[]
             for node in tree.body:
                 if not isinstance(node,ast.Assign):continue

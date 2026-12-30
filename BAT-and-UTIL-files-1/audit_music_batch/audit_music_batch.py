@@ -528,13 +528,13 @@ def validate_audio_decode(source, ffmpeg, *, visible=True):
 # Published releases are deliberately separate from the timestamped safety
 # backups that the auditor makes before replacements. Update both values only
 # when publishing a new named release.
-AUDIT_MUSIC_BATCH_VERSION = "v217"
+AUDIT_MUSIC_BATCH_VERSION = "v218"
 _PENDING_ROOT_RENAME = None
 LYRIC_FINAL_TIMESTAMP_TOLERANCE_SECONDS = 2.0
 LYRIC_SRT_SUBSTANTIAL_OVERLAP_SECONDS = 0.25
 MAX_CONVERGENCE_VERIFICATION_PASSES = 5
 _ALBUM_METADATA_ACCEPTED_THIS_RUN = set()
-AUDIT_MUSIC_BATCH_RELEASE_NAME = "compilation-folder-recognition"
+AUDIT_MUSIC_BATCH_RELEASE_NAME = "rename-rollback-reporting"
 AUDIT_MUSIC_BATCH_RELEASE_DATE = "2026-12-30"
 
 # Set this to a full executable path only when automatic discovery cannot find
@@ -19572,18 +19572,21 @@ def apply_redundant_album_artist_filename_group(
             finalized.append((source, temporary, destination))
         for playlist, _original, updated, encoding in playlist_updates:
             playlist.write_text(updated, encoding=encoding)
-    except Exception:
+    except Exception as original_error:
+        rollback_errors = []
         for playlist, original, _updated, encoding in playlist_updates:
             try:
                 playlist.write_text(original, encoding=encoding)
-            except Exception:
-                pass
+            except Exception as exc:
+                rollback_errors.append(f"{playlist}: {type(exc).__name__}: {exc}")
         for source, _temporary, destination in reversed(finalized):
             try:
                 if destination.exists() and not source.exists():
                     tracked_rename(destination, source)
-            except Exception:
-                pass
+            except Exception as exc:
+                rollback_errors.append(
+                    f"{destination} could not be restored to {source}: {type(exc).__name__}: {exc}"
+                )
         finalized_temporaries = {
             temporary for _source, temporary, _destination in finalized
         }
@@ -19593,8 +19596,16 @@ def apply_redundant_album_artist_filename_group(
             try:
                 if temporary.exists() and not source.exists():
                     tracked_rename(temporary, source)
-            except Exception:
-                pass
+            except Exception as exc:
+                rollback_errors.append(
+                    f"{temporary} could not be restored to {source}: {type(exc).__name__}: {exc}"
+                )
+        if rollback_errors:
+            raise RuntimeError(
+                f"Grouped rename failed ({type(original_error).__name__}: {original_error}); "
+                "rollback was incomplete. Files were left in place; check these paths: "
+                + "; ".join(rollback_errors)
+            ) from original_error
         raise
 
     actions.append(f"renamed_group:{len(mappings)} files")

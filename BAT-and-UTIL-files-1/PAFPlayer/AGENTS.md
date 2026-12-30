@@ -130,3 +130,31 @@ was created. Do this for every release, including small fixes and deployments;
 do not report only a feature summary, folder, or version without filenames.
 If only instructions or documentation changed and no application release was
 created, say so explicitly; do not imply a new program version was released.
+
+## Tool and integration layout
+
+Keep active integration projects under `integrations/` (including`integrations/lockscreen` and `integrations/screensaver`). The top-level`tools/` directory is for current maintenance and release tooling only. Moveobsolete or no-longer-pertinent tools into `archive/tools/`; `tools/archive/`must not exist. Update scripts, tests, and documentation whenever these pathschange.
+
+## Backup-file placement
+
+Replacement backups (`*.bak*`) must never remain beside active source files. For
+example, backups originating under `src/` belong under `backups/src/`, preserving
+any relative subdirectory. The same rule applies to other active directories:
+place their backups under the matching `backups/<relative-directory>/` path. Do
+not move files that are already inside `archive/` or `backups/`.
+
+## Exact backup path rule
+
+Every newly created replacement backup whose source is under the PAFPlayer
+project must be stored under the project `backups/` tree, never beside the
+active file. Preserve the complete source-relative directory below `backups/`:
+
+`PAFPlayer/foo/bar/file.py` -> `PAFPlayer/backups/foo/bar/file.py.bak...`
+
+This applies recursively to every active directory, including `src/`,
+`integrations/`, `tools/`, `tests/`, and `docs/`. A backup from
+`PAFPlayer/foo/bar/` therefore belongs in `PAFPlayer/backups/foo/bar/` (not a
+flat backup folder). Existing files already inside `archive/` or `backups/`
+are historical/safety material and are not relocated by this rule. Preserve
+colliding names by inserting ` (1)`, ` (2)`, and so on before the final
+extension.

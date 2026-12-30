@@ -56,9 +56,9 @@ for node in ast.parse(source).body:
 parity=[]
 for name,body in bundles.items():
     compile(body,name,'exec')
-    paths=[ROOT/'src'/(name+'.py'),ROOT/'lockscreen/src'/(name+'.py'),ROOT/'screensaver/src'/(name+'.py')]
+    paths=[ROOT/'src'/(name+'.py'),ROOT/'integrations/lockscreen/src'/(name+'.py'),ROOT/'integrations/screensaver/src'/(name+'.py')]
     if name=='PAFPlayer_steam' and (requested.parent/'PAFPlayer_steam.py').is_file():paths.insert(0,requested.parent/'PAFPlayer_steam.py')
-    if name=='PAFPlayer_lockscreen_installer':paths.append(ROOT/'lockscreen/lockscreen_installer.py')
+    if name=='PAFPlayer_lockscreen_installer':paths.append(ROOT/'integrations/lockscreen/lockscreen_installer.py')
     path=next((p for p in paths if p.is_file()),None)
     if path:
         assert body==path.read_text(encoding='utf8'),name

@@ -1084,3 +1084,8 @@ When playback or the tray ends, a remote connection drops, or you disable the fe
 ### Windows media session (V840)
 
 Fix Windows media publishing with PyWinRT by awaiting the session manager inside a Python coroutine. This prevents repeated publication failures and lets Windows apps receive the playing track.
+
+
+### Integrations (V841)
+
+Web Config now groups MilkDrop 3, Windows media, Lock Screen, Screensaver, Windows tray, Desktop Background, Discord, Matter, Last.fm, MonkeyMote, Steam and Waveshare Frame under Integrations. The MilkDrop tab controls copying local lyrics to its cache and reports Windows media status. Existing settings are retained; MilkDrop export defaults on for existing installations.

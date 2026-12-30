@@ -16,10 +16,10 @@ them. Historical backups are in `backups/`, release copies in `releases/`,
 and full documentation in `docs/`.
 
 The screensaver's installed `PAFPlayer.scr` and its active configuration stay
-at `screensaver/`; editable source is in `screensaver/src/` and its builder is
-in `screensaver/tools/`. The lock-screen project keeps its build inputs at
-`lockscreen/`, while current tests and asset tooling are in subfolders and
-historical staging, probes, and release tools are under `lockscreen/archive/`.
+at `integrations/screensaver/`; editable source is in `integrations/screensaver/src/` and its builder is
+in `integrations/screensaver/tools/`. The lock-screen project keeps its build inputs at
+`integrations/lockscreen/`, while current tests and asset tooling are in subfolders and
+historical staging, probes, and release tools are under `integrations/lockscreen/archive/`.
 
 ## Private Python runtime and first-run install location (V728)
 

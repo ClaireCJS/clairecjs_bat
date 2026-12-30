@@ -52,7 +52,7 @@ for node in tree.body:
             if isinstance(target,ast.Subscript) and isinstance(target.value,ast.Name) and target.value.id=='_PAF_BUNDLED_SOURCES':bundles[ast.literal_eval(target.slice)]=ast.literal_eval(node.value)
 for name,text in bundles.items():
     compile(text,name,'exec')
-    path=next((p for p in (root/'src'/(name+'.py'),root/'lockscreen/src'/(name+'.py'),root/'screensaver/src'/(name+'.py'),root/'lockscreen/lockscreen_installer.py' if name=='PAFPlayer_lockscreen_installer' else root/'nonexistent') if p.is_file()),root/'nonexistent')
+    path=next((p for p in (root/'src'/(name+'.py'),root/'integrations/lockscreen/src'/(name+'.py'),root/'integrations/screensaver/src'/(name+'.py'),root/'integrations/lockscreen/lockscreen_installer.py' if name=='PAFPlayer_lockscreen_installer' else root/'nonexistent') if p.is_file()),root/'nonexistent')
     if path.is_file():
         assert text==path.read_text(encoding='utf-8'),name
         parity.append(name)

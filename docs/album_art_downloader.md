@@ -1,5 +1,52 @@
 # album_art_downloader.py
 
+## v053 — image-column footer prompt
+
+The wide Sixel review is now a two-column layout: the raster is the left
+column; the right column contains the image header, dimensions, source,
+pressing evidence, and key legend. The final colored/blinking question is
+placed on the right at the image's last occupied row. It no longer appears at
+the terminal bottom. Narrow, resized, or unsupported terminals keep the safe
+stacked fallback.
+
+This is presentation-only over v052. Dry-run and benchmark review decisions
+remain scratch-only and are never reused by production runs.
+
+## v052 — adjacent colorful side-panel prompt
+
+The Sixel metadata panel now begins two cells after the actual rendered image
+width instead of at the far edge of the image budget. The approval prompt is
+also rendered inside that right-hand panel, beside the image. Y/N/S/Q controls
+remain the same; Q still requires Enter and confirmation. Key labels use ANSI
+colors and blink attributes where the terminal supports them. Narrow or unsafe
+layouts continue to fall back to the stacked preview.
+
+This is a presentation-only release over v051. Bandcamp behavior and the guarded
+30-album benchmark are unchanged. Preview and benchmark decisions remain
+scratch-only and are never reused by a real run.
+
+## v051 — Bandcamp discovery and larger Sixel side panel
+
+Wide TCC / Windows Terminal reviews show details to the right of the image,
+leaving the preview most of the window height. Narrow windows, unsupported
+renderers, and viewport changes during rendering fall back to the stacked
+preview. Use --no-sixel-panel to force the stacked layout, or --sixel-cell WxH
+to adjust the pixel estimate for a nonstandard font or zoom. The ConPTY default
+without measured font geometry is 10x20. The approval keys are unchanged.
+
+The Bandcamp provider looks up a uniquely linked Bandcamp album page. A single
+link on the selected digital release keeps its existing edition association.
+With --include-unverified-alternatives, MusicBrainz release-group relationships
+can supply additional album pages, but only a unique link is used and the art
+requires explicit unverified-pressing approval. No inferred physical matches.
+Press B at release selection or in normal image review to open Bandcamp's
+artist/album search in your browser. This does not auto-import artwork or scrape
+catalog search results. Bandcamp's documented partner API has no public catalog
+search endpoint: https://bandcamp.com/developer.
+
+The separate benchmark review reads scratch files and never records approvals
+or installs artwork. No dry-run choice carries over into a real run.
+
 ## v050 — TheAudioDB provider
 
 TheAudioDB release-group artwork can be searched with the v2 API using your own

@@ -11,7 +11,7 @@ import time
 
 DEFAULTS={'enabled':False,'artwork':True,'source':'primary','brightness':100,
           'play_pause':True,'previous_next':True,'seeking':True,'title_format':'artist-song',
-          'album':True,'timeline':True}
+          'album':True,'timeline':True,'milkdrop_lyrics':True}
 CHROME_SELECTED_REASSERT_SECONDS=5.0
 UNAVAILABLE_PROBE_REASSERT_SECONDS=30.0
 
@@ -150,6 +150,8 @@ class Bridge:
             elif key=='brightness': value=max(0,min(100,int(value)))
             options[key]=value
         if options['source'] not in ('primary','current','none') or options['title_format'] not in ('artist-song','song-artist','song','paf-artist-song'): raise ValueError('Invalid Windows display option')
+        if payload.get('milkdrop_lyrics') is True:
+            self.milkdrop_cache_key = None
         self.runtime.settings['windows_media']=options;self.runtime.save_settings();self.start()
         return {'settings':options,'status':self.status}
 
@@ -196,7 +198,7 @@ class Bridge:
         signature=(value['title'],value['artist'],value['album'],options['source'],options['artwork'],options['brightness'],getattr(self.runtime,'current_artwork_revision',0))
         track = state.get('track') or {}
         cache_key = (track.get('path'), value['artist'], value['title'])
-        if cache_key != getattr(self, 'milkdrop_cache_key', None):
+        if options['milkdrop_lyrics'] and cache_key != getattr(self, 'milkdrop_cache_key', None):
             app=self.runtime.app
             export_milkdrop_lyrics(app, track, value['artist'], value['title'])
             self.milkdrop_cache_key = cache_key

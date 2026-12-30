@@ -56,9 +56,9 @@ for node in tree.body:
                 bundles[ast.literal_eval(target.slice)] = ast.literal_eval(node.value)
 for name, text in bundles.items():
     compile(text, name, 'exec')
-    candidates = [root/'src'/(name+'.py'), root/'lockscreen/src'/(name+'.py'), root/'screensaver/src'/(name+'.py')]
+    candidates = [root/'src'/(name+'.py'), root/'integrations/lockscreen/src'/(name+'.py'), root/'integrations/screensaver/src'/(name+'.py')]
     if name == 'PAFPlayer_lockscreen_installer':
-        candidates.append(root/'lockscreen/lockscreen_installer.py')
+        candidates.append(root/'integrations/lockscreen/lockscreen_installer.py')
     path = next(p for p in candidates if p.is_file())
     assert path.read_text(encoding='utf-8') == text, name
 summary = dict(version=app.PROGRAM_VERSION, literal_cases=checks, surfaces=['plain/popup', 'console', 'web'],
