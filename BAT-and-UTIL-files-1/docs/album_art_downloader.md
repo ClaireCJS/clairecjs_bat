@@ -1,5 +1,65 @@
 # album_art_downloader.py
 
+## v050 — TheAudioDB provider
+
+TheAudioDB release-group artwork can be searched with the v2 API using your own
+premium `THEAUDIODB_API_KEY` environment variable and `--include-unverified-alternatives`.
+Use `--art-provider audiodb` for an explicit lookup or let automatic deep search
+consult it when physical media is missing. The API key is sent in a header, never
+in URLs or provider error messages. It requests an exact MusicBrainz release-group
+ID, not a text-only guess, and treats every image as an **unverified pressing**;
+each still requires individual review and explicit confirmation. Source attribution:
+artwork is from TheAudioDB. A missing key or group ID skips the provider. Paid
+access is optional and is never installed or purchased automatically.
+
+Bandcamp remains enabled for release-linked digital album pages; this is not a
+general Bandcamp catalog search, nor does it prove a physical pressing. Rate Your
+Music, 45cat and 45worlds are not automatically scraped: no reliable permitted
+public artwork API was verified. Use the existing manual Google Images workflow
+to search them and verify the edition yourself. Sources: [TheAudioDB API](https://www.theaudiodb.com/free_music_api),
+[pricing](https://www.theaudiodb.com/pricing), [terms](https://www.theaudiodb.com/docs_terms_of_use.php).
+
+The provider has deterministic mocked tests; live premium-key retrieval has not
+been verified. v49's unfinished Sixel side-panel and 30-album benchmark remain
+unfinished. No collection writes were needed for these tests.
+
+## v049 low-model implementation pass and util2 migration
+
+Canonical source: `C:\util2\album_art_downloader\src\album_art_downloader.py`.
+Run `album-art-downloader.bat` from the album or collection directory; the
+launcher preserves that directory and forwards arguments. The full standalone
+`C:\BAT\album_art_downloader.py` remains an import-compatible synchronized copy.
+The BAT launcher selects project-root preferences and runtime. Existing saved
+art-type preferences are preserved; select vinyl-label explicitly if needed.
+
+New flags: `--deep-disc-search` (default), `--no-deep-disc-search`, `--disc-only`,
+`--include-unverified-alternatives`, `--disc-min-resolution`. `--disc-name` remains
+an alias for `--cd-name`. Deep search uses enabled additional providers for missing
+physical types, with immediate K to stop waiting. In-flight HTTP calls still have
+bounded timeouts. Group-level Fanart CD art requires explicit unverified opt-in
+and FANART_API_KEY; it is never labeled an exact pressing.
+
+Y/N now act immediately in a Windows console. Q requires Enter and a separate
+typed `yes`. S skips the artwork type. Per-image Sixel still uses the shared audit
+renderer, now frozen from v216. Image-review G does not yet launch a targeted
+search; use the existing release-selection G import workflow.
+
+Generic Medium now consults release format instead of assuming CD. Rankings use
+resolution, bytes and sharpness after pressing eligibility. Explicit disc numbers
+and sides are retained in filenames. Existing cd/disc aliases are protected.
+Unnumbered scans retain legacy numbered fallback naming. No visual recognition.
+
+**Incomplete / not validated:** side-panel layout, manual untyped classification,
+additional specialist sources, live TCC validation and the guarded 30-album v48
+comparison are pending. Do not interpret passing unit tests as a coverage gain.
+This is a first implementation pass for higher-model review, not completion of
+the full specification. See `releases/v049-notes.md` in the util2 project for the
+provider capability table, research links and detailed limitations.
+
+Historical sections below describe earlier releases; v049 notes take precedence.
+Normal `--dry-run` still does not fetch image bytes. The future benchmark must
+stage candidates externally under a separate tested write allowlist.
+
 `album_art_downloader.py` scans a music tree, identifies releases through MusicBrainz, retrieves their images from Cover Art Archive, and writes verified artwork sidecars. Its defaults encode the artwork workflow developed for `C:\new\music` and `C:\soulseek`.
 
 Documentation maintenance: keep `album_art_downloader.md` beside the main script and synchronize the same content to `C:\BAT\docs\album_art_downloader.md` on every documentation update. Keep both Markdown copies synchronized in the repository too. Before replacing an existing copy, create and verify the required timestamped sibling backup. Program releases continue to increment by one and retain a descriptive versioned `.py` snapshot.

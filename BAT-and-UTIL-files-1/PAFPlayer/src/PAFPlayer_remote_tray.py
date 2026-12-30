@@ -564,6 +564,21 @@ class RemoteServer:
                            'identity': self.owner_identity})
         return self._read('/api/track-details/wallpaper?' + query, timeout=7, limit=10 * 1024 * 1024)
 
+    def monitor_wallpaper(self, generation, size, index, count, config):
+        if not self.connected or not self.owner_identity:
+            return None
+        state = self.snapshot()
+        if int(str(state.get('version') or 'V0')[1:]) < 839:
+            from PAFPlayer_desktop_wallpaper import MAX_ART, prepare_gallery, render_wallpaper
+            variants = [self.image(generation, offset)
+                        for offset in range(min(MAX_ART, int(state.get('art_count') or 0)))]
+            gallery, ranked = prepare_gallery({}, variants, config)
+            return render_wallpaper(gallery, ranked, size, index, count, config)
+        query = urlencode({'generation': generation, 'width': size[0], 'height': size[1],
+                           'monitor': index, 'monitors': count, 'layout': json.dumps(config),
+                           'identity': self.owner_identity})
+        return self._read('/api/track-details/wallpaper?' + query, timeout=15, limit=103 * 1024 * 1024)
+
     def snapshot(self):
         with self._lock:
             return dict(self._state)

@@ -251,6 +251,7 @@ class PlaylistWindow:
         self.last_toggle = 0.0
         self.last_played = last_played
         self.columns = ['number', 'song', 'length', 'last_played']
+        self.startup_open = False
 
     def toggle(self):
         with self.lock:
@@ -266,12 +267,13 @@ class PlaylistWindow:
             self.thread = threading.Thread(target=self._run, daemon=True, name='playlist-window')
             self.thread.start()
 
-    def show(self):
+    def show(self, *, startup=False):
         """Open the window without turning an already-open window into a close request."""
         with self.lock:
             if self.opening:
                 return
             self.opening = True
+            self.startup_open = startup
             self.trace('playlist-window.show', target='open')
             self.thread = threading.Thread(target=self._run, daemon=True, name='playlist-window')
             self.thread.start()
@@ -720,6 +722,22 @@ class PlaylistWindow:
             root.bind('<Control-Alt-KeyRelease-p>', lambda event: held.__setitem__(0, False))
             fit_window(initial=True)
             root.deiconify()
+            if self.startup_open and os.name == 'nt':
+                # A background-created startup window may be marked for attention
+                # by Windows. Clear that signal without changing keyboard focus.
+                def clear_startup_attention():
+                    try:
+                        class FLASHWINFO(ctypes.Structure):
+                            _fields_ = [('cbSize', wintypes.UINT), ('hwnd', wintypes.HWND),
+                                        ('dwFlags', wintypes.DWORD), ('uCount', wintypes.UINT),
+                                        ('dwTimeout', wintypes.DWORD)]
+                        hwnd = ctypes.windll.user32.GetParent(root.winfo_id()) or root.winfo_id()
+                        info = FLASHWINFO(ctypes.sizeof(FLASHWINFO), hwnd, 0, 0, 0)
+                        ctypes.windll.user32.FlashWindowEx(ctypes.byref(info))
+                    except (OSError, tk.TclError):
+                        pass
+                for delay in (0, 250, 1000):
+                    root.after(delay, clear_startup_attention)
             # Native WM_DROPFILES requires no optional tkinterdnd dependency.
             hooks = []
             if os.name == 'nt':

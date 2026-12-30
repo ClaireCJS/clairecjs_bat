@@ -528,14 +528,14 @@ def validate_audio_decode(source, ffmpeg, *, visible=True):
 # Published releases are deliberately separate from the timestamped safety
 # backups that the auditor makes before replacements. Update both values only
 # when publishing a new named release.
-AUDIT_MUSIC_BATCH_VERSION = "v216"
+AUDIT_MUSIC_BATCH_VERSION = "v217"
 _PENDING_ROOT_RENAME = None
 LYRIC_FINAL_TIMESTAMP_TOLERANCE_SECONDS = 2.0
 LYRIC_SRT_SUBSTANTIAL_OVERLAP_SECONDS = 0.25
 MAX_CONVERGENCE_VERIFICATION_PASSES = 5
 _ALBUM_METADATA_ACCEPTED_THIS_RUN = set()
-AUDIT_MUSIC_BATCH_RELEASE_NAME = "audit-root-coverage"
-AUDIT_MUSIC_BATCH_RELEASE_DATE = "2026-12-29"
+AUDIT_MUSIC_BATCH_RELEASE_NAME = "compilation-folder-recognition"
+AUDIT_MUSIC_BATCH_RELEASE_DATE = "2026-12-30"
 
 # Set this to a full executable path only when automatic discovery cannot find
 # your preferred image viewer. The V key first honors openimage.bat, then this
@@ -4243,6 +4243,7 @@ class BatchAudit:
             re.match(r"^\s*(?:19|20)\d{2}\s*[-–]", folder.name)
             or re.match(r"^c\s*-\s+", folder.name, re.I)
             or re.search(r"\s\[(?:comp|compilation)\]$", folder.name, re.I)
+            or any(part.casefold() == "compilations" for part in folder.parent.parts)
         )
         if len(records) < 2 or not folder_named_album:
             self.check_coverage["album_numbering_not_applicable"] += 1

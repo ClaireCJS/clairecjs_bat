@@ -130,9 +130,30 @@ def handle(handler, owner, path, app):
                     or not secrets.compare_digest(identity, instance.identity)):
                 handler._json(409, {"error": "Official tray owner changed"})
                 return True
-            if not 320 <= width <= 1920 or not 240 <= height <= 1080:
+            if 'monitor' not in params and not (320 <= width <= 1920 and 240 <= height <= 1080):
                 handler._json(400, {"error": "Wallpaper size is out of range"})
                 return True
+        if path.endswith('/wallpaper') and 'monitor' in params:
+            from PAFPlayer_desktop_wallpaper import MAX_PIXELS, preferences, prepare_gallery, render_wallpaper
+            try:
+                monitor = int(params['monitor'][0])
+                count = int(params['monitors'][0])
+                if not 0 <= monitor < count <= 64 or min(width, height) < 1 or width * height > MAX_PIXELS:
+                    raise ValueError('Monitor dimensions or index are out of range')
+                config = preferences(json.loads(params.get('layout', ['{}'])[0]))
+                named, variants = owner.desktop_art_snapshot(generation)
+                gallery, ranked = prepare_gallery(named, variants, config)
+                bitmap = render_wallpaper(gallery, ranked, (width, height), monitor, count, config)
+            except (KeyError, IndexError, ValueError, OSError, ImportError) as exc:
+                handler._json(400, {"error": str(exc)})
+                return True
+            if bitmap is None or not owner.desktop_art_available(generation):
+                handler._json(404, {"error": "Artwork no longer belongs to this track"})
+            elif not instance.owns() or not secrets.compare_digest(identity, instance.identity):
+                handler._json(409, {"error": "Official tray owner changed"})
+            else:
+                handler._send(200, bitmap, 'image/bmp')
+            return True
         art, mime = owner.art_snapshot_at_generation(generation, index)
         if art is None:
             handler._json(404, {"error": "Artwork no longer belongs to this track"})

@@ -127,7 +127,9 @@ class Bridge:
         try:
             if self.session_manager is None:
                 from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager
-                self.session_manager=asyncio.run(GlobalSystemMediaTransportControlsSessionManager.request_async())
+                async def request_manager():
+                    return await GlobalSystemMediaTransportControlsSessionManager.request_async()
+                self.session_manager=asyncio.run(request_manager())
             session=self.session_manager.get_current_session()
             source=session.source_app_user_model_id if session else ''
             self.chrome_probe_unavailable=False

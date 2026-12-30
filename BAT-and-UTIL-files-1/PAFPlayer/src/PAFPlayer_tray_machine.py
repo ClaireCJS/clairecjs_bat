@@ -4,6 +4,7 @@ from __future__ import annotations
 import ctypes
 from ctypes import wintypes
 import hashlib
+import json
 import os
 from pathlib import Path
 import threading
@@ -67,6 +68,23 @@ class MachineSettings:
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, REGISTRY_PATH) as key:
             winreg.SetValueEx(key, 'WallpaperOriginal', 0, winreg.REG_SZ, str(original))
             winreg.SetValueEx(key, 'WallpaperApplied', 0, winreg.REG_SZ, str(applied))
+
+
+    def read_wallpaper_value(self, name, default):
+        if os.name == 'nt':
+            import winreg
+            try:
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, REGISTRY_PATH) as key:
+                    return json.loads(winreg.QueryValueEx(key, name)[0])
+            except (OSError, ValueError, TypeError):
+                pass
+        return default
+
+    def write_wallpaper_value(self, name, value):
+        if os.name == 'nt':
+            import winreg
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, REGISTRY_PATH) as key:
+                winreg.SetValueEx(key, name, 0, winreg.REG_SZ, json.dumps(value))
 
 
 def current_wallpaper():
@@ -148,6 +166,14 @@ class TrayMachineEffects:
         self._last_attempt = 0.0
         self._original, self._applied = self.settings.wallpaper_lease()
         self.last_error = ''
+        self.desktop_settings = MachineSettings()
+        self._desktop_signature = None
+        self._desktop_options = None
+        self._desktop_poll = 0.0
+        self._desktop_recover = True
+        # Older servers and lightweight clients still have the single-image API.
+        self._monitor_wallpaper = (hasattr(server, 'monitor_wallpaper') if remote
+                                   else hasattr(server, 'desktop_art_snapshot'))
 
     def start(self):
         if self._thread and self._thread.is_alive():
@@ -241,6 +267,153 @@ class TrayMachineEffects:
             if not self._applied:
                 self._release_wallpaper()
 
+    def _apply_monitors(self, key, desktop, monitors, config):
+        from PAFPlayer_desktop_wallpaper import prepare_gallery, render_wallpaper
+
+        if not self._claim_wallpaper():
+            return False
+        if self._applied:
+            # Finish a legacy single-path lease before recording monitor originals.
+            self._restore()
+            if self._applied or not self._claim_wallpaper():
+                return False
+        try:
+            if not self.remote:
+                named, variants = self.server.desktop_art_snapshot(key[2])
+                gallery, ranked = prepare_gallery(named, variants, config)
+            paths = {}
+            for index, (monitor, _left, _top, width, height) in enumerate(monitors):
+                if self._stop.is_set() or self._key(self.server.snapshot()) != key:
+                    return False
+                if self.remote:
+                    bitmap = self.server.monitor_wallpaper(key[2], (width, height), index, len(monitors), config)
+                else:
+                    bitmap = render_wallpaper(gallery, ranked, (width, height), index, len(monitors), config)
+                if not bitmap:
+                    return False
+                paths[monitor] = str(cache_bitmap(bitmap, self.cache_directory))
+            if (not paths or self._stop.is_set() or self._key(self.server.snapshot()) != key
+                    or not self.settings.options()['album_wallpaper'] or desktop.monitors() != monitors):
+                return False
+
+            lease = self.desktop_settings.read_wallpaper_value('MonitorWallpaperLease', {})
+            if not lease:
+                lease = {'position': desktop.position(), 'enabled': desktop.enabled(),
+                         'slideshow': desktop.slideshow(), 'monitors': {}}
+            previous_files = set()
+            entries = lease['monitors']
+            for monitor, path in paths.items():
+                actual = desktop.get(monitor)
+                prior = entries.get(monitor, {})
+                known = prior.get('applied', [])
+                previous_files.update(known)
+                owned_path = next((p for p in known if same_wallpaper(actual, p)), None)
+                original = prior['original'] if owned_path else actual
+                # Journal both old and new files before the first Windows change.
+                applied = [owned_path, path] if owned_path and owned_path != path else [path]
+                entries[monitor] = {'original': original, 'applied': applied}
+            current_position = desktop.position()
+            if current_position in (1, 5):  # Tile or span ignores a monitor-sized canvas.
+                lease['position'] = current_position
+                lease['changed_position'] = True
+            self.desktop_settings.write_wallpaper_value('MonitorWallpaperLease', lease)
+            self._desktop_recover = True
+            if current_position in (1, 5):
+                desktop.set_position(2)
+            for monitor, path in paths.items():
+                desktop.set(monitor, path)
+                entries[monitor]['applied'] = [path]
+            self.desktop_settings.write_wallpaper_value('MonitorWallpaperLease', lease)
+            self._last_key = key
+            retained = {path for entry in entries.values() for path in entry['applied']}
+            retained.update(entry['original'] for entry in entries.values())
+            retained.update(desktop.get(monitor) for monitor, *_ in monitors)
+            for path in previous_files - retained:
+                recycle_cached(path, self.cache_directory)
+            return True
+        finally:
+            if not self._desktop_recover:
+                self._release_wallpaper()
+
+    def _restore_monitors(self, desktop, monitors):
+        if not self._claim_wallpaper():
+            return
+        try:
+            lease = self.desktop_settings.read_wallpaper_value('MonitorWallpaperLease', {})
+            if not lease:
+                self._desktop_recover = False
+                return
+            entries = lease['monitors']
+            removed = set()
+            user_changed = bool(lease.get('user_changed'))
+            failed = False
+            for monitor, *_geometry in monitors:
+                entry = entries.get(monitor)
+                if entry is None:
+                    continue
+                try:
+                    actual = desktop.get(monitor)
+                    if any(same_wallpaper(actual, path) for path in entry['applied']):
+                        desktop.set(monitor, entry['original'])
+                    elif not same_wallpaper(actual, entry['original']):
+                        user_changed = True
+                except OSError as exc:
+                    self.last_error = str(exc)
+                    failed = True
+                    continue
+                removed.update(entry['applied'])
+                del entries[monitor]
+            if not entries and not failed and not user_changed:
+                if lease.get('changed_position') and desktop.position() == 2:
+                    desktop.set_position(lease['position'])
+                    lease['changed_position'] = False
+                if lease.get('slideshow'):
+                    desktop.set_slideshow(lease['slideshow'])
+                if not lease['enabled']:
+                    desktop.enable(False)
+            lease['user_changed'] = user_changed
+            self.desktop_settings.write_wallpaper_value('MonitorWallpaperLease', lease if entries else {})
+            retained = {path for entry in entries.values() for path in entry['applied']}
+            retained.update(entry['original'] for entry in entries.values())
+            for path in removed - retained:
+                if not any(same_wallpaper(desktop.get(monitor), path) for monitor, *_ in monitors):
+                    recycle_cached(path, self.cache_directory)
+            self._desktop_recover = bool(entries)
+        finally:
+            self._last_key = None
+            self._release_wallpaper()
+
+    def _step_monitors(self, key):
+        from PAFPlayer_desktop_wallpaper import DesktopWallpaper, preferences
+
+        now = time.monotonic()
+        if key is None and not self._desktop_recover and not self._applied:
+            return
+        if now - self._desktop_poll < 2:
+            return
+        self._desktop_poll = now
+        if key is None and self._applied:
+            self._restore()
+        with DesktopWallpaper() as desktop:
+            monitors = desktop.monitors()
+            if key is None:
+                self._restore_monitors(desktop, monitors)
+                return
+            config = preferences(self.desktop_settings.read_wallpaper_value('WallpaperLayout', {}))
+            if (key, monitors, config) == (self._last_key, self._desktop_signature, self._desktop_options):
+                return
+            try:
+                if self._apply_monitors(key, desktop, monitors, config):
+                    self._desktop_signature, self._desktop_options = monitors, config
+                    self.last_error = ''
+                elif self._last_key != key:
+                    self._restore_monitors(desktop, monitors)
+                    if not self.last_error:
+                        self.last_error = 'Waiting for current artwork or desktop wallpaper ownership'
+            except (OSError, ValueError, ImportError):
+                self._restore_monitors(desktop, monitors)
+                raise
+
     def _restore(self):
         previous = self._applied
         if previous:
@@ -273,6 +446,9 @@ class TrayMachineEffects:
             self.lyric = lyric
             self.refresh()
         key = self._key(state) if self.options['album_wallpaper'] else None
+        if self._monitor_wallpaper and os.name == 'nt':
+            self._step_monitors(key)
+            return
         if key is None:
             if self._applied or self._mutex:
                 self._restore()
@@ -302,10 +478,17 @@ class TrayMachineEffects:
                 last_reload = time.monotonic()
             try:
                 self.step()
-            except (OSError, ValueError) as exc:
+            except (OSError, ValueError, ImportError) as exc:
                 self.last_error = str(exc)
             self._wake.wait(.4)
             self._wake.clear()
+        if self._monitor_wallpaper and os.name == 'nt' and self._desktop_recover:
+            from PAFPlayer_desktop_wallpaper import DesktopWallpaper
+            try:
+                with DesktopWallpaper() as desktop:
+                    self._restore_monitors(desktop, desktop.monitors())
+            except OSError as exc:
+                self.last_error = str(exc)
         self._restore()
 
     def close(self):

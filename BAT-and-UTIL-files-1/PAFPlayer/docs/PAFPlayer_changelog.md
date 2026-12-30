@@ -1,5 +1,17 @@
 # PAFPlayer changelog
 
+## V840 - December 30, 2026
+
+- Fix Windows media publishing with PyWinRT by awaiting the session manager inside a Python coroutine. This prevents repeated publication failures and lets Windows apps receive the playing track.
+
+## V839 - December 30, 2026
+
+- Set album artwork independently on each Windows monitor and restore previous wallpapers when the feature stops. Add the Desktop Background tab, monitor and crop settings, tiling and edge fills, color controls, and layout profiles. [Release notes](../releases/PAFPlayer_v839_multi_monitor_wallpaper.md).
+
+## V838 - December 29, 2026
+
+- Clear unwanted taskbar attention when the playlist editor opens automatically at startup.
+
 ## V837 - December 29, 2026
 
 - Fix new attrib.lst records so the Marked comment starts after a blank line in the generated header. Add a timing advance and report measured full-refresh latency separately, plus inline Waveshare fleet controls, screen screenshots, 40 artist/title throb types and StackChan PC-face aliases.

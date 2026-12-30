@@ -6,6 +6,41 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+def ensure_dependencies():
+    """Offer to install missing libraries into the running interpreter."""
+    import importlib
+    import subprocess
+
+    packages = ('wcwidth', 'prompt_toolkit')
+    missing = []
+    for package in packages:
+        try:
+            importlib.import_module(package)
+        except ImportError:
+            missing.append(package)
+    if not missing:
+        return True
+    print('Missing required libraries: ' + ', '.join(missing))
+    try:
+        consent = input('Install them now with this Python interpreter? [y/N] ')
+    except (EOFError, KeyboardInterrupt):
+        return False
+    if consent.strip().lower() not in ('y', 'yes'):
+        return False
+    try:
+        subprocess.run([sys.executable, '-m', 'pip', 'install', *missing], check=True)
+        importlib.invalidate_caches()
+        for package in missing:
+            importlib.import_module(package)
+    except (OSError, subprocess.CalledProcessError, ImportError) as error:
+        print(f'Could not install required libraries: {error}', file=sys.stderr)
+        return False
+    return True
+
+
+if __name__ == '__main__' and not ensure_dependencies():
+    sys.exit(1)
+
 # Embedded application modules. All comparator code lives in this file.
 import types as _types
 if __name__ == "__main__":
@@ -10042,25 +10077,6 @@ _embedded_source = (
     '    )\n'
     '\n'
     '\n'
-    'def protect_known_words_from_censoring(target_text, edits):\n'
-    '    """Discard only edits that would degrade known text to a censored spelling."""\n'
-    '    from clairecjs_utils.claire_decensor import would_recensor\n'
-    '    protected = []\n'
-    '    for start, end, proposed in edits:\n'
-    '        current = target_text[start:end]\n'
-    '        if current and would_recensor(current, proposed):\n'
-    '            continue\n'
-    '        # A one-token replacement may also carry an insertion after it. Keep\n'
-    '        # that insertion while retaining the known uncensored target token.\n'
-    '        current_units = units(current)\n'
-    '        proposed_units = units(proposed)\n'
-    '        if current and len(current_units) == 1 and proposed_units:\n'
-    '            first = proposed_units[0]\n'
-    '            if would_recensor(current, first.group()):\n'
-    '                proposed = current + proposed[first.end():]\n'
-    '        if proposed != current:\n'
-    '            protected.append((start, end, proposed))\n'
-    '    return protected\n'
     '\n'
     '\n'
     'def trim_repeated_phrase_insertions(source, target, edits):\n'
@@ -10370,7 +10386,6 @@ _embedded_source = (
     '    protected = []\n'
     '    for line, before, after, edits in result:\n'
     '        edits = trim_repeated_phrase_insertions(source_text,target_text,edits)\n'
-    '        edits = protect_known_words_from_censoring(target_text, edits)\n'
     '        if edits:\n'
     '            protected.append((line, before, after, edits))\n'
     '    return protected\n'
@@ -10381,11 +10396,18 @@ _embedded_source = (
     '    path = Path(path)\n'
     '    if path.read_bytes() != expected:\n'
     "        raise OSError(f'File changed outside this session: {path}')\n"
-    "    stem = f'{path.name}.bak.{datetime.datetime.now():%Y%m%d%H%M}.replaced-by-chatgpt'\n"
-    "    backup = path.with_name(stem + '.bak'); n = 1\n"
-    '    while backup.exists():\n'
-    "        backup = path.with_name(f'{stem} ({n}).bak'); n += 1\n"
-    "    with backup.open('xb') as out: out.write(expected)\n"
+    '    import uuid\n'
+    "    stamp = datetime.datetime.now().strftime('%Y%m%d%H%M%S.%f')\n"
+    "    backup = path.with_name(f'{path.name}.bak.{stamp}.replaced-by-txt_comparator.bak')\n"
+    '    while True:\n'
+    '        try:\n'
+    "            with backup.open('xb') as out:\n"
+    '                out.write(expected)\n'
+    '            break\n'
+    '        except FileExistsError:\n'
+    '            backup = path.with_name(\n'
+    "                f'{path.name}.bak.{stamp}.replaced-by-txt_comparator.'\n"
+    "                f'collision-{uuid.uuid4().hex}.bak')\n"
     '    if backup.read_bytes() != expected:\n'
     "        raise OSError(f'Backup verification failed: {backup}')\n"
     '    if path.read_bytes() != expected:\n'
@@ -11258,6 +11280,7 @@ class Token:
 def usage():
     print('Usage: txt_comparator.py [options] file1.txt file2.txt ...')
     print('Options:')
+    print('  -C, --comparison-only       Compare without reconciliation')
     print('  --unit-tests                 Run internal regression tests and exit')
     print('  --fix TARGET [via] SOURCE [with punctuation NUMBER]  Default: 2 via 1 with punctuation 1')
     print('  --include-deletions, -id     Allow removing extra target words')
@@ -11551,6 +11574,7 @@ def main():
     except (ValueError, IndexError):
         print('Error: use --fix TARGET [via] SOURCE [with punctuation NUMBER]')
         return 1
+    comparison_only = any(arg in ('-C', '--comparison-only') for arg in args)
     plain = '--plain' in args
     hide_identical = not plain
     show_filenames = True
@@ -11559,6 +11583,8 @@ def main():
         if arg in ('-h', '--help'):
             usage()
             return 0
+        if arg in ('-C', '--comparison-only'):
+            continue
         if arg == '--plain':
             continue
         if arg == '--all':
@@ -11605,6 +11631,8 @@ def main():
             print(f'    {COLORS[i % len(COLORS)]}{num_label(i)}  {path}{suffix}{RESET}')
         print()
     display_comparison(texts, files, plain, hide_identical)
+    if comparison_only:
+        return 0
     print(f'\nReconcile {num_label(target)} via {num_label(source)}, punctuation {num_label(punctuation)}; deletions {"enabled" if include_deletions else "disabled"}.')
     if sys.stdin.isatty():
         try:

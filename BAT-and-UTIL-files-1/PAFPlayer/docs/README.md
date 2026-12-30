@@ -1,7 +1,7 @@
 # PAFPlayer documentation
 
-Current release: **V832** with the signed Windows Lock Screen companion **V532**.
-[Release notes](../releases/PAFPlayer_v820_waveshare_reverse_emojimaxx.md).
+Current release: **V839** with the signed Windows Lock Screen companion **V532**.
+[Release notes](../releases/PAFPlayer_v839_multi_monitor_wallpaper.md).
 
 With firmware v1.0.12, **Tiny emoji under lyric words on the frame** enables an experimental overlay for 25 common words. The checkbox applies to the current player session. The player renders the small color emoji sprites using the Windows emoji font, and the frame downloads them once when enabled.
 
@@ -1067,3 +1067,20 @@ Open **Waveshare Frame** from the main configuration tabs. Its panel expands inl
 Use **Lyric display advance** to schedule lyric updates early. The saved last-test summary shows the selected advance and the measured full-screen refresh latency separately; it also shows the actual post-compensation refresh offset. Measurements come from completion of an LVGL refresh, including its artwork repaint, and are tied to a versioned hardware report.
 
 Artist and song title animation each have 40 waveform choices. Speed and depth sliders appear when relevant, and some waveforms add a named shape control. #robot, #stackchan, #chan and #sc open the installed StackChan PC face, without enabling its physical robot mode. YouTube progress uses the matching browser Windows media timeline when that timeline is available.
+
+
+The playlist editor clears Windows taskbar attention when opened automatically at startup (V838).
+
+
+### Desktop Background
+
+On the player PC, open **Web Config → Desktop Background**. On a computer running a separate tray client, open **Tray Options → Desktop Background settings**. Enable **Use album artwork as wallpaper**, then choose **Apply**. The feature refreshes when the artwork or monitor layout changes.
+
+The primary monitor gets the first available artwork. Other monitors follow in left-to-right order, using your selected art priorities. The defaults are cover, back, disc, and inlay, followed by other artwork. Fit to screen shows the full main picture at 1×, with smaller related images in the gaps and edge extension behind them. Brightness, saturation, and opacity start at 100%. Stretch to width and height preserve the image proportions and may crop it. To show different parts of the same image, select **Same main artwork** and **Spread across monitors showing the same art**. The logarithmic scaling slider runs from 0.001× to 10× and snaps to 1×. Choose edge extension, mirror, blur, or black, and use the tiling controls to select which artwork fills gaps. Web Config supports named layout profiles.
+
+When playback or the tray ends, a remote connection drops, or you disable the feature, PAFPlayer restores the prior wallpaper on each monitor it still owns. It keeps a restore record for temporarily disconnected monitors and preserves wallpaper images you selected yourself.
+
+
+### Windows media session (V840)
+
+Fix Windows media publishing with PyWinRT by awaiting the session manager inside a Python coroutine. This prevents repeated publication failures and lets Windows apps receive the playing track.

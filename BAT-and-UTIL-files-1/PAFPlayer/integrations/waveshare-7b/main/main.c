@@ -43,6 +43,10 @@ typedef struct {
     uint32_t highlight;
 } display_settings_t;
 
+enum { CLOCK_BOTTOM_LEFT, CLOCK_BOTTOM_RIGHT, CLOCK_TOP_LEFT, CLOCK_TOP_RIGHT, CLOCK_HIDDEN };
+enum { CLOCK_DIGITAL, CLOCK_ANALOG };
+enum { CLOCK_FACE_SIZE = 92, CLOCK_DIGITAL_WIDTH = 144, CLOCK_HORIZONTAL_MARGIN = 18 };
+
 enum { HIGHLIGHT_RAINBOW = 0x1000000, LEGACY_DEFAULT_HIGHLIGHT = 0x5bffd1 };
 
 static const char *TAG = "paf_display";
@@ -68,7 +72,11 @@ static lv_obj_t *lyrics_screen, *settings_screen;
 static lv_obj_t *track_label, *album_label, *cover, *line_group, *next_lyric_label;
 static lv_obj_t *previous_lyric_label;
 static lv_obj_t *playback_bar;
-static lv_obj_t *clock_label;
+static lv_obj_t *clock_label, *clock_face;
+static lv_obj_t *clock_corner_picker, *clock_style_picker;
+static uint8_t clock_corner = CLOCK_BOTTOM_LEFT, clock_style = CLOCK_DIGITAL;
+static unsigned analog_seconds;
+static void apply_clock_layout(void);
 static lv_obj_t *retry_image, *retry_badge;
 static int playback_pixels;
 static int art_repaint_row = -1;
@@ -197,6 +205,12 @@ static void load_settings(void)
     settings = defaults;
     nvs_handle_t store;
     if (nvs_open("paf_display", NVS_READONLY, &store) != ESP_OK) return;
+    uint8_t clock_mode = 0;
+    if (nvs_get_u8(store, "clock_mode", &clock_mode) == ESP_OK &&
+        (clock_mode & 0x0f) <= CLOCK_HIDDEN && (clock_mode >> 4) <= CLOCK_ANALOG) {
+        clock_corner = clock_mode & 0x0f;
+        clock_style = clock_mode >> 4;
+    }
     uint8_t rotation = 0;
     upside_down = nvs_get_u8(store, "upside_down", &rotation) == ESP_OK && rotation == 1;
     uint32_t saved_colors[HEADER_COLOR_COUNT];
@@ -229,13 +243,16 @@ static void load_settings(void)
     nvs_close(store);
 }
 
-static esp_err_t write_settings(const display_settings_t *next, bool rotate)
+static esp_err_t write_settings(const display_settings_t *next, bool rotate, bool display_changed,
+                                uint8_t corner, uint8_t style)
 {
     nvs_handle_t store;
     esp_err_t result = nvs_open("paf_display", NVS_READWRITE, &store);
     if (result != ESP_OK) return result;
-    result = nvs_set_blob(store, "settings_v2", next, sizeof(*next));
+    if (display_changed) result = nvs_set_blob(store, "settings_v2", next, sizeof(*next));
     if (result == ESP_OK && rotate != upside_down) result = nvs_set_u8(store, "upside_down", rotate);
+    if (result == ESP_OK && (corner != clock_corner || style != clock_style))
+        result = nvs_set_u8(store, "clock_mode", (style << 4) | corner);
     if (result == ESP_OK) result = nvs_commit(store);
     nvs_close(store);
     return result;
@@ -286,6 +303,8 @@ static void open_settings(lv_event_t *event)
         set_hex_field(highlight_input, settings.highlight);
     }
     lv_label_set_text(settings_note, "");
+    lv_dropdown_set_selected(clock_corner_picker, clock_corner);
+    lv_dropdown_set_selected(clock_style_picker, clock_style);
     if (upside_down) lv_obj_add_state(orientation_switch, LV_STATE_CHECKED);
     else lv_obj_remove_state(orientation_switch, LV_STATE_CHECKED);
     lv_keyboard_set_textarea(keyboard, NULL);
@@ -337,8 +356,22 @@ static void save_settings(lv_event_t *event)
     strcpy(next.ssid, ssid);
     strcpy(next.password, password);
     strcpy(next.address, address);
-    if (write_settings(&next, lv_obj_has_state(orientation_switch, LV_STATE_CHECKED)) != ESP_OK) {
+    const bool rotate = lv_obj_has_state(orientation_switch, LV_STATE_CHECKED);
+    const uint8_t corner = lv_dropdown_get_selected(clock_corner_picker);
+    const uint8_t style = lv_dropdown_get_selected(clock_style_picker);
+    const bool display_changed = strcmp(next.ssid, settings.ssid) ||
+        strcmp(next.password, settings.password) || strcmp(next.address, settings.address) ||
+        next.background != settings.background || next.text != settings.text ||
+        next.highlight != settings.highlight;
+    if (write_settings(&next, rotate, display_changed, corner, style) != ESP_OK) {
         lv_label_set_text(settings_note, "Settings could not be saved. Try again.");
+        return;
+    }
+    if (!display_changed && rotate == upside_down) {
+        clock_corner = corner;
+        clock_style = style;
+        apply_clock_layout();
+        close_settings(event);
         return;
     }
     lv_obj_add_state(lv_event_get_target_obj(event), LV_STATE_DISABLED);
@@ -393,6 +426,8 @@ static bool store_header_colors(const uint32_t *colors, const swarm_header_theme
     lv_obj_set_style_text_color(track_label, lv_color_hex(colors[HEADER_TRACK]), 0);
     lv_obj_set_style_text_color(album_label, lv_color_hex(colors[HEADER_ALBUM]), 0);
     lv_obj_set_style_text_color(clock_label, lv_color_hex(colors[HEADER_CLOCK]), 0);
+    lv_obj_set_style_border_color(clock_face, lv_color_hex(colors[HEADER_CLOCK]), 0);
+    lv_obj_invalidate(clock_face);
     plain_title[0] = '\0';
     update_metadata_label(track_label, current.title);
     return true;
@@ -493,6 +528,19 @@ static void create_header_settings(void)
     lv_obj_add_flag(header_keyboard, LV_OBJ_FLAG_HIDDEN);
 }
 
+static lv_obj_t *make_clock_picker(const char *label, const char *options, int x)
+{
+    make_label(settings_screen, label, &lv_font_montserrat_20, 0xc7d4e5, x, 414);
+    lv_obj_t *picker = lv_dropdown_create(settings_screen);
+    lv_obj_set_pos(picker, x, 444);
+    lv_obj_set_width(picker, 300);
+    lv_obj_set_style_text_font(picker, &lv_font_montserrat_20, 0);
+    lv_dropdown_set_options(picker, options);
+    lv_dropdown_set_dir(picker, LV_DIR_TOP);
+    lv_obj_set_style_text_font(lv_dropdown_get_list(picker), &lv_font_montserrat_20, LV_PART_MAIN);
+    return picker;
+}
+
 static void create_settings_screen(void)
 {
     settings_screen = lv_obj_create(NULL);
@@ -517,7 +565,10 @@ static void create_settings_screen(void)
     lv_obj_set_pos(orientation_switch, 337, 347);
     lv_obj_set_size(orientation_switch, 62, 34);
     make_button(settings_screen, "Header colors", 532, 345, 208, open_header_colors);
-    settings_note = make_label(settings_screen, "", &lv_font_montserrat_20, 0x8ef3cd, 36, 395);
+    clock_corner_picker = make_clock_picker("Clock corner",
+        "Bottom left\nBottom right\nTop left\nTop right\nHidden", 36);
+    clock_style_picker = make_clock_picker("Clock style", "Digital\nAnalog (ticking seconds)", 532);
+    settings_note = make_label(settings_screen, "", &lv_font_montserrat_20, 0x8ef3cd, 36, 514);
     lv_obj_set_width(settings_note, 950);
     keyboard = lv_keyboard_create(settings_screen);
     lv_obj_set_size(keyboard, SCREEN_WIDTH, 210);
@@ -1236,6 +1287,83 @@ static void update_retry_display(void)
     lv_obj_invalidate(retry_image);
 }
 
+static lv_point_precise_t clock_point(lv_point_precise_t center, unsigned tick, unsigned ticks, int radius)
+{
+    const float angle = tick * (6.28318530718f / ticks);
+    return (lv_point_precise_t){center.x + lroundf(radius * sinf(angle)),
+                                center.y - lroundf(radius * cosf(angle))};
+}
+
+static void draw_clock_face(lv_event_t *event)
+{
+    lv_area_t area;
+    lv_obj_get_coords(clock_face, &area);
+    const lv_point_precise_t center = {area.x1 + CLOCK_FACE_SIZE / 2, area.y1 + CLOCK_FACE_SIZE / 2};
+    lv_layer_t *layer = lv_event_get_layer(event);
+    lv_draw_line_dsc_t line;
+    lv_draw_line_dsc_init(&line);
+    line.color = lv_color_hex(header_colors[HEADER_CLOCK]);
+    for (unsigned hour = 0; hour < 12; ++hour) {
+        line.width = hour % 3 == 0 ? 3 : 2;
+        line.p1 = clock_point(center, hour, 12, hour % 3 == 0 ? 34 : 37);
+        line.p2 = clock_point(center, hour, 12, 41);
+        lv_draw_line(layer, &line);
+    }
+
+    line.round_start = true;
+    line.round_end = true;
+    line.p1 = center;
+    line.width = 4;
+    line.p2 = clock_point(center, analog_seconds % 43200, 43200, 23);
+    lv_draw_line(layer, &line);
+    line.width = 3;
+    line.p2 = clock_point(center, analog_seconds % 3600, 3600, 33);
+    lv_draw_line(layer, &line);
+    line.color = lv_color_hex(0xff6985);
+    line.width = 2;
+    line.p2 = clock_point(center, analog_seconds % 60, 60, 39);
+    lv_draw_line(layer, &line);
+}
+
+static int clock_header_inset(void)
+{
+    if (clock_corner != CLOCK_TOP_LEFT && clock_corner != CLOCK_TOP_RIGHT) return 0;
+    return (clock_style == CLOCK_ANALOG ? CLOCK_FACE_SIZE : CLOCK_DIGITAL_WIDTH) + 8;
+}
+
+static void apply_clock_layout(void)
+{
+    static const lv_align_t alignments[] = {
+        LV_ALIGN_BOTTOM_LEFT, LV_ALIGN_BOTTOM_RIGHT, LV_ALIGN_TOP_LEFT, LV_ALIGN_TOP_RIGHT,
+    };
+    const bool visible = clock_corner != CLOCK_HIDDEN;
+    const bool analog = clock_style == CLOCK_ANALOG;
+    const bool right = clock_corner == CLOCK_BOTTOM_RIGHT || clock_corner == CLOCK_TOP_RIGHT;
+    const bool top = clock_corner == CLOCK_TOP_LEFT || clock_corner == CLOCK_TOP_RIGHT;
+    if (visible) {
+        const int x = right ? -CLOCK_HORIZONTAL_MARGIN : CLOCK_HORIZONTAL_MARGIN;
+        lv_obj_align(clock_label, alignments[clock_corner], x, top ? 9 : -13);
+        lv_obj_align(clock_face, alignments[clock_corner], x, top ? 9 : -13);
+    }
+    lv_obj_set_style_text_align(clock_label, right ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT, 0);
+    if (visible && !analog) lv_obj_remove_flag(clock_label, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(clock_label, LV_OBJ_FLAG_HIDDEN);
+    if (visible && analog) lv_obj_remove_flag(clock_face, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(clock_face, LV_OBJ_FLAG_HIDDEN);
+
+    const int inset = clock_header_inset();
+    const int header_x = HEADER_LEFT + (clock_corner == CLOCK_TOP_LEFT ? inset : 0);
+    lv_obj_set_x(track_label, header_x);
+    lv_obj_set_x(album_label, header_x);
+    lv_obj_set_width(track_label, HEADER_RIGHT - HEADER_LEFT - inset);
+    lv_obj_set_width(album_label, HEADER_RIGHT - HEADER_LEFT - inset);
+    const int retry_offset = clock_corner == CLOCK_BOTTOM_RIGHT
+        ? (analog ? CLOCK_FACE_SIZE : CLOCK_DIGITAL_WIDTH) + 26 : 12;
+    lv_obj_align(retry_badge, LV_ALIGN_BOTTOM_RIGHT, -retry_offset, -10);
+    plain_title[0] = '\0';
+    update_metadata_label(track_label, current.title);
+}
+
 static void create_lyrics_screen(void)
 {
     lyrics_screen = lv_obj_create(NULL);
@@ -1258,8 +1386,18 @@ static void create_lyrics_screen(void)
     lv_label_set_long_mode(album_label, LV_LABEL_LONG_CLIP);
     lv_obj_add_event_cb(album_label, draw_label_glow, LV_EVENT_DRAW_MAIN_BEGIN, NULL);
     clock_label = make_label(lyrics_screen, "", &lv_font_montserrat_24, header_colors[HEADER_CLOCK], 0, 0);
-    lv_obj_set_size(clock_label, 144, lv_font_montserrat_24.line_height);
-    lv_obj_align(clock_label, LV_ALIGN_BOTTOM_LEFT, 18, -13);
+    lv_obj_set_size(clock_label, CLOCK_DIGITAL_WIDTH, lv_font_montserrat_24.line_height);
+    lv_obj_remove_flag(clock_label, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    clock_face = lv_obj_create(lyrics_screen);
+    lv_obj_remove_style_all(clock_face);
+    lv_obj_remove_flag(clock_face, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(clock_face, CLOCK_FACE_SIZE, CLOCK_FACE_SIZE);
+    lv_obj_set_style_radius(clock_face, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(clock_face, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(clock_face, LV_OPA_70, 0);
+    lv_obj_set_style_border_color(clock_face, lv_color_hex(header_colors[HEADER_CLOCK]), 0);
+    lv_obj_set_style_border_width(clock_face, 2, 0);
+    lv_obj_add_event_cb(clock_face, draw_clock_face, LV_EVENT_DRAW_MAIN_END, NULL);
     lv_label_set_long_mode(clock_label, LV_LABEL_LONG_CLIP);
     lv_obj_add_event_cb(clock_label, draw_label_glow, LV_EVENT_DRAW_MAIN_BEGIN, NULL);
 
@@ -1304,6 +1442,7 @@ static void create_lyrics_screen(void)
         lv_obj_refresh_ext_draw_size(halo_labels[i]);
     }
     lv_obj_move_foreground(clock_label);
+    lv_obj_move_foreground(clock_face);
     retry_image = lv_image_create(lyrics_screen);
     lv_obj_remove_flag(retry_image, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(retry_image, SCREEN_WIDTH, SCREEN_HEIGHT);
@@ -1341,6 +1480,7 @@ static void create_lyrics_screen(void)
     lv_obj_set_style_pad_ver(retry_badge, 3, 0);
     lv_obj_remove_flag(retry_badge, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(retry_badge, LV_OBJ_FLAG_HIDDEN);
+    apply_clock_layout();
 }
 
 static void unload_art(void)
@@ -1566,7 +1706,7 @@ static void update_metadata_label(lv_obj_t *label, const char *text)
     if (strcmp(shown, single_line)) {
         if (label == track_label) {
             const lv_font_t *fonts[] = {&lv_font_montserrat_40, &lv_font_montserrat_32, &lv_font_montserrat_24};
-            const int width = HEADER_RIGHT - HEADER_LEFT;
+            const int width = HEADER_RIGHT - HEADER_LEFT - clock_header_inset();
             const lv_font_t *font = fonts[0];
             lv_point_t measured;
             for (unsigned i = 0; i < sizeof(fonts) / sizeof(fonts[0]); ++i) {
@@ -1642,9 +1782,17 @@ static void update_local_clock(bool new_frame)
         sample = current.local_clock_plus_one;
         received_us = current.received_us;
     }
-    if (!sample) return;
+    if (!sample || clock_corner == CLOCK_HIDDEN) return;
     const int64_t elapsed = (esp_timer_get_time() - received_us) / 1000000;
-    const int minute = (int)((sample - 1 + elapsed) % 86400) / 60;
+    const unsigned seconds = (sample - 1 + elapsed) % 86400;
+    if (clock_style == CLOCK_ANALOG) {
+        if (analog_seconds != seconds) {
+            analog_seconds = seconds;
+            lv_obj_invalidate(clock_face);
+        }
+        return;
+    }
+    const int minute = seconds / 60;
     if (minute == displayed_minute) return;
     displayed_minute = minute;
     const int hour = minute / 60;

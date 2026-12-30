@@ -94,6 +94,8 @@ def run_options_dialog(tray, overlays=None, stop_event=None, *, parent, renderer
                 tray.dispatch('machine_' + key)
         ttk.Checkbutton(panel, text=label, variable=variable,
                         command=lambda f=toggle: invoke(f)).pack(anchor='w', pady=3)
+    ttk.Button(panel, text='Desktop Background settings…',
+               command=lambda: invoke(lambda: open_wallpaper_options(root, tray))).pack(anchor='w', pady=(0, 6))
     info = tk.BooleanVar(master=root, value=tray.full_info_tooltip_enabled())
     ttk.Checkbutton(panel, text='Full track information on hover', variable=info,
                     command=lambda: invoke(lambda: tray.set_full_info_tooltip(info.get()))).pack(anchor='w', pady=3)
@@ -210,3 +212,97 @@ def open_options(tray):
             window = app.ExternalAlbumArtWindow(enabled=False)
             tray._options_renderer = window
     window.open_tray_options(tray)
+
+
+def open_wallpaper_options(parent, tray):
+    """Edit wallpaper layout on the computer running this tray."""
+    import tkinter as tk
+    from tkinter import ttk
+    from math import log10
+    from PAFPlayer_desktop_wallpaper import DesktopWallpaper, preferences
+
+    machine = tray._machine
+    store = machine.desktop_settings
+    config = preferences(store.read_wallpaper_value('WallpaperLayout', {}))
+    window = tk.Toplevel(parent)
+    window.title('PAFPlayer — Desktop Background')
+    window.transient(parent)
+    panel = ttk.Frame(window, padding=12)
+    panel.pack(fill='both', expand=True)
+    panel.columnconfigure(1, weight=1)
+    variables = {}
+    row = 0
+
+    def select(key, label, choices, selected):
+        nonlocal row
+        values = list(choices)
+        picker = ttk.Combobox(panel, state='readonly', values=list(choices.values()))
+        picker.current(values.index(selected))
+        ttk.Label(panel, text=label).grid(row=row, column=0, sticky='w', padx=(0, 8), pady=2)
+        picker.grid(row=row, column=1, sticky='ew', pady=2)
+        variables[key] = lambda: values[picker.current()]
+        row += 1
+
+    roles = {'cover':'Cover', 'back':'Back', 'disc':'Disc / CD / Vinyl',
+             'inlay':'Inlay / Booklet', 'any':'Any art', 'none':'None'}
+    for index, role in enumerate(config['order']):
+        select('art'+str(index), f'Artwork priority {index + 1}', roles, role)
+    choices = [
+        ('distribution', 'Multiple monitors', {'ranked':'Different art in priority order','same':'Same main artwork'}),
+        ('layout', 'Main artwork layout', {'fit':'Fit to screen','width':'Stretch to width','height':'Stretch to height',
+                                           'stretch':'Stretch both dimensions','actual':'Actual size'}),
+        ('crop', 'Crop placement', {'alternate':'Spread across monitors showing the same art','center':'Center',
+                                    'start':'Top or left','end':'Bottom or right'}),
+        ('edge', 'Fill empty space', {'extend':'Extend edge pixels','mirror':'Mirror edges','blur':'Blurred artwork','solid':'Black'}),
+        ('tiling', 'Fill with smaller art', {'other':'Other artwork','main':'Main artwork','all':'All artwork','none':'Off'}),
+    ]
+    for key, label, values in choices:
+        select(key, label, values, config[key])
+
+    def slider(key, label, start, end, current, show):
+        nonlocal row
+        value = tk.DoubleVar(master=window, value=current)
+        caption = ttk.Label(panel, text=label + ' ' + show(current))
+        caption.grid(row=row, column=0, sticky='w', padx=(0, 8))
+        control = ttk.Scale(panel, from_=start, to=end, variable=value,
+                            command=lambda item: caption.configure(text=label+' '+show(float(item))))
+        control.grid(row=row, column=1, sticky='ew')
+        if key == 'scale':
+            def snap(_event):
+                if abs(value.get()) <= 3:
+                    control.set(0)
+            control.bind('<ButtonRelease-1>', snap)
+        variables[key] = value.get
+        row += 1
+
+    slider('scale', 'Scaling ratio', -300, 100, 100 * log10(config['scale']), lambda n: f'{10**(n/100):.3g}×')
+    for key in ('brightness', 'saturation', 'opacity'):
+        slider(key, key.capitalize(), 0, 100 if key == 'opacity' else 200, config[key], lambda n: f'{n:.0f}%')
+    checker = tk.BooleanVar(master=window, value=config['checkerboard'])
+    ttk.Checkbutton(panel, text='Checkerboard tiling', variable=checker).grid(row=row, columnspan=2, sticky='w')
+    enabled = tk.BooleanVar(master=window, value=machine.options['album_wallpaper'])
+    ttk.Checkbutton(panel, text='Use album artwork as wallpaper', variable=enabled).grid(row=row+1, columnspan=2, sticky='w')
+    try:
+        with DesktopWallpaper() as desktop:
+            monitor_description = 'Monitor order · ' + ' · '.join(
+                f'{index+1} {width} × {height}' for index, (_, _x, _y, width, height) in enumerate(desktop.monitors()))
+    except OSError as exc:
+        monitor_description = str(exc)
+    ttk.Label(panel, text=monitor_description, wraplength=520).grid(row=row+2, columnspan=2, sticky='w')
+    feedback = tk.StringVar(master=window)
+    ttk.Label(panel, textvariable=feedback, wraplength=520).grid(row=row+3, columnspan=2, sticky='w')
+
+    def apply():
+        values = {key: reader() for key, reader in variables.items() if not key.startswith('art')}
+        values['scale'] = 10**(values['scale']/100)
+        values.update(order=[variables['art'+str(i)]() for i in range(4)], checkerboard=checker.get())
+        try:
+            store.write_wallpaper_value('WallpaperLayout', preferences(values))
+            machine.set_option('album_wallpaper', enabled.get())
+            machine._wake.set()
+            feedback.set('Wallpaper settings saved.')
+        except (OSError, ValueError) as exc:
+            feedback.set(str(exc))
+
+    ttk.Button(panel, text='Apply', command=apply).grid(row=row+4, column=0, sticky='w', pady=6)
+    ttk.Button(panel, text='Close', command=window.destroy).grid(row=row+4, column=1, sticky='e')
