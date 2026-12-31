@@ -13,7 +13,6 @@ import shutil
 import subprocess
 import sys
 import threading
-from datetime import timedelta
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit, unquote
@@ -110,7 +109,9 @@ def posted_stamp(raw: str | None, post_id: str) -> str:
 def filename(handle: str, kind: str, posted: str | None, post_id: str,
              asset_id: str, title: str, extension: str, safe_filename) -> str:
     role = 'video_' if kind == 'video' else ''
-    title = safe_filename(title or 'Post')[:72]
+    title = re.sub(r'\s+', ' ', title or 'Post').strip()
+    title = title.replace('_', ' - ')
+    title = safe_filename(title)[:90]
     asset_id = safe_filename(str(asset_id))[:40]
     return f'{safe_filename(handle)}@twitter_{role}{posted_stamp(posted, post_id)}_{post_id}_{asset_id}_{title}{extension}'
 
@@ -338,13 +339,15 @@ def run(args, parent) -> int:
                         raise RuntimeError('X login is required; rerun headed to sign in once.')
                     print('🔑 Log in in the X browser, then press Enter when ready (up to 10 minutes).', flush=True)
                     import msvcrt
-                    deadline = time.monotonic() + 600
+                    deadline = time.monotonic() + 3600
                     while time.monotonic() < deadline:
-                        if msvcrt.kbhit() and msvcrt.getwch() in ('\r', '\n'):
-                            break
+                        if msvcrt.kbhit():
+                            key = msvcrt.getwch()
+                            if key in ('\r', '\n'):
+                                break
                         time.sleep(0.2)
                     else:
-                        raise RuntimeError('Timed out waiting for X login; browser profile is preserved for next run.')
+                        raise RuntimeError('Timed out after 60 minutes waiting for X login; browser profile is preserved.')
                     page.goto(target, wait_until='domcontentloaded', timeout=60000)
                 if '/i/flow/login' in page.url or '/login' in urlsplit(page.url).path:
                     raise RuntimeError('X login is still required; no media was downloaded.')
@@ -368,7 +371,7 @@ def run(args, parent) -> int:
                 else:
                     known = {key.split(':')[1] for key, record in records.items()
                              if key.startswith(handle.casefold() + ':') and
-                             key.endswith(':seen:' + mode) and record.get('status') == 'seen'}
+                             key.endswith(':seen:' + ('all' if mode == 'all' else mode)) and record.get('status') == 'seen'}
                     incremental = bool(getattr(args, '_twitter_prior_completed', False)) and not args.fresh
                     posts = discover(page, handle, panel, controls, known,
                                      max_scrolls=args.max_scrolls,
@@ -380,10 +383,14 @@ def run(args, parent) -> int:
                 if args.max_clips:
                     posts = posts[:args.max_clips]
                 args._twitter_total_found = len(posts)
-                random.shuffle(posts)
-                panel.set_total(len(posts), f'Twitter • @{handle}')
+                panel.set_total(len(posts) * (2 if mode == 'all' else 1), f'Twitter • @{handle}')
                 long_watch_after = random.randint(10, 20)
-                for index, post_id in enumerate(posts, 1):
+                passes = ['photos', 'videos'] if mode == 'all' else [mode]
+                for pass_kind in passes:
+                  pass_posts = list(posts)
+                  random.shuffle(pass_posts)
+                  panel.log(f'📚 Starting {pass_kind} pass for @{handle} ({len(pass_posts)} posts).')
+                  for index, post_id in enumerate(pass_posts, 1):
                     if not controls.checkpoint(panel, 'next X post'):
                         raise fetlife.JobStopped()
                     panel.log(f'🎬 [{index}/{len(posts)}] @{handle}/status/{post_id}')
@@ -399,7 +406,7 @@ def run(args, parent) -> int:
                         forbidden = fetlife.forbidden_tag(tags)
                         if forbidden:
                             panel.log(f'🚫 Skipped forbidden tag {forbidden} in post {post_id}.')
-                            seen = {'key': f'{handle.casefold()}:{post_id}:seen:{mode}',
+                            seen = {'key': f'{handle.casefold()}:{post_id}:seen:{pass_kind}',
                                     'status': 'seen', 'source': post_url(handle, post_id),
                                     'saved_at': datetime.now().isoformat(timespec='seconds')}
                             fetlife.record_history(history_path, seen)
@@ -407,14 +414,14 @@ def run(args, parent) -> int:
                             continue
                         photos = dict(filter(None, (photo_url(url) for url in details.get('photos', []))))
                         videos = video_candidates(page, observed, details)
-                        if mode == 'photos' or mode == 'photo':
+                        if pass_kind in {'photos', 'photo'}:
                             videos = []
-                        elif mode == 'videos' or mode == 'video':
+                        elif pass_kind in {'videos', 'video'}:
                             photos = {}
                         if not photos and not videos:
                             raise RuntimeError('No downloadable post media was visible.')
-                        assets = [('photo', media_id, url) for media_id, url in photos.items()]
-                        if videos:
+                        assets = [('photo', media_id, url) for media_id, url in photos.items()] if pass_kind in {'photos', 'photo'} else []
+                        if videos and pass_kind in {'videos', 'video'}:
                             assets.append(('video', 'video', videos[0]))
                         if args.dry_run:
                             panel.log(f'📝 Dry run: {len(assets)} media item(s) visible on post {post_id}.')
@@ -449,7 +456,7 @@ def run(args, parent) -> int:
                                 if isinstance(exc, HTTPError) and exc.code in {403, 429}:
                                     raise
                         if not post_errors:
-                            seen = {'key': f'{handle.casefold()}:{post_id}:seen:{mode}', 'status': 'seen',
+                            seen = {'key': f'{handle.casefold()}:{post_id}:seen:{pass_kind}', 'status': 'seen',
                                     'source': post_url(handle, post_id),
                                     'saved_at': datetime.now().isoformat(timespec='seconds')}
                             fetlife.record_history(history_path, seen)
@@ -467,7 +474,7 @@ def run(args, parent) -> int:
                         args._twitter_errors = errors
                         panel.advance_total()
                         panel.log(f'📊 @{handle}: {checked - errors} successful posts, {errors} errors so far.')
-                    if index < len(posts):
+                    if index < len(pass_posts):
                         delay = random.uniform(3.2, 9.0)
                         panel.wait(delay,
                                    pump=lambda ms: fetlife.controlled_pump(page, controls, panel, ms),

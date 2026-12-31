@@ -207,18 +207,57 @@ _QUEUE_TOKEN = uuid.uuid4().hex
 _QUEUE_CLAIMED = False
 
 
+def process_start_time(pid: int) -> float | None:
+    """Return process creation seconds from the Windows kernel, when available."""
+    if os.name != 'nt':
+        return None
+    try:
+        from ctypes import wintypes
+        kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+        handle = kernel.OpenProcess(0x0400, False, int(pid))  # PROCESS_QUERY_INFORMATION
+        if not handle:
+            return None
+        creation = wintypes.FILETIME()
+        exit_time = wintypes.FILETIME()
+        kernel_time = wintypes.FILETIME()
+        user_time = wintypes.FILETIME()
+        try:
+            ok = kernel.GetProcessTimes(handle, ctypes.byref(creation), ctypes.byref(exit_time),
+                                        ctypes.byref(kernel_time), ctypes.byref(user_time))
+            if not ok:
+                return None
+            ticks = (creation.dwHighDateTime << 32) | creation.dwLowDateTime
+            return ticks / 10_000_000
+        finally:
+            kernel.CloseHandle(handle)
+    except (AttributeError, OSError, ValueError):
+        return None
+
+
 def queue_connection():
     HISTORY_ROOT.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(str(HISTORY_ROOT / 'queue-ownership.db'), timeout=30)
     connection.execute('CREATE TABLE IF NOT EXISTS owners '
                        '(scope TEXT PRIMARY KEY, pid INTEGER, token TEXT, state TEXT)')
+    columns = {row[1] for row in connection.execute('PRAGMA table_info(owners)')}
+    if 'process_started' not in columns:
+        connection.execute('ALTER TABLE owners ADD COLUMN process_started REAL')
     return connection
 
 
 def queue_owner(scope):
     connection = queue_connection()
     try:
-        return connection.execute('SELECT pid, token, state FROM owners WHERE scope=?', (scope,)).fetchone()
+        row = connection.execute('SELECT pid, token, state, process_started FROM owners WHERE scope=?', (scope,)).fetchone()
+        if row and row[2] == 'reserved':
+            lease = acquire_profile_lease(queue_lease_path(scope))
+            if lease is not None:
+                release_profile_lease(lease)
+                with connection:
+                    connection.execute("UPDATE owners SET state='released' WHERE scope=? AND token=?",
+                                       (scope, row[1]))
+                return None
+        return row
     finally:
         connection.close()
 
@@ -234,12 +273,19 @@ def claim_queue_job(scope, takeover=False):
     try:
         with connection:
             connection.execute('BEGIN IMMEDIATE')
-            owner = connection.execute('SELECT pid, token, state FROM owners WHERE scope=?', (scope,)).fetchone()
+            owner = connection.execute('SELECT pid, token, state, process_started FROM owners WHERE scope=?', (scope,)).fetchone()
+            if owner and owner[2] == 'reserved':
+                probe = acquire_profile_lease(queue_lease_path(scope))
+                if probe is not None:
+                    release_profile_lease(probe)
+                    connection.execute("UPDATE owners SET state='released' WHERE scope=?", (scope,))
+                    owner = None
             if (not takeover and owner and owner[1] != _QUEUE_TOKEN
-                    and owner[2] == 'reserved' and DownloadDatabase._pid_alive(owner[0])):
+                    and owner[2] == 'reserved'):
                 return False
-            connection.execute('INSERT OR REPLACE INTO owners VALUES (?, ?, ?, ?)',
-                               (scope, os.getpid(), _QUEUE_TOKEN, 'reserved'))
+            connection.execute('INSERT OR REPLACE INTO owners '
+                               '(scope,pid,token,state,process_started) VALUES (?, ?, ?, ?, ?)',
+                               (scope, os.getpid(), _QUEUE_TOKEN, 'reserved', process_start_time(os.getpid())))
             _QUEUE_CLAIMED = True
         return True
     finally:
@@ -498,6 +544,16 @@ def clock_stamp(value: datetime | None = None) -> str:
     """Return a compact local 12-hour clock stamp for activity log lines."""
     stamp = (value or datetime.now()).strftime("%I:%M%p")
     return stamp.lstrip("0")
+
+
+def success_stamp(value: datetime | None = None) -> str:
+    """Bright success marker and distinct darker-gold timestamp connectors."""
+    stamp = clock_stamp(value)
+    match = re.fullmatch(r'(.*?)(AM|PM)', stamp)
+    clock, meridiem = match.groups() if match else (stamp, '')
+    return (f'\x1b[92m🧁✅Success!✅🧁\x1b[0m '
+            f'\x1b[38;5;178mat\x1b[0m \x1b[93m{clock}\x1b[0m'
+            f'\x1b[38;5;178m{meridiem}\x1b[0m')
 
 
 class DownloadError(RuntimeError):
@@ -5830,7 +5886,7 @@ def run(args, output: Path, ffprobe: str) -> int:
                                             saved = resolve_exact_duplicates(ledger, saved, panel, controls)
                                             entry["files"].append(saved)
                                             panel.log(f"✅ Verified and saved: {Path(saved['path']).name} "
-                                                      f"at {clock_stamp()}")
+                                                      f"{success_stamp()}")
                                             if not controls.checkpoint(panel, "after media transfer") \
                                                     and controls.restart_requested.is_set():
                                                 report["restart_requested"] = True
@@ -6317,7 +6373,11 @@ def _main_impl(argv=None) -> int:
                             "SELECT DISTINCT destination FROM run_history WHERE destination IS NOT NULL AND lower(destination) LIKE '%clips4sale_previews%'") if row[0])
                     finally:
                         connection.close()
-                fetlife.review_misplaced_downloads(sources, HISTORY_ROOT / 'fetlife-downloads.jsonl')
+                def relocation_progress(scanned, total, path):
+                    print(terminal_text(f'🔎 FetLife folder scan: {scanned} directories checked; '
+                                        f'{Path(path).name or path}'), flush=True)
+                fetlife.review_misplaced_downloads(sources, HISTORY_ROOT / 'fetlife-downloads.jsonl',
+                                                   progress=relocation_progress)
         except (OSError, sqlite3.Error, ImportError) as exc:
             print(terminal_text(f'⚠️ FetLife file review skipped: {exc}'), file=sys.stderr)
         try:
@@ -6330,11 +6390,20 @@ def _main_impl(argv=None) -> int:
                     if review_today:
                         review_clips4sale_moves(connection, roots, safe_filename)
                     else:
-                        count = sum(1 for row in connection.execute(
-                            "SELECT path FROM media WHERE status='success' AND path IS NOT NULL"
-                        ) if any((Path(row[0]).parent == root or root in Path(row[0]).parents)
-                                 for root in roots) and Path(row[0]).is_file())
-                        print(terminal_text(f'📦 {count} tracked Clips4Sale media file(s) in preview folders.'), flush=True)
+                        rows = list(connection.execute(
+                            "SELECT path FROM media WHERE status='success' AND path IS NOT NULL"))
+                        count = 0
+                        from clairecjs_utils.claire_progressbar import RainbowTqdm
+                        progress = RainbowTqdm(total=len(rows), desc='🔎 Tracked Clips4Sale files', unit='file')
+                        for index, row in enumerate(rows, 1):
+                            path = Path(row[0])
+                            if path.is_file() and any(path.parent == root or root in path.parents for root in roots):
+                                count += 1
+                            progress.update(1)
+                        progress.close()
+                        percentage = (100 * count / len(rows)) if rows else 0
+                        print(terminal_text(f'📦 {count} tracked Clips4Sale media file(s) present '
+                                            f'({percentage:.1f}%).'), flush=True)
                 finally:
                     connection.close()
         except (OSError, sqlite3.Error, ImportError, ValueError, EOFError) as exc:

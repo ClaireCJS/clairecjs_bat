@@ -36,7 +36,8 @@ rem Initialize environment:
         call environm 
         window "AUTOEXEC"
         gosub done_with_step
-        call footer "Running %@NAME[%0]..."
+        rem call footer "Running %@NAME[%0]..." %+ rem too buggy
+        call bigecho "Running %@NAME[%0]..."
 
 if "%1" == "discord" goto :Discord
 

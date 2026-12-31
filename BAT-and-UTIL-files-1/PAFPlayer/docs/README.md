@@ -48,6 +48,12 @@ SRT and LRC sidecar under `C:\mp3`. The command writes UTF-8
 `all-lyrics-srt.DAT` and `all-lyrics-lrc.DAT` in `C:\mp3\lists` when that
 directory exists. Otherwise it writes them to `%TEMP%`.
 
+PAFPlayer includes a **MilkDrop karaoke integration** that sends the current
+track's lyrics to MilkDrop 3. It reuses local LRC files when available and can
+convert loaded SRT or embedded lyrics for MilkDrop's lyrics display. Open Web
+Config → Integrations → MilkDrop 3 to control lyric export. See the [MilkDrop
+karaoke integration details](#milkdrop-karaoke-integration) below.
+
 The core runtime pins **fontTools 4.60.2**, fixing CVE-2025-66034. Updating
 requirements alone does not upgrade installed runtimes: deploy the updated
 runtime package too, then restart running players to load it.
@@ -737,6 +743,7 @@ Generated commentary WAVs are retained in uniquely named `PAFPlayer commentary` 
 
 ## Windows and household integrations
 
+- [MilkDrop karaoke integration](#milkdrop-karaoke-integration)
 - [Windows tray and remote tray-only controls](windows-tray.md)
 - [Native tag viewer and tray popup](windows-tray.md#native-tag-viewer)
 - [Windows lock-screen status and media panel](windows-lock-screen.md)
@@ -1050,9 +1057,19 @@ VLC's local video feed takes precedence. When the foreground window no longer qu
 In web configuration, open **Waveshare Frame Integration → Manage screens** on the player PC. Each discovered screen has **Reboot** and **Force code update** buttons. Confirm the selected screen action. Firmware v1.0.36 or later is required. Current-song, next-song and last-touched leadership continue independently. Management runs on port 36662; keep the chosen app-only image in `integrations/waveshare-7b/releases`. An older player can keep playing while the standalone service described in [V833 release notes](../releases/PAFPlayer_v833_waveshare_fleet_controls.md) runs alongside it.
 
 
-### MilkDrop local lyrics (V834)
+### MilkDrop karaoke integration
 
-When Windows media publishing is enabled, PAFPlayer copies a matching local LRC sidecar into the MilkDrop lyrics cache before publishing the track. It preserves existing cache files. Use the Song only Windows media title format for clean lyrics lookup.
+PAFPlayer's MilkDrop karaoke integration puts the current track's lyrics in
+MilkDrop 3's local lyrics cache so MilkDrop can display them in time with
+playback. It works through the Windows Media publisher; enable that publisher
+and the MilkDrop lyric-export setting in Web Config → Integrations → MilkDrop
+3. Existing cache files are preserved.
+
+For a matching local LRC sidecar, PAFPlayer copies that file first. If there is
+no LRC, it exports the lyrics already loaded by PAFPlayer, including SRT
+sidecars and embedded lyrics, as LRC. Plain embedded lyrics have no timestamps,
+so PAFPlayer estimates timing from the text. Use the **Song only** Windows
+Media title format for clean MilkDrop lyrics lookup.
 
 
 ### MilkDrop SRT and embedded lyrics (V835)

@@ -544,16 +544,21 @@ def record_history(path: Path, record: dict):
         os.fsync(stream.fileno())
 
 
-def review_misplaced_downloads(sources, history_path, input_fn=input):
+def review_misplaced_downloads(sources, history_path, input_fn=input, progress=None):
     """Offer to move misplaced files; verify each new copy before recycling its original."""
     root = account_library_root().expanduser().resolve()
     candidates = []
     seen = set()
+    sources = list(sources)
+    scanned = 0
     for source in sources:
         source = Path(source).expanduser()
         if not source.is_dir() or source.is_symlink():
             continue
         for directory, subdirs, files in os.walk(source, followlinks=False):
+            scanned += 1
+            if progress and (scanned == 1 or scanned % 25 == 0):
+                progress(scanned, len(sources), str(directory))
             base = Path(directory)
             subdirs[:] = [name for name in subdirs if not (base / name).is_symlink()
                          and not getattr((base / name), 'is_junction', lambda: False)()]
@@ -572,6 +577,8 @@ def review_misplaced_downloads(sources, history_path, input_fn=input):
                 seen.add(resolved)
                 candidates.append((path, user))
     if not candidates:
+        if progress:
+            progress(scanned, len(sources), 'complete')
         return 0
     say(f'\n📦 Found {len(candidates)} FetLife file(s) in preview folders; destination: {root}')
     if input_fn('Move these into their account folders? [y/N]: ').strip().casefold() not in {'y', 'yes'}:

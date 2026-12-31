@@ -93,6 +93,7 @@ def review_clips4sale_moves(connection, roots, safe_filename, input_fn=input, sa
     The original remains until the new bytes and ledger path are both durable.
     Files belonging to a live downloader process are excluded.
     """
+    from clairecjs_utils.claire_progressbar import RainbowTqdm
     studios = {str(row[0]): str(row[1]) for row in connection.execute(
         "SELECT studio_id, studio FROM run_history WHERE studio IS NOT NULL AND studio != '' "
         "ORDER BY started_at"
@@ -105,14 +106,18 @@ def review_clips4sale_moves(connection, roots, safe_filename, input_fn=input, sa
     candidates = []
     by_source = {}
     ambiguous = set()
-    for row in connection.execute(
+    rows = list(connection.execute(
         "SELECT rowid, studio_id, path, bytes, sha256, owner_pid FROM media "
         "WHERE status='success' AND path IS NOT NULL"
-    ):
+    ))
+    progress = RainbowTqdm(total=len(rows), desc='🔎 Checking Clips4Sale locations', unit='file')
+    for row in rows:
         if row['owner_pid']:
+            progress.update(1)
             continue
         source = Path(row['path'])
         if not source.is_file() or source.is_symlink():
+            progress.update(1)
             continue
         studio = studios.get(str(row['studio_id']))
         if not studio:
@@ -136,6 +141,8 @@ def review_clips4sale_moves(connection, roots, safe_filename, input_fn=input, sa
                 else:
                     by_source[key] = (row['rowid'], source, studio, row['bytes'], row['sha256'])
                 break
+        progress.update(1)
+    progress.close()
     candidates = [item for key, item in by_source.items() if key not in ambiguous]
     if ambiguous:
         say(f'⚠️ {len(ambiguous)} file(s) have conflicting studio ownership in history; left in place.')

@@ -348,6 +348,26 @@ def folder_file_states(folder):
     return {str(p.resolve()): action_file_state(p) for p in Path(folder).rglob("*") if p.is_file()}
 
 
+def ensure_album_audio_unchanged_since_scan(folder, observed):
+    """Fail closed if the immediate album's audio changed after its scan."""
+    folder = Path(folder).resolve()
+    expected = {
+        os.path.normcase(str(Path(name).resolve())): state
+        for name, state in observed.items()
+        if Path(name).parent.resolve() == folder and Path(name).suffix.casefold() in AUDIO_EXTS
+    }
+    current = {
+        os.path.normcase(str(path.resolve())): action_file_state(path)
+        for path in folder.iterdir()
+        if path.is_file() and path.suffix.casefold() in AUDIO_EXTS
+    }
+    if expected != current:
+        raise ExternalFileChange(
+            "Album audio changed after scanning; no folder was renamed. "
+            "Run a fresh audit before deciding whether this album is incomplete."
+        )
+
+
 class ActionChangeGuard:
     def __init__(self, folder, observed=None):
         self.folder = Path(folder)
@@ -528,14 +548,14 @@ def validate_audio_decode(source, ffmpeg, *, visible=True):
 # Published releases are deliberately separate from the timestamped safety
 # backups that the auditor makes before replacements. Update both values only
 # when publishing a new named release.
-AUDIT_MUSIC_BATCH_VERSION = "v218"
+AUDIT_MUSIC_BATCH_VERSION = "v229"
 _PENDING_ROOT_RENAME = None
 LYRIC_FINAL_TIMESTAMP_TOLERANCE_SECONDS = 2.0
 LYRIC_SRT_SUBSTANTIAL_OVERLAP_SECONDS = 0.25
 MAX_CONVERGENCE_VERIFICATION_PASSES = 5
 _ALBUM_METADATA_ACCEPTED_THIS_RUN = set()
-AUDIT_MUSIC_BATCH_RELEASE_NAME = "rename-rollback-reporting"
-AUDIT_MUSIC_BATCH_RELEASE_DATE = "2026-12-30"
+AUDIT_MUSIC_BATCH_RELEASE_NAME = "metadata-hygiene-and-release-years"
+AUDIT_MUSIC_BATCH_RELEASE_DATE = "2026-12-31"
 
 # Set this to a full executable path only when automatic discovery cannot find
 # your preferred image viewer. The V key first honors openimage.bat, then this
@@ -1051,6 +1071,7 @@ EXECUTABLE_CATEGORIES = {
     "missing_album_tracks",
     "missing_album_discs",
     "album_metadata_inconsistent",
+    "metadata_placeholder",
 }
 GROUPED_RENAME_CATEGORIES = {
     "redundant_album_artist_filename_group",
@@ -1061,6 +1082,7 @@ ROOT_WIDE_ACTION_CATEGORIES = {
     "missing_replaygain",
 }
 ACTION_PROMPT_QUESTIONS = {
+    "metadata_placeholder": "Remember these intentional placeholder tags for this file?",
     "all_caps_album_title": (
         "Rename this all-caps track title with normal title capitalization now?"
     ),
@@ -3471,6 +3493,472 @@ def album_tag_required(path: Path) -> bool:
     return False
 
 
+DEEP_AUDIO_CHECK_VERSION = 1
+DEEP_AUDIO_TIMEOUT = 900
+DEEP_SILENT_PEAK = 68000  # About -90 dBFS in signed 32-bit PCM.
+DEEP_CLIP_PEAK = 2147268899  # 99.99% of full scale.
+DEEP_CLIP_SECONDS = 0.005
+SHORT_TRACK_SECONDS = 8.0
+
+
+def audio_id3_offset(head):
+    if (len(head) >= 10 and head[:3] == b"ID3" and head[3] in (2, 3, 4)
+            and not any(byte & 128 for byte in head[6:10])):
+        size = 0
+        for byte in head[6:10]:
+            size = (size << 7) | byte
+        return 10 + size + (10 if head[3] == 4 and head[5] & 16 else 0)
+    return 0
+
+
+def inspect_audio_signature(path):
+    """Recognize headers without claiming that any audio frames decoded."""
+    with path.open("rb") as stream:
+        head = stream.read(12)
+        offset = audio_id3_offset(head)
+        if offset:
+            stream.seek(offset)
+            head = stream.read(12)
+    detected = None
+    if not head:
+        return "invalid", "No audio header found (empty file or tag without audio)."
+    if head[:4] == b"fLaC":
+        detected = ".flac"
+        if len(head) < 8 or head[4] & 127 or head[5:8] != b"\x00\x00\x22":
+            return "invalid", "FLAC is missing a valid STREAMINFO header."
+    elif head[:4] in (b"RIFF", b"RF64", b"RIFX") and head[8:12] == b"WAVE":
+        detected = ".wav"
+    elif head.startswith(b"OggS"):
+        detected = "Ogg"
+    elif head[4:8] == b"ftyp":
+        detected = "MP4"
+    elif (len(head) >= 4 and head[0] == 255 and head[1] & 224 == 224
+          and head[1] & 24 != 8 and head[1] & 6 == 2
+          and head[2] & 240 != 240 and head[2] & 12 != 12):
+        detected = ".mp3"
+    if detected:
+        return (("recognized", "") if detected == path.suffix.casefold() else
+                ("invalid", f"Header identifies {detected}, not {path.suffix}."))
+    if path.suffix.casefold() == ".flac":
+        return "invalid", "FLAC signature is missing."
+    # MP3 streams can have leading junk or unfamiliar tags; let the tag reader
+    # or full decoder decide rather than declaring these corrupt.
+    return "unexamined", "No recognizable MPEG audio header at the start."
+
+
+def phase4_numbered_album(folder, records):
+    return (
+        len(records) >= 3
+        and all(re.match(r"^\d{1,3}[_ .-]+\S", path.stem) for path, _ in records)
+        and bool(re.match(r"^(?:(?:19|20)\d{2}\s*[-–]|C\s*-)", folder.name, re.I)
+                 or re.search(r"\s\[(?:comp|compilation)\]$", folder.name, re.I)
+                 or any(part.casefold() == "compilations" for part in folder.parts))
+        and len({str(s["album"][0]).strip().casefold()
+                 for _, s in records if s.get("album") and str(s["album"][0]).strip()}) <= 1
+    )
+
+
+def phase4_short_track_exempt(path, snapshot):
+    identities = [*(snapshot.get("artist") or []), *(snapshot.get("albumartist") or []),
+                  path.parent.parent.name]
+    if any(re.sub(r"[^a-z0-9]", "", value.casefold()) in {"sod", "stormtroopersofdeath"}
+           for value in identities):
+        return True
+    words = " ".join([path.stem, path.parent.name, *(snapshot.get("title") or []),
+                      *(snapshot.get("genre") or [])]).replace("_", " ")
+    return bool(re.search(r"\b(?:sound[ _-]*effects?|sfx|interludes?|intros?|outros?|"
+                          r"stingers?|skits?|jingles?|segue|bumper)\b", words, re.I))
+
+
+def deep_audio_state(path):
+    stat = path.stat()
+    return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+
+
+def deep_audio_identity(path):
+    """Hash frames plus STREAMINFO for native FLAC; otherwise hash the file.
+
+    FLAC comments/pictures/padding do not affect decoded audio. Other metadata
+    blocks are conservatively included. Never trust timestamps as sole identity.
+    """
+    digest = hashlib.sha256()
+    streaminfo = None
+    with path.open("rb") as stream:
+        head = stream.read(12)
+        offset = audio_id3_offset(head)
+        stream.seek(offset)
+        if path.suffix.casefold() == ".flac" and stream.read(4) == b"fLaC":
+            if offset:
+                # Keep nonnative prefixes in the identity; reference decoders
+                # can handle them differently.
+                stream.seek(0)
+                remaining = offset
+                while remaining:
+                    block = stream.read(min(remaining, 1024 * 1024))
+                    remaining -= len(block)
+                    digest.update(block)
+                stream.read(4)
+            first = True
+            while True:
+                header = stream.read(4)
+                if len(header) != 4:
+                    raise ValueError("Truncated FLAC metadata header.")
+                kind = header[0] & 127
+                size = int.from_bytes(header[1:], "big")
+                block = stream.read(size)
+                if len(block) != size:
+                    raise ValueError("Truncated FLAC metadata block.")
+                if first:
+                    if kind != 0 or size != 34:
+                        raise ValueError("Missing FLAC STREAMINFO.")
+                    streaminfo = block
+                    first = False
+                if kind not in {1, 4, 6}:
+                    digest.update(bytes([kind]) + header[1:] + block)
+                if header[0] & 128:
+                    break
+        else:
+            stream.seek(0)
+        digest.update(b"\x00audio-frame-data\x00")
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest(), streaminfo
+
+
+def mp3_declared_audio_bytes(path):
+    """Return first-frame Xing/Info byte count and bytes remaining, if available."""
+    with path.open("rb") as stream:
+        offset = audio_id3_offset(stream.read(12))
+        stream.seek(offset)
+        head = stream.read(64)
+        if not (len(head) >= 4 and head[0] == 255 and head[1] & 224 == 224
+                and head[1] & 6 == 2 and head[1] & 24 != 8):
+            return None
+        mpeg1 = head[1] & 24 == 24
+        mono = head[3] & 192 == 192
+        # Xing/Info follows the MPEG header and Layer III side information.
+        location = 4 + ((17 if mono else 32) if mpeg1 else (9 if mono else 17))
+        if head[location:location + 4] not in (b"Xing", b"Info"):
+            return None
+        flags = int.from_bytes(head[location + 4:location + 8], "big")
+        index = location + 8 + (4 if flags & 1 else 0)
+        if flags & 2 and len(head) >= index + 4:
+            return int.from_bytes(head[index:index + 4], "big"), stream.seek(0, os.SEEK_END) - offset
+    return None
+
+
+def phase4_tool_identity(tool):
+    if not tool:
+        return None
+    path = Path(tool).resolve()
+    stat = path.stat()
+    return (str(path), stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+
+
+def deep_pcm_analysis(stream, channels, rate):
+    from array import array
+
+    peak = [0] * channels
+    longest = [0] * channels
+    runs = [0] * channels
+    matches = {(left, right) for right in range(channels) for left in range(right)}
+    frames = 0
+    pending = b""
+    frame_bytes = 4 * channels
+    while True:
+        chunk = stream.read(frame_bytes * 16384)
+        if not chunk:
+            break
+        chunk = pending + chunk
+        end = len(chunk) - len(chunk) % frame_bytes
+        pending = chunk[end:]
+        if not end:
+            continue
+        samples = array("i")
+        samples.frombytes(chunk[:end])
+        if sys.byteorder != "little":
+            samples.byteswap()
+        frames += len(samples) // channels
+        channels_pcm = [samples[channel::channels] for channel in range(channels)]
+        matches = {(left, right) for left, right in matches if channels_pcm[left] == channels_pcm[right]}
+        for channel, values in enumerate(channels_pcm):
+            top = max(max(values), -min(values))
+            peak[channel] = max(peak[channel], top)
+            if top < DEEP_CLIP_PEAK:
+                runs[channel] = 0
+                continue
+            run = runs[channel]
+            limit = longest[channel]
+            for value in values:
+                if abs(value) >= DEEP_CLIP_PEAK:
+                    run += 1
+                    limit = max(run, limit)
+                else:
+                    run = 0
+            runs[channel], longest[channel] = run, limit
+    if pending or not frames:
+        raise ValueError("Decoder returned incomplete PCM or no audio samples.")
+    if max(peak) < DEEP_SILENT_PEAK:
+        silent = list(range(1, channels + 1))
+    else:
+        silent = [i + 1 for i, value in enumerate(peak) if value < DEEP_SILENT_PEAK]
+    return {
+        "frames": frames,
+        "silent_channels": silent,
+        "identical_channels": [[left + 1, right + 1] for left, right in sorted(matches)
+                               if left + 1 not in silent and right + 1 not in silent],
+        "clipped_channels": [i + 1 for i, count in enumerate(longest)
+                             if count / rate >= DEEP_CLIP_SECONDS],
+    }
+
+
+def deep_audio_decode(path, ffmpeg, channels, rate):
+    """Stream every decoded sample; bounded memory and bounded tool runtime."""
+    command = [ffmpeg, "-nostdin", "-v", "error", "-xerror", "-err_detect", "explode",
+               "-i", str(path), "-map", "0:a:0", "-c:a", "pcm_s32le", "-f", "s32le", "-"]
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
+        error = bytearray()
+        timed_out = threading.Event()
+
+        def drain():
+            for block in iter(lambda: process.stderr.read(4096), b""):
+                error.extend(block)
+                del error[:-2048]
+
+        def terminate():
+            timed_out.set()
+            process.kill()
+
+        reader = threading.Thread(target=drain, daemon=True)
+        reader.start()
+        watchdog = threading.Timer(DEEP_AUDIO_TIMEOUT, terminate)
+        watchdog.daemon = True
+        watchdog.start()
+        failure = None
+        try:
+            measurement = deep_pcm_analysis(process.stdout, channels, rate)
+        except ValueError as exc:
+            failure = str(exc)
+        finally:
+            if sys.exc_info()[0] is not None:
+                process.kill()
+            process.wait()
+            watchdog.cancel()
+            reader.join()
+        if timed_out.is_set():
+            raise TimeoutError("FFmpeg full decode timed out.")
+        if process.returncode or failure:
+            stderr = error.decode("utf-8", errors="replace").strip().splitlines()
+            return {"decode_error": (stderr[0] if stderr else failure or
+                                     f"FFmpeg exited {process.returncode}.")[:240]}
+        return measurement
+
+
+def deep_audio_measure(path, streaminfo, ffmpeg, flac, channels, rate):
+    result = deep_audio_decode(path, ffmpeg, channels, rate)
+    if path.suffix.casefold() == ".mp3":
+        declared = mp3_declared_audio_bytes(path)
+        if not result.get("decode_error") and declared and declared[0] > declared[1]:
+            result["decode_error"] = (f"MP3 Xing/Info declares {declared[0]:,} audio bytes; "
+                                      f"only {declared[1]:,} bytes remain in the file.")
+    if path.suffix.casefold() == ".flac":
+        if streaminfo:
+            expected = int.from_bytes(streaminfo[10:18], "big") & ((1 << 36) - 1)
+            if expected and "frames" in result and result["frames"] != expected:
+                result["decode_error"] = (
+                    f"Decoded {result['frames']:,} sample frames; FLAC declares {expected:,}."
+                )
+        if flac:
+            check = subprocess.run([flac, "--test", "--silent", str(path)], capture_output=True,
+                                   text=True, errors="replace", timeout=DEEP_AUDIO_TIMEOUT)
+            diagnostic = check.stderr.strip().splitlines()
+            if check.returncode:
+                result["flac_error"] = next((s.strip() for s in diagnostic if "error" in s.lower()),
+                                            next(iter(diagnostic), "FLAC reference test failed."))[:240]
+            elif streaminfo and any(streaminfo[-16:]):
+                result["flac_md5_verified"] = True
+            else:
+                result["flac_md5_missing"] = True
+        else:
+            result["flac_checker_missing"] = True
+    return result
+
+
+def phase4_deep_cache_path():
+    return Path(tempfile.gettempdir()) / "audit_music_batch" / "deep_audio_integrity.sqlite3"
+
+
+def phase4_cached_measurement(path, read_header, cache, ffmpeg, flac):
+    before = deep_audio_state(path)
+    snapshot = read_header(path)
+    channels, rate = snapshot.get("channels"), snapshot.get("sample_rate")
+    if not channels or not rate:
+        raise ValueError("Audio header does not provide a channel count and sample rate.")
+    digest, streaminfo = deep_audio_identity(path)
+    cache_key = json.dumps((DEEP_AUDIO_CHECK_VERSION, path.suffix.casefold(), digest,
+                            channels, rate, phase4_tool_identity(ffmpeg),
+                            phase4_tool_identity(flac) if path.suffix.casefold() == ".flac" else None))
+    row = cache.execute("SELECT result FROM measurements WHERE identity=?", (cache_key,)).fetchone() if cache else None
+    result = json.loads(row[0]) if row else deep_audio_measure(path, streaminfo, ffmpeg, flac, channels, rate)
+    if before != deep_audio_state(path):
+        raise OSError("File changed during deep analysis; result not used or cached.")
+    if cache and not row:
+        cache.execute("INSERT OR IGNORE INTO measurements VALUES (?, ?)", (cache_key, json.dumps(result)))
+        cache.commit()
+    return result, bool(row)
+
+
+def phase4_coverage_line(coverage):
+    g = coverage.get
+    return (f"🔬 Audio integrity: {g('integrity_headers_ok', 0):,} signatures recognized, "
+            f"{g('integrity_headers_failed', 0):,} invalid, {g('integrity_headers_unexamined', 0):,} not confirmed; "
+            f"deep: {g('deep_analyzed', 0):,} analyzed, {g('deep_cached', 0):,} cached, "
+            f"{g('deep_failed', 0):,} with integrity failures, {g('deep_unexamined', 0):,} not fully examined, "
+            f"{g('deep_skipped', 0):,} skipped; FLAC MD5: {g('deep_md5_verified', 0):,} verified, "
+            f"{g('deep_md5_missing', 0):,} absent."
+            + (" Cache unavailable." if g("deep_cache_unavailable", 0) else ""))
+
+
+METADATA_FLAC_KEYS = {
+    "title": ("TITLE",), "artist": ("ARTIST",), "album": ("ALBUM",),
+    "albumartist": ("ALBUMARTIST", "ALBUM ARTIST"), "genre": ("GENRE",),
+    "tracknumber": ("TRACKNUMBER",), "discnumber": ("DISCNUMBER",),
+    "date": ("DATE", "YEAR"),
+    "original_date": ("ORIGINALDATE", "ORIGINALYEAR", "ORIGINAL RELEASE DATE", "ORIGINALRELEASEDATE"),
+    "release_date": ("RELEASEDATE", "RELEASEYEAR", "RELEASE DATE"),
+    "composer": ("COMPOSER",), "performer": ("PERFORMER",), "conductor": ("CONDUCTOR",),
+    "original_artist": ("ORIGINALARTIST",), "remixer": ("REMIXER",),
+    "publisher": ("PUBLISHER", "LABEL"), "grouping": ("GROUPING",), "subtitle": ("SUBTITLE",),
+    "comments": ("COMMENT", "DESCRIPTION"), "urls": ("URL", "WEBSITE"),
+    "promotion": ("PROMOTION", "PROMOTIONAL", "ADVERTISEMENT", "ADVERTISING"),
+}
+METADATA_ID3_FRAMES = {
+    "title": ("TIT2",), "artist": ("TPE1",), "album": ("TALB",), "albumartist": ("TPE2",),
+    "genre": ("TCON",), "tracknumber": ("TRCK",), "discnumber": ("TPOS",),
+    "date": ("TDRC", "TYER"), "original_date": ("TDOR", "TORY"), "release_date": ("TDRL",),
+    "composer": ("TCOM",), "original_artist": ("TOPE",), "conductor": ("TPE3",), "remixer": ("TPE4",),
+    "publisher": ("TPUB",), "grouping": ("TIT1",), "subtitle": ("TIT3",),
+}
+METADATA_ID3_USER_TEXT = {
+    "originaldate": "original_date", "originalyear": "original_date",
+    "originalreleasedate": "original_date", "releasedate": "release_date", "releaseyear": "release_date",
+    "promotion": "promotion", "promotional": "promotion", "advertisement": "promotion",
+    "advertising": "promotion", "description": "comments",
+}
+METADATA_INTENTIONAL_FORMAT = {"\u200c", "\u200d", "\u200e", "\u200f", "\u061c"}
+METADATA_AD_PATTERN = re.compile(
+    r"\b(?:use|enter)\s+(?:the\s+)?(?:promo(?:tional)?|coupon|discount)\s+code\b"
+    r"|\b(?:subscribe|like\s+and\s+subscribe)\s+to\s+(?:our|my|the)\s+(?:youtube\s+)?channel\b"
+    r"|\b(?:click|scan)\s+(?:here|this\s+link|the\s+qr\s+code)\s+to\s+(?:buy|subscribe|claim|get)\b"
+    r"|\b(?:get|claim|unlock)\s+(?:your\s+)?(?:free\s+trial|unlimited\s+(?:free\s+)?downloads)\b"
+    r"|\b(?:join|support)\s+us\s+on\s+patreon\b",
+    re.I,
+)
+METADATA_EDITION_PATTERN = re.compile(
+    r"\b(?:re[ -]?issue(?:d)?|re[ -]?master(?:ed)?|anniversary[ -]+edition)\b", re.I
+)
+METADATA_PLACEHOLDERS = {
+    "artist": {"unknown", "unknown artist", "[unknown artist]", "(unknown artist)", "<unknown>", "n/a"},
+    "albumartist": {"unknown", "unknown artist", "unknown album artist", "[unknown artist]", "<unknown>", "n/a"},
+    "album": {"unknown album", "[unknown album]", "no album", "<unknown>", "n/a"},
+    "title": {"unknown title", "[unknown title]", "unknown track", "untitled track"},
+    "genre": {"unknown genre", "n/a", "not set"},
+    "composer": {"unknown composer", "n/a"},
+}
+
+
+def metadata_values(snapshot):
+    if "metadata_fields" in snapshot:
+        return snapshot["metadata_fields"]
+    return {field: snapshot.get(field) or [] for field in METADATA_FLAC_KEYS}
+
+
+def metadata_alias_values(names, getter):
+    """Count real repeats within a physical field, not exact compatibility mirrors."""
+    seen = Counter()
+    combined = []
+    for name in names:
+        values = getter(name)
+        per_key = Counter()
+        for value in values:
+            per_key[value] += 1
+            if per_key[value] > seen[value]:
+                combined.append(value)
+        seen |= per_key
+    return combined
+
+
+def metadata_hidden_chars(field, value):
+    return {char for char in value
+            if unicodedata.category(char) in {"Cc", "Cf", "Zl", "Zp"}
+            and char not in METADATA_INTENTIONAL_FORMAT
+            and not (field in {"comments", "promotion"} and char in "\r\n\t")}
+
+
+def metadata_key(field, value):
+    hidden = metadata_hidden_chars(field, value) - {"\t", "\r", "\n"}
+    clean = "".join(c for c in value if c not in hidden)
+    if field == "urls":
+        return clean.strip()  # The URL path and query can be case-sensitive.
+    return " ".join(unicodedata.normalize("NFC", clean).split()).casefold()
+
+
+def metadata_placeholder_values(snapshot):
+    placeholders = {}
+    for field, values in metadata_values(snapshot).items():
+        recognized = METADATA_PLACEHOLDERS.get(field, ())
+        found = {value for value in values if metadata_key(field, value) in recognized
+                 or (field == "title" and re.fullmatch(r"(?:track|audio track)\s*0*\d{1,3}",
+                                                        metadata_key(field, value)))}
+        if found:
+            placeholders[field] = sorted(found)
+    return placeholders
+
+
+def metadata_preview(value):
+    snippet = ascii(value[:76])
+    return snippet + ("…" if len(value) > 76 else "")
+
+
+def metadata_year(value):
+    match = re.fullmatch(r"((?:18|19|20|21)\d{2})(?:(?:-\d{2}(?:-\d{2}(?:[ T].+)?)?)|"
+                         r"(?:/\d{2}/\d{2})|(?:\d{4}))?", value.strip())
+    return int(match.group(1)) if match else None
+
+
+def metadata_years(values):
+    return {year for value in values if (year := metadata_year(value)) is not None}
+
+
+def metadata_coverage_line(coverage):
+    return (f"🏷️ Metadata: {coverage.get('metadata_examined', 0):,} tracks examined; "
+            f"{coverage.get('metadata_placeholders_acknowledged', 0):,} saved placeholders respected; "
+            f"{coverage.get('metadata_edition_year_distinctions', 0):,} original/edition year distinctions.")
+
+
+def review_metadata_placeholders(finding, target, store, *, use_color, key_reader=None):
+    proposed = finding.get("details", {}).get("placeholders", {})
+    print(console_safe_text(f"        🏷️ {target.name}: {finding['message']}"))
+    if not prompt_for_approval("Keep these placeholder values and never ask again for this file?",
+                               default_yes=False, use_color=use_color, key_reader=key_reader):
+        return [], None
+    try:
+        before = deep_audio_state(target)
+        key = store.metadata_file_key(target)
+        snapshot = BatchAudit(target.parent).tag_snapshot(target)
+        available = metadata_placeholder_values(snapshot)
+        if (not proposed or "error" in snapshot or deep_audio_state(target) != before
+                or any(not set(values) <= set(available.get(field, []))
+                       for field, values in proposed.items())):
+            raise RuntimeError("Tags changed after the scan; no acknowledgment was saved.")
+        store.remember_metadata_placeholders(key, proposed)
+    except (OSError, sqlite3.Error, RuntimeError) as exc:
+        print(console_safe_text(f"        ⚠️ Could not save placeholder acknowledgment: {exc}"))
+        return [], f"{type(exc).__name__}: {exc}"
+    print(console_safe_text("        ✅ Saved for this file and these values. Audio tags were not changed."))
+    return ["permanent_metadata_placeholder_acceptance"], None
+
+
 class BatchAudit:
     def __init__(
         self,
@@ -3496,6 +3984,7 @@ class BatchAudit:
         self.pillow_available = Image is not None
         self.progress = None
         self._progress_audio_preview = ""
+        self._metadata_ack_store = None
 
     def refresh_progress_postfix(self, *, refresh: bool) -> None:
         """Show compact rate/filename text without consuming the bar width."""
@@ -3693,6 +4182,8 @@ class BatchAudit:
         out: dict[str, Any] = {
             "duration": float(duration) if duration is not None else None,
             "channels": int(getattr(info, "channels", 0) or 0),
+            "sample_rate": int(getattr(info, "sample_rate", 0) or 0),
+            "bits_per_sample": int(getattr(info, "bits_per_sample", 0) or 0),
             "title": [],
             "artist": [],
             "album": [],
@@ -3718,6 +4209,10 @@ class BatchAudit:
         suffix = path.suffix.lower()
         if suffix == ".flac":
             tagmap = {str(k).upper(): v for k, v in (tags or {}).items()}
+            out["metadata_fields"] = {
+                field: metadata_alias_values(names, lambda name: list_values(tagmap.get(name)))
+                for field, names in METADATA_FLAC_KEYS.items()
+            }
             out["title"] = list_values(tagmap.get("TITLE"))
             out["artist"] = list_values(tagmap.get("ARTIST"))
             out["album"] = list_values(tagmap.get("ALBUM"))
@@ -3765,10 +4260,18 @@ class BatchAudit:
                         getattr(unsynced_frames[0], "text", "")
                     )
                 out["comments"] = [str(t) for frame in tags.getall("COMM") for t in getattr(frame, "text", [])]
-                out["urls"] = [str(t) for frame in tags.getall("WXXX") for t in getattr(frame, "url", [])]
+                out["urls"] = [str(frame.url) for frame in tags.getall("WXXX") if getattr(frame, "url", "")]
+                fields = {field: metadata_alias_values(names, lambda name: frame_text(tags, name))
+                          for field, names in METADATA_ID3_FRAMES.items()}
+                fields["urls"] = out["urls"]
+                fields["comments"] = list(out["comments"])
+                out["metadata_fields"] = fields
                 for frame in tags.getall("TXXX"):
                     desc = getattr(frame, "desc", "")
                     text = [str(x) for x in getattr(frame, "text", [])]
+                    field = METADATA_ID3_USER_TEXT.get(re.sub(r"[^a-z]", "", desc.casefold()))
+                    if field:
+                        fields.setdefault(field, []).extend(text)
                     if desc.upper() == "SYNCEDLYRICS":
                         out["lyrics"]["compat_synced"] += 1
                         if not out["lyrics"]["synced_text"] and text:
@@ -4245,10 +4748,53 @@ class BatchAudit:
             or re.search(r"\s\[(?:comp|compilation)\]$", folder.name, re.I)
             or any(part.casefold() == "compilations" for part in folder.parent.parts)
         )
-        if len(records) < 2 or not folder_named_album:
+        if not folder_named_album:
             self.check_coverage["album_numbering_not_applicable"] += 1
             return
+        compilation = any(
+            p.casefold() == "compilations" or re.match(r"^c\s*-\s+", p, re.I)
+            or re.search(r"\s\[(?:comp|compilation)\]$", p, re.I)
+            for p in folder.parts
+        )
+        if not compilation:
+            self.audit_album_metadata_years(folder, records)
+        if len(records) < 2:
+            self.check_coverage["album_numbering_not_applicable"] += 1
+            return
+        for field in (("album", "albumartist", "date", "artist") if compilation
+                      else ("album", "albumartist", "date", "original_date", "release_date")):
+            if field in {"date", "original_date", "release_date"}:
+                values = {str(metadata_year(value) or value.strip()) for _, snapshot in records
+                          for value in metadata_values(snapshot).get(field, []) if value.strip()}
+            else:
+                values = {"; ".join(sorted({value.strip() for value in s.get(field, []) if value.strip()},
+                                           key=lambda value: (value.casefold(), value)))
+                          for _, s in records}
+                values.discard("")
+            if len({v.casefold() for v in values}) > 1:
+                acknowledgement = (os.path.normcase(str(folder.resolve())), field)
+                if compilation and (acknowledgement in _ALBUM_METADATA_ACCEPTED_THIS_RUN
+                    or RememberedNoStore().folder_choice(
+                        f"album_metadata_inconsistent:{field}", folder) == "accept"):
+                    continue
+                self.add("ask_first" if compilation else "problem", "album_metadata_inconsistent", folder,
+                         f"{field} differs across this {'compilation' if compilation else 'album'}: {', '.join(sorted(values))}.",
+                         "Review the values; differences can be intentional.",
+                         field=field, compilation=compilation)
+        unnumbered = [path for path, _ in records
+                      if not re.match(r"^\d{1,3}[_ .-]+.+$", path.stem)]
+        if unnumbered:
+            self.check_coverage["album_numbering_unexamined"] += 1
+            if len(unnumbered) != len(records):
+                for path in unnumbered:
+                    self.add(
+                        "problem", "album_numbering_unrecognized", path,
+                        "Track filename has no recognizable number while other album files do.",
+                        "Review the filename and track tag; missing tracks were not guessed.",
+                    )
+            return
         parsed = []
+        track_number_texts = []
         for path, snapshot in records:
             compound = re.match(r"^(\d{1,2})[-_](\d{2,3})[_ .-]+(.+)$", path.stem)
             match = re.match(r"^(\d{1,3})([_ .-]+)(.+)$", path.stem)
@@ -4256,6 +4802,7 @@ class BatchAudit:
                 self.check_coverage["album_numbering_unexamined"] += 1
                 return
             track = int(compound.group(2) if compound else match.group(1))
+            track_number_texts.append(compound.group(2) if compound else match.group(1))
             rest = compound.group(3) if compound else match.group(3)
             sub = re.match(r"^(\d{1,2})_(.+)$", rest)
             disc = int(compound.group(1)) if compound else 1
@@ -4272,12 +4819,8 @@ class BatchAudit:
             self.check_coverage["album_numbering_unexamined"] += 1
             return
         self.check_coverage["album_numbering_examined"] += 1
-        compilation = any(
-            p.casefold() == "compilations" or re.match(r"^c\s*-\s+", p, re.I)
-            or re.search(r"\s\[(?:comp|compilation)\]$", p, re.I)
-            for p in folder.parts
-        )
-        albums = {str(s["album"][0]).strip().casefold() for _, s in records if s.get("album")}
+        albums = {metadata_key("album", value) for _, s in records
+                  for value in metadata_values(s).get("album", []) if value.strip()}
         # Mixed album tags may represent several releases in one directory.
         coherent = len(albums) <= 1
         groups = defaultdict(list)
@@ -4309,6 +4852,16 @@ class BatchAudit:
             self.add("problem", "inconsistent_track_separators", folder,
                      "Album tracks use different separators after their numbers.",
                      "Review the filename conventions before renaming.")
+        padded_widths = [len(text) for text in track_number_texts
+                         if len(text) > len(str(int(text)))]
+        if padded_widths:
+            width = max(padded_widths)
+            if any(text != str(int(text)).zfill(width) for text in track_number_texts):
+                self.add(
+                    "problem", "inconsistent_track_number_padding", folder,
+                    "Album track numbers use inconsistent zero-padding.",
+                    "Review the filename numbering before renaming.",
+                )
         if coherent and "[incomplete]" not in folder.name.casefold() and not re.search(r"\b(?:partial|selection|sampler)\b", folder.name, re.I):
             by_disc = defaultdict(set)
             for _, _, track, _, disc, _ in parsed:
@@ -4329,21 +4882,143 @@ class BatchAudit:
                 self.add("ask_first", "missing_album_discs", folder,
                          f"Disc numbers have gaps: {', '.join(map(str, discs))}.",
                          "Review the release before marking it incomplete.")
-        for field in (("album", "albumartist", "date", "artist") if compilation
-                      else ("album", "albumartist", "date")):
-            values = {str(s[field][0]).strip() for _, s in records if s.get(field) and str(s[field][0]).strip()}
-            if len({v.casefold() for v in values}) > 1:
-                acknowledgement = (os.path.normcase(str(folder.resolve())), field)
-                if compilation and (acknowledgement in _ALBUM_METADATA_ACCEPTED_THIS_RUN
-                    or RememberedNoStore().folder_choice(
-                        f"album_metadata_inconsistent:{field}", folder) == "accept"):
-                    continue
-                self.add("ask_first" if compilation else "problem", "album_metadata_inconsistent", folder,
-                         f"{field} differs across this {'compilation' if compilation else 'album'}: {', '.join(sorted(values))}.",
-                         "Review the values; differences can be intentional.",
-                         field=field, compilation=compilation)
+    def audit_album_metadata_years(self, folder, records):
+        """A folder edition year needn't match the original year carried by its tracks."""
+        match = re.match(r"^\s*((?:18|19|20|21)\d{2})\s*[-–]", folder.name)
+        if (not match or not records
+                or re.search(r"\b(?:partial|selection|sampler)\b", folder.name, re.I)
+                or not all(re.match(r"^\d{1,3}[_ .-]+\S", path.stem) for path, _ in records)):
+            return
+        albums = {metadata_key("album", value) for _, snapshot in records
+                  for value in metadata_values(snapshot).get("album", []) if value.strip()}
+        if len(albums) != 1:
+            return
+        folder_year = int(match.group(1))
+        is_edition = bool(METADATA_EDITION_PATTERN.search(folder.name))
+        conflicts = []
+        edition_tracks = 0
+        for path, snapshot in records:
+            fields = metadata_values(snapshot)
+            dated = metadata_years(fields.get("date", []))
+            originals = metadata_years(fields.get("original_date", []))
+            releases = metadata_years(fields.get("release_date", []))
+            if releases:
+                if releases != {folder_year}:
+                    conflicts.append((path, "release", releases))
+                elif dated and max(dated) < folder_year:
+                    edition_tracks += 1
+            elif dated and dated != {folder_year}:
+                if is_edition and len(dated) == 1 and max(dated) < folder_year and (
+                        not originals or originals == dated):
+                    edition_tracks += 1
+                else:
+                    conflicts.append((path, "track", dated))
+            elif originals and min(originals) > folder_year:
+                conflicts.append((path, "original", originals))
+        if edition_tracks:
+            self.check_coverage["metadata_edition_year_distinctions"] += edition_tracks
+        if conflicts:
+            years = sorted({year for _, _, evidence in conflicts for year in evidence})
+            self.add("problem", "album_folder_year_conflict", folder,
+                     f"Folder year {folder_year} differs from {len(conflicts)} track/release year tag(s): "
+                     + ", ".join(map(str, years)) + ".",
+                     "Review the release edition and original dates; no year was changed.",
+                     folder_year=folder_year,
+                     tracks=[{"file": self.rel(path), "role": role, "years": sorted(evidence)}
+                             for path, role, evidence in conflicts])
+
+    def audit_metadata_fields(self, path, snapshot):
+        self.check_coverage["metadata_examined"] += 1
+        fields = metadata_values(snapshot)
+        for field, values in fields.items():
+            whitespace = [value for value in values if value != value.strip()
+                          or (field not in {"comments", "promotion"}
+                              and re.search(r"\s{2,}", value))]
+            if whitespace:
+                self.add("problem", "metadata_whitespace", path,
+                         f"{field}: blank padding or repeated whitespace in {metadata_preview(whitespace[0])}.",
+                         "Review the whitespace; no tag was changed.", field=field, values=whitespace)
+            hidden = sorted({ord(c) for value in values for c in metadata_hidden_chars(field, value)})
+            if hidden:
+                self.add("problem", "metadata_hidden_characters", path,
+                         f"{field}: hidden/control characters " + ", ".join(f"U+{c:04X}" for c in hidden) + ".",
+                         "Review whether those characters are intentional.", field=field, codepoints=hidden)
+            repeated = {k for k, n in Counter(metadata_key(field, value) for value in values).items()
+                        if k and n > 1}
+            if repeated:
+                examples = sorted({value for value in values if metadata_key(field, value) in repeated})
+                self.add("problem", "metadata_duplicate_values", path,
+                         f"{field}: repeated value {metadata_preview(examples[0])}.",
+                         "Keep distinct credits and review redundant entries; no tag was changed.",
+                         field=field, values=examples)
+            if field in {"comments", "promotion"}:
+                ads = [value for value in values if METADATA_AD_PATTERN.search(value)
+                       or (field == "promotion" and re.search(r"https?://", value, re.I))]
+                if ads:
+                    self.add("problem", "metadata_promotional_spam", path,
+                             f"{field}: likely promotional copy {metadata_preview(ads[0])}.",
+                             "Review the copy; routine attribution and encoder/downloader tags are not flagged.",
+                             field=field, examples=[value[:160] for value in ads])
+        roles = {field: metadata_years(fields.get(field, []))
+                 for field in ("date", "original_date", "release_date")}
+        album_titles = {metadata_key("album", value) for value in fields.get("album", []) if value.strip()}
+        if len(album_titles) > 1:
+            self.add("problem", "metadata_conflicting_album_titles", path,
+                     "This file has multiple distinct album titles.",
+                     "Review which album this file belongs to; embedded tags were not changed.",
+                     values=sorted(set(fields["album"])))
+        for role, years in roles.items():
+            if len(years) > 1:
+                self.add("problem", "metadata_conflicting_years", path,
+                         f"{role}: conflicting years {', '.join(map(str, sorted(years)))}.",
+                         "Check which year belongs to this date role.", field=role, years=sorted(years))
+        if (roles["original_date"] and roles["release_date"]
+                and min(roles["original_date"]) > max(roles["release_date"])):
+            self.add("problem", "metadata_conflicting_years", path,
+                     "The original-release year is later than the tagged edition release year.",
+                     "Review the original and edition date tags.", field="original_date_vs_release_date",
+                     original=sorted(roles["original_date"]), release=sorted(roles["release_date"]))
+        placeholders = metadata_placeholder_values(snapshot)
+        if not placeholders:
+            return
+        try:
+            if self._metadata_ack_store is None:
+                self._metadata_ack_store = RememberedNoStore()
+            accepted = self._metadata_ack_store.metadata_placeholders(path)
+        except (OSError, sqlite3.Error) as exc:
+            accepted = set()
+            if not self.check_coverage["metadata_ack_unavailable"]:
+                self.add("problem", "metadata_ack_unavailable", self.root,
+                         f"Saved metadata acknowledgments could not be read: {exc}",
+                         "Review the recovery journal location before saving new acknowledgments.")
+            self.check_coverage["metadata_ack_unavailable"] += 1
+        remaining = {field: [value for value in values if (field, value) not in accepted]
+                     for field, values in placeholders.items()}
+        remaining = {field: values for field, values in remaining.items() if values}
+        self.check_coverage["metadata_placeholders_acknowledged"] += (
+            sum(map(len, placeholders.values())) - sum(map(len, remaining.values()))
+        )
+        if remaining:
+            self.add("ask_first", "metadata_placeholder", path,
+                     "Placeholder tags: " + "; ".join(
+                         f"{field} = {', '.join(map(metadata_preview, values))}" for field, values in sorted(remaining.items())
+                     ) + ".",
+                     "Keep these values permanently for this file, or leave them unresolved.",
+                     placeholders=remaining)
 
     def audit_audio_tags(self) -> None:
+        album_formats = defaultdict(list)
+        for path in self.audio_files:
+            try:
+                status, detail = inspect_audio_signature(path)
+            except OSError as exc:
+                status, detail = "unexamined", str(exc)
+            self.check_coverage["integrity_headers_" + {
+                "recognized": "ok", "invalid": "failed", "unexamined": "unexamined",
+            }[status]] += 1
+            if status == "invalid":
+                self.add("problem", "audio_signature_invalid", path, detail,
+                         "Confirm the file format or recover a known-good copy.")
         if mutagen_file is None:
             self.check_coverage["audio_unexamined"] += len(self.audio_files)
             self.add("problem", "dependency_missing", str(self.root), "mutagen is not available; tag checks were skipped.", "Install mutagen for full tag audit.")
@@ -4366,6 +5041,11 @@ class BatchAudit:
                 self.progress_update()
                 continue
             self.check_coverage["audio_read_ok"] += 1
+            self.audit_metadata_fields(path, snapshot)
+            album_formats[path.parent].append((path, {
+                k: snapshot.get(k) for k in ("album", "artist", "albumartist", "title", "genre",
+                                             "duration", "sample_rate", "bits_per_sample", "channels")
+            }))
             album_snapshots[path.parent].append((path, snapshot))
 
             for ext in (".lrc", ".srt", ".txt"):
@@ -4775,6 +5455,141 @@ class BatchAudit:
                 missing_count=count,
             )
 
+        for folder, records in album_formats.items():
+            self.audit_album_audio_formats(folder, records)
+
+    def audit_album_audio_formats(self, folder, records):
+        if not phase4_numbered_album(folder, records):
+            return
+        self.check_coverage["integrity_album_formats_examined"] += 1
+        for field, label in (("sample_rate", "sample rate"), ("bits_per_sample", "bit depth"),
+                             ("channels", "channel count")):
+            known = [(path, s[field]) for path, s in records if s.get(field)]
+            if len(known) < 3:
+                continue
+            value, votes = Counter(number for _, number in known).most_common(1)[0]
+            if votes * 3 < len(known) * 2:
+                continue
+            for path, actual in known:
+                if actual != value:
+                    self.add("problem", "album_sample_format_outlier", path,
+                             f"Album {label} outlier: {actual}; most tracks use {value}.",
+                             "Review whether the difference is intentional; no conversion was performed.",
+                             field=field, actual=actual, typical=value)
+        if sum((s.get("duration") or 0) >= 30 for _, s in records) < 2:
+            return
+        for path, snapshot in records:
+            duration = snapshot.get("duration")
+            if (duration is not None and 0 < duration < SHORT_TRACK_SECONDS
+                    and not phase4_short_track_exempt(path, snapshot)):
+                self.add("problem", "unusually_short_album_track", path,
+                         f"Track is {duration:.1f} seconds in an album with longer tracks.",
+                         "Check whether this is an intentional short track or incomplete audio.")
+
+    def append_deep_audio_report(self, report, *, cache_path=None):
+        """Add read-only full-analysis findings to an already enumerated scan."""
+        finding_start = len(self.findings)
+        self.check_coverage.pop("deep_skipped", None)
+        ffmpeg, flac = shutil.which("ffmpeg"), shutil.which("flac")
+        cache = None
+        if ffmpeg and self.audio_files:
+            try:
+                cache_path = cache_path or phase4_deep_cache_path()
+                cache_path.parent.mkdir(parents=True, exist_ok=True)
+                cache = sqlite3.connect(str(cache_path), timeout=3)
+                cache.execute("CREATE TABLE IF NOT EXISTS measurements "
+                              "(identity TEXT PRIMARY KEY, result TEXT NOT NULL)")
+                cache.commit()
+            except (OSError, sqlite3.Error):
+                self.check_coverage["deep_cache_unavailable"] = 1
+                if cache is not None:
+                    cache.close()
+                    cache = None
+        try:
+            if self.audio_files and not ffmpeg:
+                self.check_coverage["deep_unexamined"] += len(self.audio_files)
+                self.add("problem", "deep_audio_tool_missing", self.root,
+                         "FFmpeg is unavailable; full audio decode and sample checks did not run.",
+                         "Install FFmpeg and rerun with --deep.")
+            elif self.audio_files:
+                with live_bake_progress(total=len(self.audio_files), description="🔬 Deep audio integrity",
+                                        unit="files", enabled=progress_terminal_enabled()) as bar:
+                    for path in self.audio_files:
+                        if bar is not None:
+                            bar.set_postfix_str(path.name, refresh=True)
+                        try:
+                            try:
+                                measurement, cached = phase4_cached_measurement(path, self.tag_snapshot, cache, ffmpeg, flac)
+                            except (sqlite3.Error, json.JSONDecodeError):
+                                self.check_coverage["deep_cache_unavailable"] = 1
+                                if cache is not None:
+                                    cache.close()
+                                    cache = None
+                                measurement, cached = phase4_cached_measurement(path, self.tag_snapshot, None, ffmpeg, flac)
+                            self.check_coverage["deep_cached" if cached else "deep_analyzed"] += 1
+                            self.record_deep_audio_measurement(path, measurement)
+                        except (ValueError, OSError, subprocess.SubprocessError) as exc:
+                            self.check_coverage["deep_unexamined"] += 1
+                            self.add("problem", "deep_audio_unexamined", path,
+                                     f"Full analysis could not finish: {exc}",
+                                     "Verify the audio header and tools, then rerun --deep.")
+                        finally:
+                            if bar is not None:
+                                bar.update(1)
+        finally:
+            if cache is not None:
+                cache.close()
+        additions = [f.as_dict() for f in self.findings[finding_start:]]
+        report["findings"] = list(report.get("findings", [])) + additions
+        counts = dict(report["counts"])
+        for key, field in (("by_severity", "severity"), ("by_category", "category")):
+            merged = Counter(counts.get(key, {}))
+            merged.update(f[field] for f in additions)
+            counts[key] = dict(sorted(merged.items()))
+        report["counts"] = counts
+        report["deep_audio"] = True
+        coverage = dict(report.get("check_coverage", {}))
+        coverage.pop("deep_skipped", None)
+        coverage.update((k, v) for k, v in self.check_coverage.items() if k.startswith("deep_"))
+        report["check_coverage"] = coverage
+        return report
+
+    def record_deep_audio_measurement(self, path, result):
+        if result.get("decode_error") or result.get("flac_error"):
+            self.check_coverage["deep_failed"] += 1
+        for field, label in (("decode_error", "Full decode"), ("flac_error", "FLAC integrity")):
+            if result.get(field):
+                self.add("problem", "deep_audio_" + field, path, f"{label} failed: {result[field]}",
+                         "Inspect the file or compare against a known-good copy; nothing was repaired.")
+        if result.get("flac_md5_verified"):
+            self.check_coverage["deep_md5_verified"] += 1
+        if result.get("flac_md5_missing"):
+            self.check_coverage["deep_md5_missing"] += 1
+            self.add("info", "deep_flac_md5_absent", path,
+                     "No stored FLAC audio MD5; decoded audio could not be compared against one.",
+                     "The decode and reference stream checks may still have passed.")
+        if result.get("flac_checker_missing"):
+            self.check_coverage["deep_unexamined"] += 1
+            self.add("problem", "deep_flac_tool_missing", path,
+                     "FLAC reference integrity/MD5 verification did not run (flac executable unavailable).",
+                     "Install the FLAC command-line tool and rerun --deep.")
+        if result.get("decode_error"):
+            return
+        if result.get("silent_channels"):
+            self.add("problem", "deep_audio_silent_channels", path,
+                     f"Effectively silent channels: {', '.join(map(str, result['silent_channels']))}.",
+                     "Review the channel content; nothing was changed.")
+        if result.get("identical_channels"):
+            pairs = ", ".join(f"{left}/{right}" for left, right in result["identical_channels"])
+            self.add("problem", "deep_audio_identical_channels", path,
+                     f"Decoded channels are sample-for-sample identical: {pairs}.",
+                     "Check whether this is intentional dual mono; nothing was changed.")
+        if result.get("clipped_channels"):
+            self.add("problem", "deep_audio_sustained_clipping", path,
+                     f"Sustained near-full-scale samples on channels "
+                     f"{', '.join(map(str, result['clipped_channels']))}.",
+                     "Listen and review the waveform; this is not an automatic repair.")
+
     def audit_excessive_silence(
         self,
         futures: dict[Path, Future] | None = None,
@@ -5005,6 +5820,8 @@ class BatchAudit:
             self.progress = None
         self.assign_codes()
         report = self.report_data()
+        self.check_coverage["deep_skipped"] = len(self.audio_files)
+        report["deep_audio"] = False
         report["_observed_files"] = observed_files
         report["check_coverage"] = dict(self.check_coverage)
         report["embedding_failures"] = embedding_failures
@@ -13750,6 +14567,37 @@ class RememberedNoStore:
                 )
                 """
             )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS metadata_placeholder_acceptances (
+                    file_key TEXT NOT NULL,
+                    field TEXT NOT NULL,
+                    value TEXT NOT NULL,
+                    PRIMARY KEY(file_key, field, value)
+                )
+                """
+            )
+
+    def metadata_file_key(self, path: Path) -> str:
+        stat = path.stat()
+        if not stat.st_ino:
+            return "path:" + self._key(path)
+        birth = getattr(stat, "st_birthtime_ns", stat.st_ctime_ns if os.name == "nt" else 0)
+        return f"file:{stat.st_dev}:{stat.st_ino}:{birth}"
+
+    def metadata_placeholders(self, path: Path) -> set[tuple[str, str]]:
+        with closing_database(self.path) as connection:
+            return set(connection.execute(
+                "SELECT field, value FROM metadata_placeholder_acceptances WHERE file_key=?",
+                (self.metadata_file_key(path),),
+            ))
+
+    def remember_metadata_placeholders(self, file_key: str, placeholders) -> None:
+        with closing_database(self.path) as connection:
+            connection.executemany(
+                "INSERT OR IGNORE INTO metadata_placeholder_acceptances VALUES (?, ?, ?)",
+                [(file_key, field, value) for field, values in placeholders.items() for value in values],
+            )
 
     def folder_choice(self, category: str, folder: Path) -> str | None:
         with closing_database(self.path) as connection:
@@ -16803,6 +17651,25 @@ def print_interactive_results(
     )
 
 
+AUDIT_ATTENTION_SEVERITIES = {"problem", "safe_fix", "safe_cleanup", "ask_first"}
+
+
+def offer_deep_audio_after_verification(verification, convergence, *, scan_deep,
+                                        action_failures, waveform_result, waveform_handoff_failed,
+                                        use_color, key_reader=None):
+    if (verification.get("deep_audio") or convergence != "settled"
+            or not verification.get("counts", {}).get("active_audio")
+            or action_failures or waveform_handoff_failed
+            or (waveform_result or {}).get("failed") or (waveform_result or {}).get("problems")
+            or any(f.get("severity") in AUDIT_ATTENTION_SEVERITIES for f in verification["findings"])):
+        return verification
+    print(console_safe_text("        ✅ Normal audit converged without remaining findings."))
+    if prompt_for_approval("Run the optional full audio integrity scan now? Cached results will be reused.",
+                           default_yes=False, use_color=use_color, key_reader=key_reader):
+        return scan_deep(verification)
+    return verification
+
+
 def print_final_audit_verification(
     verification: dict[str, Any],
     *,
@@ -16812,11 +17679,10 @@ def print_final_audit_verification(
     use_color: bool,
 ) -> dict[str, Any]:
     """End an interactive run with an explicit, freshly verified status."""
-    attention_severities = {"problem", "safe_fix", "safe_cleanup", "ask_first"}
     remaining = [
         finding
         for finding in verification.get("findings", [])
-        if finding.get("severity") in attention_severities
+        if finding.get("severity") in AUDIT_ATTENTION_SEVERITIES
     ]
     severity_counts = Counter(
         str(finding.get("severity") or "unknown") for finding in remaining
@@ -16880,6 +17746,18 @@ def print_final_audit_verification(
             f"{severity_counts.get('ask_first', 0)} review items; "
             f"{total_failures} failures; {waveform_problems} waveform problems."
         )
+        if remaining:
+            print(console_safe_text("        🔎 Remaining findings (first 25):"))
+            for finding in remaining[:25]:
+                path = " ".join(str(finding.get("path") or "(unknown path)").splitlines())
+                message = " ".join(str(finding.get("message") or "Review required").splitlines())
+                if len(message) > 240:
+                    message = message[:237] + "..."
+                print(console_safe_text(f"          ⚠️ {path}: {message}"))
+            if len(remaining) > 25:
+                print(console_safe_text(
+                    f"          ℹ️ {len(remaining) - 25} additional findings not shown."
+                ))
         print(
             rgb_text(
                 "        ↩️ The program is ending normally, but this folder has not "
@@ -16901,9 +17779,22 @@ def print_final_audit_verification(
 
 
 def convergence_finding_key(finding):
-    """Stable identity: codes are reassigned every scan."""
-    return (str(finding.get("category", "")), os.path.normcase(
-        os.path.normpath(str(finding.get("path", "")))))
+    """Identify substantive proposals, ignoring display codes and UI state."""
+    def stable(value):
+        if isinstance(value, dict):
+            return {str(k): stable(v) for k, v in value.items()
+                    if not str(k).startswith("_")}
+        if isinstance(value, (list, tuple, set, frozenset)):
+            items = [stable(item) for item in value]
+            return sorted(items, key=lambda item: json.dumps(item, sort_keys=True, default=str))
+        if isinstance(value, Path):
+            return str(value)
+        return value
+    category = str(finding.get("category", ""))
+    path = os.path.normcase(os.path.normpath(str(finding.get("path", ""))))
+    details = stable(finding.get("details") or {})
+    evidence = {"details": details, "message": str(finding.get("message", ""))}
+    return (category, path, json.dumps(evidence, sort_keys=True, ensure_ascii=True, default=str))
 
 
 def fresh_convergence_passes(initial_data, initial_result, scan, apply,
@@ -16932,7 +17823,14 @@ def fresh_convergence_passes(initial_data, initial_result, scan, apply,
         review["findings"] = new
         result = apply(review)
         decisions.extend(result.get("decisions", []))
-        if not result.get("applied_codes"):
+        acceptance_changed = any(
+            action in {"permanent_album_metadata_acceptance", "album_metadata_accepted_this_run",
+                       "permanent_metadata_placeholder_acceptance"}
+            for decision in result.get("decisions", [])
+            if not decision.get("error")
+            for action in decision.get("actions", [])
+        )
+        if not result.get("applied_codes") and not acceptance_changed:
             status = "no_changes"
             break
     merged = {"decisions": decisions,
@@ -17641,6 +18539,9 @@ def render_console_report(
 ) -> str:
     lines: list[str] = [""]
     counts = data["counts"]
+    if "integrity_headers_ok" in data.get("check_coverage", {}) or "deep_audio" in data:
+        lines.append(phase4_coverage_line(data.get("check_coverage", {})))
+        lines.append(metadata_coverage_line(data.get("check_coverage", {})))
     resolved_root = data.get("resolved_root") or data["root"]
     label_width = max(len("Audit root:"), len("Active audio:"))
     lines.extend(
@@ -18102,6 +19003,9 @@ def render_usage(use_color: bool = True) -> str:
         f"  {command('--check-silence')}  {command('--no-silence-check')}  "
         f"{default_badge(configured_defaults.check_silence)}",
         note("  ^ Enable or suppress automatic excessive-silence analysis."),
+        "",
+        f"  {command('--deep')}",
+        note("  ^ Fully decode active MP3/FLAC, verify FLAC MD5, and check channels/clipping. Reuses cached results."),
         "",
         f"  {command('--silence-threshold')} {example('SECONDS')}  "
         f"{default_value_badge(f'{configured_defaults.silence_threshold_seconds:g} seconds')}",
@@ -19583,6 +20487,14 @@ def apply_redundant_album_artist_filename_group(
             try:
                 if destination.exists() and not source.exists():
                     tracked_rename(destination, source)
+                elif destination.exists():
+                    rollback_errors.append(
+                        f"{destination} remains in place because {source} already exists"
+                    )
+                elif not source.exists():
+                    rollback_errors.append(
+                        f"Neither {destination} nor the original {source} could be found"
+                    )
             except Exception as exc:
                 rollback_errors.append(
                     f"{destination} could not be restored to {source}: {type(exc).__name__}: {exc}"
@@ -19596,6 +20508,14 @@ def apply_redundant_album_artist_filename_group(
             try:
                 if temporary.exists() and not source.exists():
                     tracked_rename(temporary, source)
+                elif temporary.exists():
+                    rollback_errors.append(
+                        f"{temporary} remains in place because {source} already exists"
+                    )
+                elif not source.exists():
+                    rollback_errors.append(
+                        f"Neither {temporary} nor the original {source} could be found"
+                    )
             except Exception as exc:
                 rollback_errors.append(
                     f"{temporary} could not be restored to {source}: {type(exc).__name__}: {exc}"
@@ -20204,6 +21124,14 @@ def _interactive_apply(
         refresh_pending_paths(coded, root, _RENAMED_PATHS[rename_cursor:])
         rename_cursor = len(_RENAMED_PATHS)
         target = safe_finding_path(root, finding)
+        if finding["category"] == "metadata_placeholder":
+            actions, error = review_metadata_placeholders(
+                finding, target, remembered_no_store, use_color=use_color, key_reader=key_reader,
+            )
+            (failed if error else skipped).append(finding["code"])
+            decisions.append(dict(code=finding["code"], finding=finding, applied=False,
+                                  skipped=not error, error=error, actions=actions))
+            continue
         if finding["category"] in {"missing_album_tracks", "missing_album_discs", "album_metadata_inconsistent"}:
             category = finding["category"]
             if (category == "album_metadata_inconsistent"
@@ -20247,6 +21175,8 @@ def _interactive_apply(
                     _ALBUM_METADATA_ACCEPTED_THIS_RUN.add((os.path.normcase(str(target.resolve())), finding.get("details", {}).get("field", "")))
                     actions.append("album_metadata_accepted_this_run")
                 elif choice == "i":
+                    if "_observed_files" in data:
+                        ensure_album_audio_unchanged_since_scan(target, observed)
                     destination = target.with_name(target.name + " [incomplete]")
                     if destination.exists():
                         raise FileExistsError(f"Destination exists; nothing renamed: {destination}")
@@ -20267,7 +21197,8 @@ def _interactive_apply(
                 elif choice == "s":
                     import webbrowser
                     query = f"{target.parent.name} {target.name}"
-                    webbrowser.open("https://musicbrainz.org/search?" + urlencode({"query": query, "type": "release"}))
+                    if not webbrowser.open("https://musicbrainz.org/search?" + urlencode({"query": query, "type": "release"})):
+                        raise RuntimeError("Could not open MusicBrainz in a browser; search was not launched.")
                     actions.append("opened_musicbrainz_search")
             except Exception as exc:
                 error = f"{type(exc).__name__}: {exc}"
@@ -28845,6 +29776,9 @@ def render_markdown(data: dict[str, Any], max_examples: int) -> str:
         f"- Mutagen available: `{data['mutagen_available']}`",
         f"- Pillow available: `{data['pillow_available']}`",
     ]
+    if "deep_audio" in data:
+        lines.append("- " + phase4_coverage_line(data.get("check_coverage", {})))
+        lines.append("- " + metadata_coverage_line(data.get("check_coverage", {})))
     embedded = data.get("embedded_lyrics", [])
     if embedded:
         refresh_mode = data.get("embedded_lyrics_mode") == "refresh"
@@ -28980,6 +29914,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--wipe-packages", action="store_true", help="Recycle local package installs and downloaded runtime helpers, then exit.")
     parser.add_argument("--show-batch-journal", action="store_true", help="Show recovery history for the root without changing music files.")
     parser.add_argument("--include-archives", action="store_true", help="Include archived/deprecated audio in active tag checks.")
+    parser.add_argument("--deep", action="store_true",
+                        help="Fully decode active MP3/FLAC audio; check FLAC MD5, channels, and clipping with a persistent cache.")
     parser.add_argument("--format", choices=("text", "json", "markdown"), default="text", help="Report format for stdout.")
     parser.add_argument("--write-reports", action="store_true", help="Write JSON, Markdown, and text reports.")
     parser.add_argument("--output-dir", type=Path, default=None, help="Report directory. Defaults to the audited root.")
@@ -29615,8 +30551,10 @@ def _main(argv: list[str] | None = None) -> int:
             )
         )
 
+    if args.deep:
+        data = audit.append_deep_audio_report(data)
     output_dir = args.output_dir or Path(args.root)
-    if args.write_reports:
+    if args.write_reports and not args.interactive:
         data["written_reports"] = write_reports(data, output_dir, args.max_examples)
 
     if args.format == "json":
@@ -29635,14 +30573,10 @@ def _main(argv: list[str] | None = None) -> int:
             ),
             end="",
         )
-        if args.write_reports:
+        if args.write_reports and not args.interactive:
             print("Reports written:")
             for kind, path in data["written_reports"].items():
                 print(f"  {kind}: {path}")
-    elif args.write_reports:
-        print("Reports written:")
-        for kind, path in data["written_reports"].items():
-            print(f"  {kind}: {path}")
     waveform_handoff_failed = False
     waveform_handoff: dict[str, Any] | None = None
     if args.interactive:
@@ -29685,21 +30619,34 @@ def _main(argv: list[str] | None = None) -> int:
         print()
         print("        🔎 Running final fresh verification scan…")
         try:
+            final_audit = None
             def fresh_scan():
-                return BatchAudit(
+                nonlocal final_audit
+                final_audit = BatchAudit(
                     Path(args.root),
                     include_archives=args.include_archives,
                     check_silence=effective.check_silence,
                     silence_threshold_seconds=effective.silence_threshold_seconds,
-                ).audit(embed_lyrics_first=False)
+                )
+                report = final_audit.audit(embed_lyrics_first=False)
+                return final_audit.append_deep_audio_report(report) if args.deep else report
             verification, result, convergence = fresh_convergence_passes(
                 data, result, fresh_scan,
                 lambda report: interactive_apply(report, use_color=not args.no_color),
             )
             print(f"        🔁 Verification outcome: {convergence}.")
+            action_failures = sum(bool(d.get("error")) for d in result.get("decisions", []))
+            verification = offer_deep_audio_after_verification(
+                verification, convergence,
+                scan_deep=lambda report: final_audit.append_deep_audio_report(report),
+                action_failures=action_failures,
+                waveform_result=waveform_handoff,
+                waveform_handoff_failed=waveform_handoff_failed,
+                use_color=not args.no_color,
+            )
             final_status = print_final_audit_verification(
                 verification,
-                action_failures=sum(bool(d.get("error")) for d in result.get("decisions", [])),
+                action_failures=action_failures,
                 waveform_result=waveform_handoff,
                 waveform_handoff_failed=waveform_handoff_failed,
                 use_color=not args.no_color,
@@ -29712,6 +30659,13 @@ def _main(argv: list[str] | None = None) -> int:
                 f"declined/skipped: {sum(bool(d.get('skipped')) for d in result.get('decisions', []))}; "
                 f"action failures: {sum(bool(d.get('error')) for d in result.get('decisions', []))}."))
             coverage = verification.get("check_coverage", {})
+            print(console_safe_text("        " + phase4_coverage_line(coverage)))
+            print(console_safe_text("        " + metadata_coverage_line(coverage)))
+            if args.write_reports:
+                written = write_reports(verification, output_dir, args.max_examples)
+                print("Reports written:")
+                for kind, path in written.items():
+                    print(f"  {kind}: {path}")
             print(console_safe_text(
                 f"        🏷️ Audio tag reads: {coverage.get('audio_read_ok', 0)} succeeded; "
                 f"{coverage.get('audio_failed', 0)} failed; "
