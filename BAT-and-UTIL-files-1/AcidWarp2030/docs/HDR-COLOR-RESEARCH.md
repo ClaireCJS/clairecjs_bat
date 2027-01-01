@@ -46,6 +46,12 @@ The two original grayscale families rendered nearly neutral with V off. With V o
 
 To repeat the signal checks, run `build\tools\BuildHdrTest.bat`. For live captures, build `build\tools\BuildCapture.bat` and pass its printed `CaptureTest.exe` path and a fresh report directory to `python -B tests\todo_live_capture.py`. The live script uses a separate settings file and closes the test processes after capture.
 
+## Visual comparison and preferred target
+
+The user reported that 1500 nits looked better than 3000 on the TV. The current INI has PeakNits = 1500. This records the user's visual preference with the active display setup. The emitted luminance and chromaticity still require an optical instrument.
+
+The integrated comparison opens from **HDR nits comparison...** in either right-click menu and waits for Space. S switches single view and columns. P and Backspace navigate shared frozen patterns across the visible targets. Space shows the keys after starting. Q ends the comparison with an explicit choice to save a startup target or keep the current default. Version 1.18.1 verified restored frozen pixels across all three targets, including a hidden section shown again. [Backspace verification](../tests/reports/hdr-backspace-1.18.1.txt)
+
 ## Physical panel check
 
 The remaining measurement is the light emitted by the TV. An HDR-capable colorimeter or spectroradiometer positioned on the panel is required. No usable instrument was identified in the test environment.

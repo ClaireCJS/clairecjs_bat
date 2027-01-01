@@ -68,13 +68,13 @@ struct Request
         return (defaultEra >= 0 || defaultFull >= 0 || defaultNits >= 0) && place < 0 && era < 0 && nits < 0 && !action && !status;
     }
 };
-static const wchar_t *help = LR"(AcidWarp 2030 1.18.1
+static const wchar_t *help = LR"(AcidWarp 2030 1.18.3
 
 COMMAND LINE
   AcidWarp2030.exe --mode 1990s|2000s|2010s|2020s|2030s
   --ansi                        ANSiWarp: interactive terminal-only AcidWarp
   --hdr-test                    HDR nits comparison, waits for Space
-  HDR test: P/Backspace next/previous, S layout, 1/2/3 targets, Space keys, Q finish
+  HDR test: P next, Shift+P/Backspace previous, C/Shift+C palettes, S compare, 1/2/3 targets, Space keys, Q finish
   Tray / surface menu: Launch ANSiWarp in a new fullscreen terminal
   --windowed / --fullscreen / --wallpaper
   --switch-to-fullscreen

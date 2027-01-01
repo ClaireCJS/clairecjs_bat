@@ -48,7 +48,7 @@ FORBIDDEN_CATEGORIES = {
     "sounding", "farting", "belching", "scat", "feces", "faeces", "poo",
     "poop", "urine", "urination", "pee", "piss", "vomit", "vomiting",
 }
-VERSION = "0.14.0"
+VERSION = "0.14.1"
 _ORIGINAL_CONSOLE_TITLE: str | None = None
 
 
@@ -433,6 +433,7 @@ SHARED_BROWSER_REUSE_BUDGET_SECONDS = 8.0
 SHARED_BROWSER_CONNECT_TIMEOUT_MS = 1_500
 PROFILE_CLONE_TIMEOUT_SECONDS = 30.0
 PROFILE_DATABASE_TIMEOUT_SECONDS = 5.0
+DATABASE_BACKUP_REUSE_SECONDS = 24 * 60 * 60
 VIDEO_PAUSE_RANGE = (0.40, 4.20)
 REUSED_VIDEO_PAUSE_RANGE = (1.00, 5.00)
 FIVE_VIDEO_PAUSE_RANGE = (1.20, 7.30)
@@ -1030,7 +1031,10 @@ class RunControls:
             if not msvcrt.kbhit():
                 time.sleep(0.05)
                 continue
-            self._handle_key(msvcrt.getwch().casefold())
+            key = msvcrt.getwch().casefold()
+            if key in ('\x00', '\xe0'):
+                key = '?' if msvcrt.getwch() == ';' else ''  # F1
+            self._handle_key(key)
 
     def _confirm_restart(self) -> bool:
         message = ("Restart this Clips4Sale download job?\n\n"
@@ -1052,7 +1056,11 @@ class RunControls:
             return False
 
     def _handle_key(self, key: str):
-        if key == "p":
+        if key == 'v':
+            print(terminal_text(f'\n🌈 Clips4Sale downloader v{VERSION}'), flush=True)
+        elif key == '?':
+            print(terminal_text('\n⌨️ P=pause/resume, V=version, Q=stop; paused: F=finished, N=next.'), flush=True)
+        elif key == "p":
             if self.paused.is_set():
                 self.paused.clear()
             else:
@@ -2494,7 +2502,7 @@ class ProgressPanel:
             self._eta_last_update = time.monotonic()
             self._eta_last_was_representative = False
             lowered = str(desc).casefold()
-            self.scope_label = "Studio" if "studio" in lowered else ("Category" if "categor" in lowered else "Job")
+            self.scope_label = str(desc).split(' • ', 1)[-1] if ' • ' in str(desc) else ("Studio" if "studio" in lowered else ("Category" if "categor" in lowered else "Job"))
             self.draw()
 
     def advance_total(self, amount: int = 1, *, representative: bool = True):
@@ -2614,7 +2622,7 @@ class ProgressPanel:
             suffix = ""
         # Bound long filenames rather than the bar. All remaining columns go
         # to Claire's shared tqdm renderer, with no fixed 40-cell bar limit.
-        label_room = max(0, min(40, available // 3,
+        label_room = max(0, min(available // 2,
                                 available - self._display_width(suffix) - 14))
         category = label
         label = re.sub(r"\s+", " ", label).strip()
@@ -2623,16 +2631,29 @@ class ProgressPanel:
         if label.startswith("🌈 v0."):
             label = "🌈 v" + label[5:]
         label = self._clip_line(label, label_room)
+        for opener, closer in [('(', ')'), ('[', ']'), ('{', '}')]:
+            if label.count(opener) > label.count(closer):
+                label = label.replace(opener, '')
         prefix = (label + " " if label else "") + (f"[{eta}] " if eta else "") + percent + " "
         # tqdm versions that count combining marks/emoji selectors as cells
         # need this adjustment so Unicode labels still occupy the exact width.
         width_adjustment = self._tqdm_width(prefix + suffix) - self._display_width(prefix + suffix)
-        return self.total.format_meter(
+        rendered = self.total.format_meter(
             n=fraction, total=1, elapsed=0, ncols=available + width_adjustment,
             prefix=self._colour_line(prefix, category), count=self._colour_line(suffix, category),
             bar_format="{desc}{bar}{count}", ascii="─━",
-            colour=self.rainbow_hex(fraction) if self.ansi else None,
+            colour=None,
         )
+        if self.ansi:
+            phase = time.monotonic() * 0.18
+            position = 0
+            def rainbow_cell(match):
+                nonlocal position
+                rgb = self.rainbow_hex(phase + position / 30).lstrip('#')
+                position += 1
+                return f'\x1b[38;2;{int(rgb[0:2],16)};{int(rgb[2:4],16)};{int(rgb[4:6],16)}m{match.group(0)}'
+            rendered = re.sub('[─━]', rainbow_cell, rendered) + '\x1b[0m'
+        return rendered
 
     def transfer_progress(self, current: int, total: int, label: str):
         with self._lock:
@@ -2660,13 +2681,13 @@ class ProgressPanel:
         return max(1, cols), max(1, rows)
 
     def _watch_resize(self):
-        while not self._stop_resize.wait(self.RESIZE_POLL_SECONDS):
+        while not self._stop_resize.wait(1 / 120 if self.ansi else self.RESIZE_POLL_SECONDS):
             try:
                 with self._lock:
                     if self._closed:
                         return
                     size = self._terminal_size()
-                    if size != (self.columns, self.rows):
+                    if self.ansi or size != (self.columns, self.rows):
                         self._draw_locked(size)
             except (OSError, ValueError):
                 # A closed output pipe must not keep a dead renderer running.
@@ -2699,7 +2720,7 @@ class ProgressPanel:
         cols, rows = size
         self._reflow_locked(cols, rows)
         total_text = self._progress_line(
-            f"🌈 v{VERSION} {self.scope_label}", self.total.n, self.total.total, cols,
+            self.scope_label, self.total.n, self.total.total, cols,
             eta_seconds=self._eta_remaining_seconds(),
         )
         if self.transient:
@@ -4636,8 +4657,14 @@ def private_report_path(dry_run: bool) -> Path:
     return PRIVATE_REPORT_ROOT / ("clips4sale-plan.json" if dry_run else "clips4sale-run.json")
 
 
-def automatic_database_backup(source: Path) -> Path | None:
-    """Create and verify a transactionally consistent, collision-safe DB backup."""
+def automatic_database_backup(source: Path, *, force: bool = False) -> Path | None:
+    """Create/reuse a verified transactionally consistent DB backup.
+
+    The history database is intentionally portable and therefore backed up, but
+    copying the whole database on every normal startup defeats the purpose of a
+    fast cached-filelist resume. Reuse a recent backup when the source has not
+    become newer; maintenance operations can request a fresh copy explicitly.
+    """
     source = source.expanduser().resolve()
     if not source.is_file():
         return None
@@ -4647,6 +4674,21 @@ def automatic_database_backup(source: Path) -> Path | None:
         private = False
     root = DATABASE_BACKUP_ROOT if private else source.parent / "backups"
     root.mkdir(parents=True, exist_ok=True)
+    if not force:
+        try:
+            source_mtime = source.stat().st_mtime_ns
+            now = time.time()
+            recent = sorted(root.glob(f"{source.stem}.*.db"),
+                            key=lambda item: item.stat().st_mtime_ns,
+                            reverse=True)
+            for candidate in recent:
+                candidate_stat = candidate.stat()
+                if (candidate_stat.st_mtime_ns >= source_mtime and
+                        now - candidate_stat.st_mtime <= DATABASE_BACKUP_REUSE_SECONDS):
+                    return candidate
+        except OSError:
+            # A missing/inaccessible backup must never suppress a new attempt.
+            pass
     target = collision_path(root / f"{source.stem}.{datetime.now():%Y%m%d-%H%M%S}.{os.getpid()}.db")
     partial = target.with_name(target.name + f".{uuid.uuid4().hex}.part")
     source_db = target_db = None
@@ -4945,7 +4987,7 @@ def kill_redundant_videos(folder: Path, ffprobe: str, ffmpeg: str, input_fn=inpu
                     print(quality_review_line('⚠️ ', 'Files changed during review: preserving both.', '\x1b[93m'))
                     continue
                 if ledger is None and PRIVATE_DATABASE_PATH.is_file():
-                    automatic_database_backup(PRIVATE_DATABASE_PATH)
+                    automatic_database_backup(PRIVATE_DATABASE_PATH, force=True)
                     ledger = DownloadDatabase(PRIVATE_DATABASE_PATH)
                 if ledger is not None:
                     busy = ledger.connection.execute("SELECT 1 FROM media WHERE path IN (?, ?) AND status='processing'",
@@ -5041,7 +5083,7 @@ def prune_old_jobs(database: Path, input_fn=input) -> None:
                 continue
             rest = rest or answer in {'r', 'rest'}
             if not backed_up:
-                automatic_database_backup(database)
+                automatic_database_backup(database, force=True)
                 backed_up = True
             with ledger.connection:
                 ledger.set_metadata(**{f"pruned-run::{row['run_id']}": row})
@@ -6353,6 +6395,16 @@ def _main_impl(argv=None) -> int:
     print(terminal_text(f"🌈 Clips4Sale preview downloader v{VERSION}"))
     print(terminal_text(f"⚙️ Portable config: {CONFIG_PATH}"))
     print(terminal_text(f"🔐 Portable history: {PRIVATE_DATABASE_PATH}"))
+    if _MAIN_DEPTH == 1 and sys.stdin.isatty() and not (args.enqueue or args.doctor or args.kill_browsers or args.history is not None):
+        from modes import fetlife
+        doctor_panel = ProgressPanel()
+        doctor_controls = RunControls(allow_restart=False)
+        doctor_controls.start()
+        try:
+            fetlife.daily_filename_doctor(sys.modules[__name__], doctor_panel, doctor_controls)
+        finally:
+            doctor_controls.close()
+            doctor_panel.close()
     review_today = datetime.now().date().isoformat() != str(config.get('startup_folder_review_date') or '')
     if _MAIN_DEPTH == 1 and sys.stdin.isatty() and not (args.doctor or args.kill_browsers or args.history is not None):
         if review_today:

@@ -207,14 +207,15 @@ Choose **HDR nits comparison...** at the top level of the visualizer or tray rig
 
 | Key | Comparison control |
 | --- | --- |
-| S | Toggle single view and side-by-side columns |
+| S | Toggle single view and all three side-by-side columns; entering columns restores every target |
 | 1 / 2 / 3 | In single view, select 600 / 1500 / 3000 nits. In columns, toggle the corresponding section |
-| P / Backspace | Next / previously visited frozen pattern on all sections |
+| P / Shift+P / Backspace | Next / previous / previous frozen pattern, shared across all sections |
+| C / Shift+C | Next / previous frozen palette, shared across all sections |
 | G | Toggle the current frozen pattern and a grayscale ramp |
 | Space | Show or hide the comparison key summary after starting |
 | Q / Esc | Finish the test and choose a saved nits default |
 
-Visible columns expand equally to fill the screen. One visible section stays fullscreen, and the final visible section stays enabled. The same frozen pattern and palette are used for all targets. The labels show the requested targets, while the HDR renderer maps them to the reported display capability. The comparison opens at its Space prompt on every launch. P cycles through all 40 patterns with a shared frozen palette and seed, and every visible section updates together. Backspace retraces the patterns visited during this test, using the same shared seed and frozen palette in every section. At the first pattern, Backspace keeps that pattern visible. P and Backspace during the ramp return to the pattern view.
+Visible columns expand equally to fill the screen. One visible section stays fullscreen, and the final visible section stays enabled. The same frozen pattern and palette are used for all targets. The labels show the requested targets, while the HDR renderer maps them to the reported display capability. The comparison opens at its Space prompt on every launch. P cycles through all 40 patterns with a shared frozen palette and seed, and every visible section updates together. Shift+P and Backspace retrace the patterns visited during this test, using the same shared seed and frozen palette in every section. At the first pattern, either previous-pattern key keeps that pattern visible. P, Shift+P and Backspace during the ramp return to the pattern view. Pressing S to enter columns restores 600, 1500 and 3000 nits together, even if sections were previously hidden. C cycles forward through the eight palette families and Shift+C cycles backward. The selected palette stays frozen and shared across every visible section, including sections shown again after being hidden. Changing palettes during the grayscale ramp returns to the pattern view. Labels show the current pattern and palette numbers.
 
 When you finish with Q, Esc, or the window close button, a smaller window shows the current saved default. Select 600, 1500, or 3000 nits with 1, 2, or 3, then press Enter to save it for future launches. Q or Esc closes that window while keeping the current default. The choice is saved as [Display] PeakNits in the executable's INI sidecar.
 

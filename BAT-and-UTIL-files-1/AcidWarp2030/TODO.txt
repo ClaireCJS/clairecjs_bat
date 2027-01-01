@@ -1,7 +1,7 @@
 AcidWarp 2030 TODO
 ==================
 
-Version 1.16.0. Details and evidence are in docs/HDR-COLOR-RESEARCH.md
+Reviewed through version 1.18.2. Evidence is in docs/HDR-COLOR-RESEARCH.md
 and docs/COMPARISON-RESEARCH.md.
 
 HDR tone mapping and color variety
@@ -21,10 +21,19 @@ HDR tone mapping and color variety
   palette's visual character.
 - [DONE] Investigate HDR10+ dynamic metadata. The current renderer reports
   its actual HDR path and Windows' display capability separately.
+- [DONE] Add a visual comparison accessible through both right-click menus.
+  Space gates startup and toggles the key summary after starting. S toggles
+  single view and columns. 1/2/3 select or toggle the three nits targets,
+  and visible sections stretch to fill the screen. P and Backspace navigate
+  a shared frozen pattern history. C and Shift+C cycle one shared frozen
+  palette forward and backward. Q finishes with an explicit save-default
+  choice. The history and restored captured pixels passed verification.
+- [DONE: visual preference] The user preferred 1500 nits to 3000 nits on
+  the TV during visual comparison. The saved default is currently 1500.
 - [BLOCKED: physical instrument] Measure the TV's actual emitted luminance,
   chromaticity and saturation at 600, 1500 and 3000 nits, including small
-  and larger patches. The visual evaluation on the TV belongs with this
-  check. Connect an HDR-capable colorimeter or spectroradiometer. The panel
+  and larger patches. Connect an HDR-capable colorimeter or
+  spectroradiometer to complete this check. The panel
   measurement procedure is in docs/HDR-COLOR-RESEARCH.md.
 
 Comparison research

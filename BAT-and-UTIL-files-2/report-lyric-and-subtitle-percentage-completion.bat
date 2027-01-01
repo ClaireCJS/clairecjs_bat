@@ -2,6 +2,7 @@
 @Echo Off
 rem @call init-bat
 
+rem Usage: scan - force fresh lists and run the full report without pre-cleanup.
 rem CONFIGURATION: MAIN:                                    
         c:\mp3\                                              %+ rem change into folder we will always run this report from:        
         set skip=27                                          %+ rem how many columns to skip to get to the nature column in our logfile - “T:\mp3,20250105120414,” == 27
@@ -27,8 +28,6 @@ rem CONFIGURATION: COSMETIC ALIGNMENT:
 rem CONFIGURATION: FILENAMES:
         set             full_filelist=filelist-all.txt
         set             text_filelist=filelist-txt.txt
-        set   transcribeable_filelist=filelist-transcribeable.txt
-        set untranscribeable_filelist=filelist-untranscribeable.txt
         set    transcription_filelist=filelist-karaoke-paths.txt
         set                report_log=lyric-subtitle-compliance.log
         rem If this changes, also update the similar values in clean-up-AI-transcription-trash-files-everywhere.bat:
@@ -37,11 +36,11 @@ rem CONFIGURATION: FILENAMES:
 
 
 rem Validate environment (once):
-        iff "2" != "%validated_countsoffiletype%" then
-                call validate-in-path               grep egrep uniq wc copy-move-post makefilelist warning_soft set-tmp-file fast_cat clean-up-AI-transcription-trash-files-everywhere.bat wc uniq
+        iff "3" != "%validated_countsoffiletype%" then
+                call validate-in-path               grep egrep uniq tac wc copy-move-post makefilelist warning_soft set-tmp-file fast_cat clean-up-AI-transcription-trash-files-everywhere.bat wc uniq
                 call validate-is-function           ansi_move_to_col
                 call validate-environment-variables connecting_equals 
-                set  validated_countsoffiletype=2
+                set  validated_countsoffiletype=3
         endiff
 
 rem Warn, unless we are in the same folder defined as MP3OFFICIAL in our environment:
@@ -65,13 +64,11 @@ rem Re-create variable if not included in environment:
 
 
 rem Clean up trash files first
-        if "%1" == "quick" .or. "%1" == "fast"  goto :skip_preclean
+        if "%1" == "scan" .or. "%1" == "quick" .or. "%1" == "fast"  goto :skip_preclean
                 rem Get rid of our previous files:
                         set del=*del /p
                         if exist             "%full_filelist%" %DEL%             "%full_filelist%"
                         if exist             "%text_filelist%" %DEL%             "%text_filelist%"
-                        if exist   "%transcribeable_filelist%" %DEL%   "%transcribeable_filelist%"
-                        if exist "%untranscribeable_filelist%" %DEL% "%untranscribeable_filelist%"
                         if exist    "%transcription_filelist%" %DEL%    "%transcription_filelist%"
                         rem NOOOOOO!!! if exist "%report_log%" %DEL%                "%report_log%"
 
@@ -92,11 +89,10 @@ rem Count the file types:
         set dir=%_CWD
         set remake=0
         set rebuild_karaoke_paths=0
-        if   not   exist    %transcribeable_filelist% (set remake=1 %+ goto remake)
-        if   not   exist  %untranscribeable_filelist% (set remake=1 %+ goto remake)
         if   not   exist              %full_filelist% (set remake=1 %+ goto remake)
-        if %@eval[%@makeage[%_date,%_time] - %@fileage[%transcribeable_filelist%]] gt %@EVAL[%NUM_SECONDS_BEFORE_NEW_FILELISTS * 10000000] (set remake=1)     %+ rem if it’s more than 180s old
+        if %@eval[%@makeage[%_date,%_time] - %@fileage[%full_filelist%]] gt %@EVAL[%NUM_SECONDS_BEFORE_NEW_FILELISTS * 10000000] (set remake=1)     %+ rem if it’s more than 180s old
         :remake
+        if "%1" == "scan" set remake=1
         if "%1"=="quick" .or. "%1"=="fast" goto :go_here_from_if_at_64
                 iff "1" == "%remake%" then
                         set rebuild_karaoke_paths=1
@@ -108,17 +104,8 @@ rem Count the file types:
                                 echo %mover%%@COMMA[%@EXECSTR[type %full_filelist% | wc -l]] %faint_on%files%faint_off%
 
 
-                        rem Make untranscribeable filelist:
-                                echos %ansi_color_important%%blink_on%%star2% %blink_off%Making %italics_on%untranscribeable%italics_off% filelist%@RANDFG_SOFT[]... 
-                                grep -i -E "\[untranscribe*able\]|\[no vocals\]|\[no lyrics\]" %full_filelist% >:u8%untranscribeable_filelist %+ echos %@RANDFG_SOFT[]...
-                                echo %mover%%@COMMA[%@EXECSTR[type %untranscribeable_filelist% | wc -l]] %faint_on%files%faint_off%
-
-                        rem Make transcribeable filelist:
-                                echos %ansi_color_important%%blink_on%%star2% %blink_off%Making %italics_on%transcribeable%italics_off% filelist%@RANDFG_SOFT[]... 
-                                                          ((dir /b /s /[!%AI_TRASH_FILES%  "::\[untranscribe?able\]" "::\(untranscribe?able\)"  "::\[instrumental\]" "::\(instrumental\)   "::\[no lyrics\]" "::\(no lyrics\)   "::\[no vocals\]" "::\(no vocals\)" *sound?effect* *.mid *.midi *.stm *.s3m *.mod *.cmf *.rol *chiptune*]                  %filemask_audio%   >:u8%transcribeable_filelist)) %+ echos %@RANDFG_SOFT[]...
-                                if defined incoming_music ((dir /b /s /[!%AI_TRASH_FILES%  "::\[untranscribe?able\]" "::\(untranscribe?able\)"  "::\[instrumental\]" "::\(instrumental\)   "::\[no lyrics\]" "::\(no lyrics\)   "::\[no vocals\]" "::\(no vocals\)" *sound?effect* *.mid *.midi *.stm *.s3m *.mod *.cmf *.rol *chiptune*] %incoming_music%\%filemask_audio%  >>:u8%transcribeable_filelist)) %+ echos %@RANDFG_SOFT[]...
-                                if isdir   c:\soulseek    ((dir /b /s /[!%AI_TRASH_FILES%  "::\[untranscribe?able\]" "::\(untranscribe?able\)"  "::\[instrumental\]" "::\(instrumental\)   "::\[no lyrics\]" "::\(no lyrics\)   "::\[no vocals\]" "::\(no vocals\)" *sound?effect* *.mid *.midi *.stm *.s3m *.mod *.cmf *.rol *chiptune*]      c:\soulseek\%filemask_audio%  >>:u8%transcribeable_filelist)) %+ echos %@RANDFG_SOFT[]...
-                                echo %mover%%@COMMA[%@EXECSTR[type %transcribeable_filelist% | wc -l]] %faint_on%files%faint_off%
+                        rem Eligibility and exclusive exclusion counts come from the master list in Python.
+                        rem No separate DIR exclusion patterns: folder and filename rules differ.
 
                         rem Make txt filelist:
                                 echos %ansi_color_important%%blink_on%%star2% %blink_off%Making %italics_on%txt%italics_off% filelist%@RANDFG_SOFT[]... 
@@ -149,41 +136,41 @@ rem Validate environment for what we need to finish:
                 call  validate-in-path egrep wc
                 set   validated_rlaspctcsubtoo934=1
         endiff
-        if not exist "%transcribeable_filelist%" .or. not exist "%full_filelist%" call validate-environment-variables transcribeable_filelist full_filelist
 
-rem Count only sidecars that match entries in the transcribeable audio list.
+
+rem Classify the master list once; all displayed counts use this same population.
+rem Exclusive priority: sound effects, tracker/MIDI, instrumental, chiptune, untranscribeable.
         unset /q *count*
-        set sidecar_counts=%@EXECSTR[C:\Windows\py.exe -3 -I "C:\BAT\count-eligible-audio-sidecars.py" "%transcribeable_filelist%" "%text_filelist%" "%transcription_filelist%" --full-paths]
-        iff 0 == %@REGEX["^[0-9]+ [0-9]+ [0-9]+$",%sidecar_counts%] then
-                call warning_soft "Expected three sidecar counts from Python. Received [%sidecar_counts%]."
+        set sidecar_counts=%@EXECSTR[C:\Windows\py.exe -3 -I "C:\BAT\count-eligible-audio-sidecars.py" "%full_filelist%" "%text_filelist%" "%transcription_filelist%" --full-paths --report]
+        iff 0 == %@REGEX["^[0-9]+( [0-9]+){9}$",%sidecar_counts%] then
+                call warning_soft "Expected ten report counts from Python. Received [%sidecar_counts%]."
                 goto :END
         endiff
         set TRANSCRIBEABLE_AUDIO_COUNT=%@WORD[0,%sidecar_counts%]
         set HAVE_LYRIC_COUNT=%@WORD[1,%sidecar_counts%]
         set HAVE_KARAOKE_COUNT=%@WORD[2,%sidecar_counts%]
+        set REPORT_TOTAL=%@WORD[3,%sidecar_counts%]
+        set REPORT_INSTRUMENTAL=%@WORD[4,%sidecar_counts%]
+        set REPORT_CHIPTUNE=%@WORD[5,%sidecar_counts%]
+        set REPORT_TRACKER=%@WORD[6,%sidecar_counts%]
+        set REPORT_SOUND=%@WORD[7,%sidecar_counts%]
+        set REPORT_UNTRANSCRIBEABLE=%@WORD[8,%sidecar_counts%]
+        set REPORT_AUDIOBOOK=%@WORD[9,%sidecar_counts%]
         set HOW_MANY_LEFT=%@eval[%TRANSCRIBEABLE_AUDIO_COUNT% - %HAVE_KARAOKE_COUNT%]
 
 rem Report our totals and percent  progress:
         call divider
         rem  :counttype [nature_clean nature FILECOUNT_THAT_EQUALS_100_PERCENT regex filelisttouse]
 
-                set filelist_to_use=%transcribeable_filelist%
-                iff "%@UNQUOTE[%nature_clean%]" == "instrumental" .or. "%@UNQUOTE[%nature_clean%]" == "total" then
-                        set filelist_to_use=%full_filelist%
-                else
-                        set filelist_to_use=%transcribeable_filelist%
-                endiff
-
-
         gosub lineyline
-        gosub counttype            "total" "         total audio"  NULL                                           "%@UNQUOTE[%filemask_audio_regex%]"           "%full_filelist%" %+ set              ALL_AUDIO_COUNT_PROBED=%COUNT%
-        gosub counttype     "instrumental" "  -     instrumental" %ALL_AUDIO_COUNT_PROBED%          "instrumental.*%@UNQUOTE[%filemask_audio_regex%]"           "%full_filelist%" %+ set                  INSTRUMENTAL_COUNT=%COUNT%
-        gosub counttype        "chiptunes" "  -        chiptunes" %ALL_AUDIO_COUNT_PROBED%            "chiptunes*.*%@UNQUOTE[%filemask_audio_regex%]"           "%full_filelist%" %+ set                      CHIPTUNE_COUNT=%COUNT%
-        gosub counttype    "tracker songs" "  -    tracker songs" %ALL_AUDIO_COUNT_PROBED%             "(\.mid|\.midi|\.stm|\.s3m|\.mod|\.cmf\*.rol)"           "%full_filelist%" %+ set                  TRACKER_SONG_COUNT=%COUNT%
-        gosub counttype     "sound effect" "  -    sound effects" %ALL_AUDIO_COUNT_PROBED%          "[\(\[]sound effects?[\)\]]| - sound effect - .*%@UNQUOTE[%filemask_audio_regex%]" "%full_filelist%" %+ set                  SOUND_EFFECT_COUNT=%COUNT%  %+ rem echo   %@REPEAT[━,38]
-        gosub counttype "untranscribeable" "  - untranscribeable" %ALL_AUDIO_COUNT_PROBED% "\[untranscribe*able\].*%@UNQUOTE[%filemask_audio_regex%]"           "%full_filelist%" %+ set UNTRANSCRIBEABLE_AUDIO_COUNT_PROBED=%COUNT%  %+ echo   %@REPEAT[━,38]
+        gosub counttype            "total" "         total audio"  NULL "" "" %REPORT_TOTAL% %+ set              ALL_AUDIO_COUNT_PROBED=%COUNT%
+        gosub counttype     "instrumental" "  -     instrumental" %ALL_AUDIO_COUNT_PROBED% "" "" %REPORT_INSTRUMENTAL% %+ set                  INSTRUMENTAL_COUNT=%COUNT%
+        gosub counttype        "chiptunes" "  -        chiptunes" %ALL_AUDIO_COUNT_PROBED% "" "" %REPORT_CHIPTUNE% %+ set                      CHIPTUNE_COUNT=%COUNT%
+        gosub counttype    "tracker songs" "  -    tracker songs" %ALL_AUDIO_COUNT_PROBED% "" "" %REPORT_TRACKER% %+ set                  TRACKER_SONG_COUNT=%COUNT%
+        gosub counttype     "sound effect" "  -    sound effects" %ALL_AUDIO_COUNT_PROBED% "" "" %REPORT_SOUND% %+ set                  SOUND_EFFECT_COUNT=%COUNT%  %+ rem echo   %@REPEAT[━,38]
+        gosub counttype "untranscribeable" "  - untranscribeable" %ALL_AUDIO_COUNT_PROBED% "" "" %REPORT_UNTRANSCRIBEABLE% %+ set UNTRANSCRIBEABLE_AUDIO_COUNT_PROBED=%COUNT%  %+ echo   %@REPEAT[━,38]
         gosub counttype "transcribeable" "  =   transcribeable" %ALL_AUDIO_COUNT_PROBED% "" "" %TRANSCRIBEABLE_AUDIO_COUNT% %+ gosub lineyline
-        gosub counttype        "audiobook" "          audiobooks" %TRANSCRIBEABLE_AUDIO_COUNT%             "AUDIOBOOK"                         "%transcribeable_filelist%" %+ set                     AUDIOBOOK_COUNT=%COUNT%  %+ echo   %@REPEAT[━,38]
+        gosub counttype        "audiobook" "          audiobooks" %TRANSCRIBEABLE_AUDIO_COUNT% "" "" %REPORT_AUDIOBOOK% %+ set                     AUDIOBOOK_COUNT=%COUNT%  %+ echo   %@REPEAT[━,38]
         gosub counttype "lyrics" "        have  lyrics" %TRANSCRIBEABLE_AUDIO_COUNT% "" "" %HAVE_LYRIC_COUNT%
         gosub counttype "karaoke" "        have karaoke" %TRANSCRIBEABLE_AUDIO_COUNT% "" "" %HAVE_KARAOKE_COUNT% %+ echo   %@REPEAT[━,38]
         echo        %STAR% %STAR% %STAR% %blink_on%%@COMMA[%HOW_MANY_LEFT%]%blink_off% left! %STAR% %STAR% %STAR% 
@@ -219,9 +206,11 @@ rem Show the last few values of our progress in our log files - BETA:
         rem need 4 temp files ... this sets sets %tmpfile1% through %tmpfile5% :
                 call set-tmp-file "music-collection-AI-transcription-progress-data"
 
+        rem Reverse before deduplication to retain the latest timestamp of each unchanged run.
+        rem Reverse again to display chronological history.
         rem lyric/karaoke alignment progress:                
-                ((type %report_log%|grep -i  lyrics)|uniq -s%SKIP%) >:u8%tmpfile1% %+ head -1 %tmpfile1% >:u8%tmpfile5 %+ tail -%lines_to_tail% %tmpfile1% >>:u8%tmpfile5% %+ echo %FAINT_ON%>>%tmpfile2% %+ type %tmpfile5% |:u8 sed -r "s/(20[0-9][0-9])([0-1][0-9])([0-3][0-9])([0-2][0-9])([0-5][0-9])([0-5][0-9]),([a-z]+),([0-9]+\.[0-9][0-9])(.*)/%ansi_color_grey%\7:%ansi_color_normal% %ansi_color_bright_magenta%\1\/%ansi_color_bright_pink%\2\/%ansi_color_bright_red%\3 %faint_on%\4:\5:%faint_off% \8%cool_percent%,\9/g" |:u8 sed -e "s/[a-z]:\\\\mp3,//ig" -e "s/,/ /ig" -e "s/%cool_percent%.*%cool_percent%/%cool_percent% !!!/"    -e  "s/!!!/ %faint_on%!!!!/" -e "s/!!!! /(/" |:u8 sed -r "s/(\([0-9]+) ([0-9]+)/\1 of \2)/g" >>:u8%tmpfile2% 
-                ((type %report_log%|grep -i karaoke)|uniq -s%SKIP%) >:u8%tmpfile3% %+ head -1 %tmpfile3% >:u8%tmpfile5 %+ tail -%lines_to_tail% %tmpfile3% >>:u8%tmpfile5% %+ echo %FAINT_ON%>>%tmpfile4% %+ type %tmpfile5% |:u8 sed -r "s/(20[0-9][0-9])([0-1][0-9])([0-3][0-9])([0-2][0-9])([0-5][0-9])([0-5][0-9]),([a-z]+),([0-9]+\.[0-9][0-9])(.*)/%ansi_color_grey%\7:%ansi_color_normal% %ansi_color_bright_magenta%\1\/%ansi_color_bright_pink%\2\/%ansi_color_bright_red%\3 %faint_on%\4:\5:%faint_off% \8%cool_percent%,\9/g" |:u8 sed -e "s/[a-z]:\\\\mp3,//ig" -e "s/,/ /ig" -e "s/%cool_percent%.*%cool_percent%/%cool_percent% !!!/"    -e  "s/!!!/ %faint_on%!!!!/" -e "s/!!!! /(/" |:u8 sed -r "s/(\([0-9]+) ([0-9]+)/\1 of \2)/g" >>:u8%tmpfile4% 
+                ((type %report_log%|grep -i  lyrics)|tac|uniq -s%SKIP%|tac) >:u8%tmpfile1% %+ head -1 %tmpfile1% >:u8%tmpfile5 %+ tail -%lines_to_tail% %tmpfile1% >>:u8%tmpfile5% %+ echo %FAINT_ON%>>%tmpfile2% %+ type %tmpfile5% |:u8 sed -r "s/(20[0-9][0-9])([0-1][0-9])([0-3][0-9])([0-2][0-9])([0-5][0-9])([0-5][0-9]),([a-z]+),([0-9]+\.[0-9][0-9])(.*)/%ansi_color_grey%\7:%ansi_color_normal% %ansi_color_bright_magenta%\1\/%ansi_color_bright_pink%\2\/%ansi_color_bright_red%\3 %faint_on%\4:\5:%faint_off% \8%cool_percent%,\9/g" |:u8 sed -e "s/[a-z]:\\\\mp3,//ig" -e "s/,/ /ig" -e "s/%cool_percent%.*%cool_percent%/%cool_percent% !!!/"    -e  "s/!!!/ %faint_on%!!!!/" -e "s/!!!! /(/" |:u8 sed -r "s/(\([0-9]+) ([0-9]+)/\1 of \2)/g" >>:u8%tmpfile2% 
+                ((type %report_log%|grep -i karaoke)|tac|uniq -s%SKIP%|tac) >:u8%tmpfile3% %+ head -1 %tmpfile3% >:u8%tmpfile5 %+ tail -%lines_to_tail% %tmpfile3% >>:u8%tmpfile5% %+ echo %FAINT_ON%>>%tmpfile4% %+ type %tmpfile5% |:u8 sed -r "s/(20[0-9][0-9])([0-1][0-9])([0-3][0-9])([0-2][0-9])([0-5][0-9])([0-5][0-9]),([a-z]+),([0-9]+\.[0-9][0-9])(.*)/%ansi_color_grey%\7:%ansi_color_normal% %ansi_color_bright_magenta%\1\/%ansi_color_bright_pink%\2\/%ansi_color_bright_red%\3 %faint_on%\4:\5:%faint_off% \8%cool_percent%,\9/g" |:u8 sed -e "s/[a-z]:\\\\mp3,//ig" -e "s/,/ /ig" -e "s/%cool_percent%.*%cool_percent%/%cool_percent% !!!/"    -e  "s/!!!/ %faint_on%!!!!/" -e "s/!!!! /(/" |:u8 sed -r "s/(\([0-9]+) ([0-9]+)/\1 of \2)/g" >>:u8%tmpfile4% 
                 echos %ansi_move_up_1%
                 call important_less "%@colorful[Lyric progress]:"   big %+ echos %ANSI_MOVE_UP_1% %+ call fast_cat %tmpfile2% %+ call divider 
                 call important_less "%@colorful[Karaoke progress]:" big %+ echos %ANSI_MOVE_UP_1% %+ call fast_cat %tmpfile4% %+ call divider

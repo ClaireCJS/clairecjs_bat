@@ -372,6 +372,19 @@ def _suppress_late_tcl_asyncdelete_diagnostic() -> None:
 
 
 # Registered early so this runs after later application/library atexit handlers.
+def _restart_player_after_shutdown():
+    if not globals().get("_PLAYER_RESTART_REQUESTED", False):
+        return
+    script = Path(__file__).resolve()
+    canonical = (script.parent.parent if script.parent.name.casefold() == "releases"
+                 else script.parent) / "PAFPlayer.py"
+    try:
+        subprocess.call([sys.executable, str(canonical if canonical.is_file() else script), "--resume"])
+    except OSError as exc:
+        print(f"Could not restart PAFPlayer: {exc}", file=sys.stderr)
+
+
+atexit.register(_restart_player_after_shutdown)
 atexit.register(_suppress_late_tcl_asyncdelete_diagnostic)
 
 # Use one encoding end-to-end.  Windows Terminal and Python both receive
@@ -636,7 +649,7 @@ from datetime import datetime, timezone, timedelta
 # Set to 0 when the terminal cannot render DEC SIXEL graphics.
 PLAYER_BUILD_ID = '2026-12-30-v841-integrations-config'
 PROGRAM_TITLE                   = "PAFplayer"
-PROGRAM_VERSION = 'V841'
+PROGRAM_VERSION = 'V842'
 PROGRAM_RELEASE_LABEL = 'V841'
 from PAFPlayer_title_throb import catalog as title_throb_catalog, wave as title_throb_wave, settings_from_persisted as title_throb_load, persisted_snapshot as title_throb_snapshot
 TITLE_THROB_SETTINGS = title_throb_load({})
@@ -27474,18 +27487,37 @@ class PAFHashCommandEntry:
 
     def start_restore(self, value=""):
         self.buffer = "restore " + value
+        self.completion_index = -1
         self.deadline = float("inf")
 
     def __init__(self, timeout=1.5):
         self.timeout = timeout
         self.buffer = None
         self.deadline = 0.0
+        self.completion_index = -1
+
+    def completions(self):
+        prefix = (self.buffer or "").casefold()
+        if not prefix or " " in prefix:
+            return []
+        names = {*_HASH_COMMAND_ACTIONS, "restart", "restore", "volume", "vol",
+                 "commands", "?", "robot", "stackchan", "chan", "sc", "esrt",
+                 "backwards", "forward", "djforce", "djwake", "djsleep"}
+        return sorted(name for name in names if name.startswith(prefix))
+
+    def completion(self):
+        matches = self.completions()
+        if not matches:
+            return None
+        if self.completion_index < 0 and self.buffer.casefold() in matches:
+            return self.buffer.casefold()
+        return matches[max(0, self.completion_index) % len(matches)]
 
     def expire(self, now):
         if self.buffer is not None and now >= self.deadline:
             command = self.buffer.casefold()
             self.buffer = None
-            return command or None
+            return command if command and command != "restart" else None
         return None
 
     def feed(self, key, now):
@@ -27497,13 +27529,14 @@ class PAFHashCommandEntry:
             if key != '#':
                 return False, None
             self.buffer = ''
+            self.completion_index = -1
             self.deadline = now + self.timeout
             return True, None
         if key in ('\x1b', '\x03'):
             self.buffer = None
             return True, None
         if key in ('\r', '\n'):
-            command = self.buffer.strip().casefold()
+            command = self.completion() or self.buffer.strip().casefold()
             if command == "restore":
                 self.start_restore()
                 return True, None
@@ -27517,11 +27550,21 @@ class PAFHashCommandEntry:
             if value is not None:
                 self.start_restore(value)
             return True, None
+        if key == "\t":
+            matches = self.completions()
+            if matches:
+                self.completion_index = (self.completion_index + 1) % len(matches)
+                self.deadline = float("inf")
+            return True, None
         if key in ('\b', '\x7f'):
             self.buffer = self.buffer[:-1]
         elif len(key) == 1 and key.isascii() and (key.isalnum() or key in ('?', ' ')):
             self.buffer = (self.buffer + key)[:32]
-        self.deadline = float("inf") if self.buffer.casefold().startswith("restore ") else now + self.timeout
+        self.completion_index = -1
+        pending = self.completions()
+        typed = self.buffer.casefold()
+        self.deadline = (float("inf") if typed.startswith("restore ") or typed == "restart"
+                         or (pending and typed not in pending) else now + self.timeout)
         return True, None
 
 
@@ -27545,6 +27588,9 @@ def hash_command_prompt(entry):
             prompt += "\033[38;2;95;95;95m" + " / ".join(entry.RESTORE_CHOICES) + "\033[0m"
         prompt += "▌  Tab completes · Enter restores · Esc cancels"
         return prompt
+    completion = entry.completion()
+    if completion:
+        prompt += "\033[38;2;95;95;95m" + completion[len(entry.buffer):] + "\033[0m"
     return prompt + "▌"
 
 
@@ -63807,7 +63853,7 @@ def play_audio_file(
                 if pending_actions:
                     action_value = pending_actions.popleft()
                 else:
-                    hash_before = _HASH_COMMAND_ENTRY.buffer
+                    hash_before = hash_command_prompt(_HASH_COMMAND_ENTRY)
                     action_value = (
                         key_action_reader(rename_editor=rename_editor)
                         if rename_editor.active and key_action_reader is read_windows_key_action
@@ -63815,7 +63861,7 @@ def play_audio_file(
                     )
                     if rename_editor.active and rename_editor.dirty:
                         render_controls(playback_fraction(current_prompt_position()))
-                    elif hash_before != _HASH_COMMAND_ENTRY.buffer:
+                    elif hash_before != hash_command_prompt(_HASH_COMMAND_ENTRY):
                         if help_overlay_until:
                             render_help_overlay()
                         elif all_audio_tags_active:
@@ -63854,6 +63900,9 @@ def play_audio_file(
                     from PAFPlayer_srt_editor import (
                         is_editor_command, open_editor, regenerate_lrc_from_srt,
                     )
+                    if command == 'restart':
+                        globals()["_PLAYER_RESTART_REQUESTED"] = True
+                        return QUIT_Q
                     if command in ('commands', '?'):
                         set_transient_notice('Hash commands include #backwards #forward #djforce #djwake #djsleep; see docs/PAFPlayer_hash_commands.md', seconds=15.0)
                     elif command in ('robot','stackchan','chan','sc'):

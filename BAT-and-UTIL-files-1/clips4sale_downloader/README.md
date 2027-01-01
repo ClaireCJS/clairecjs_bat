@@ -1,5 +1,16 @@
 # Clips4Sale preview downloader
 
+Version 0.14.1 cleans repeated FetLife usernames from new filenames. Once per
+day, the filename doctor scans the accounts repository and fixes recognized
+older names, retaining portable download history. During that scan, press P to
+pause and N while paused to skip it. The job progress label shows the account
+name, V displays the version, and F1 or ? shows the available controls. The
+fixed-row progress bar animates using the shared rainbow color library.
+
+Version 0.14.1 reuses a recent verified history-database backup during normal
+startup instead of copying the entire ledger every time. Maintenance actions
+that modify or prune history still force a fresh backup.
+
 ## Twitter/X mode (v0.14.0)
 
 Pass `https://x.com/<handle>` or `https://twitter.com/<handle>` to scan the
@@ -29,12 +40,9 @@ clip IDs as the boundary for a new scan, even when the old files are gone.
 copies the installation. Back up that folder with the program when moving to
 another machine.
 
-The project root also contains [fetlife_inbox_monitor.py](fetlife_inbox_monitor.py).
-It performs read-only checks of the logged-in FetLife inbox, remembers seen
-conversation links in AppData, and reports new items. Run it once with
-`fetlife_inbox_monitor.py --once` or poll every five minutes with
-`fetlife_inbox_monitor.py --interval 300`. It never sends, deletes, marks, or
-replies to messages.
+An optional read-only FetLife inbox monitor is maintained separately from this
+downloader. It remembers seen conversation links in AppData and reports new
+items; it never sends, deletes, marks, or replies to messages.
 
 Version 0.13.23 records completed FetLife jobs in portable
 `private/history/clips4sale-downloads.db`, with a caught-up timestamp even if
@@ -368,7 +376,7 @@ The canonical project root stays intentionally small:
 
 ```text
 C:\BAT\clips4sale_downloader\
-|-- clip4sale_preview_downloader.py
+|-- installed downloader entry point
 |-- README.md
 |-- config\             portable, user-editable settings
 |-- compatibility.deprecated\    older Python entry-point name
@@ -766,8 +774,8 @@ Every existing saved file is checked again before it is accepted as complete:
 videos must pass ffprobe stream/duration checks, images must pass Pillow, and
 hashes are recalculated for the manifest. A missing or corrupt file is marked
 failed and queued for a safe re-download.
-Before an existing ledger is changed, the downloader creates a transactionally
-consistent SQLite backup under `private\history\backups`
+Before an existing ledger is changed, the downloader creates or reuses a recent
+transactionally consistent SQLite backup under `private\history\backups`
 and verifies it with SQLite's integrity check. The first run is backed up after
 its initial ledger is complete. Backup names include the date, time, and process
 ID; existing backups are never overwritten.

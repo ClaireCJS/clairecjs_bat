@@ -43,7 +43,8 @@ def main():
                             ".mp4", parent.safe_filename) == "Ada@fetlife_video_202611281234_789_Film.mp4"
     assert fetlife.filename("Pineapple_June", "pictures", "2026-11-28T12:34:00Z", "790",
                             "Pineapple_June_ Picture", ".jpg", parent.safe_filename) == \
-        "Pineapple_June@fetlife_202611281234_790_Pineapple_June - Picture.jpg"
+        "Pineapple_June@fetlife_202611281234_790_Picture.jpg"
+    assert fetlife.repair_filename('Ada@fetlife_202611281234_456_Ada_ _Portrait_.jpg') == 'Ada@fetlife_202611281234_456_Portrait.jpg'
     assert fetlife.choose_extension("image/webp", "https://cdn.example/x", "pictures") == ".webp"
     assert fetlife.choose_extension("text/html", "https://cdn.example/x", "pictures") is None
     assert fetlife.video_source("https://cdn.example/master.m3u8")

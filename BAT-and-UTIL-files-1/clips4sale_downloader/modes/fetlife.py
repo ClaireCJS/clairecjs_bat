@@ -497,9 +497,11 @@ def timestamp(raw: str):
 
 def filename(user, kind, posted, item_id, title, extension, safe_filename):
     title = re.sub(r"\s*[|–—-]\s*FetLife.*$", "", title or "", flags=re.I)
+    title = re.sub(r'^' + re.escape(user) + r'(?=$|[_\s:|–—-])[_\s:|–—-]*', '', title, flags=re.I)
     # FetLife uses underscores as visual separators in titles such as
     # "Pineapple_June_ Picture"; make those separators readable in filenames.
     title = re.sub(r"_+(?=\s|$)", " - ", title)
+    title = title.strip(' _-') or 'Picture'
     title = safe_filename(title)[:90]
     role = "video_" if kind == "videos" else ""
     return f"{user}@fetlife_{role}{timestamp(posted)}_{item_id}_{title}{extension}"
@@ -542,6 +544,69 @@ def record_history(path: Path, record: dict):
         stream.write(json.dumps(record, ensure_ascii=False) + "\n")
         stream.flush()
         os.fsync(stream.fileno())
+
+
+def repair_filename(name: str) -> str:
+    """Remove a repeated account prefix from the title of a FetLife filename."""
+    match = re.match(r'^(?P<user>[^\\/]+?)@fetlife_(?P<role>video_)?(?P<date>\d{12})_(?P<id>\d+)_(?P<title>.+)(?P<ext>\.[^.]+)$', name, re.I)
+    if not match:
+        return name
+    user, title = match.group('user', 'title')
+    prefix = re.match(r'^' + re.escape(user) + r'(?=$|[_\s:|–—-])[_\s:|–—-]*', title, re.I)
+    if not prefix:
+        return name
+    title = title[prefix.end():].strip(' _-') or 'Picture'
+    return f"{user}@fetlife_{match.group('role') or ''}{match.group('date')}_{match.group('id')}_{title}{match.group('ext')}"
+
+
+def daily_filename_doctor(parent, panel, controls):
+    """Fix recognized names once per day, preserving collisions and history."""
+    ledger = parent.DownloadDatabase(parent.PRIVATE_DATABASE_PATH)
+    today = datetime.now().date().isoformat()
+    try:
+        if ledger.metadata('fetlife-filename-doctor-date') == today:
+            return
+        root = account_library_root()
+        if not root.is_dir():
+            return
+        panel.log('🩺 Daily FetLife filename doctor: P pauses; while paused N skips the doctor.')
+        history_path = parent.HISTORY_ROOT / 'fetlife-downloads.jsonl'
+        records = read_history(history_path)
+        by_name = {}
+        for record in records.values():
+            by_name.setdefault(record.get('file', ''), []).append(record)
+        changed = scanned = 0
+        for directory, subdirs, files in os.walk(root, followlinks=False):
+            subdirs[:] = [part for part in subdirs if not (Path(directory) / part).is_symlink()]
+            for name in files:
+                if not controls.checkpoint(panel, 'filename doctor'):
+                    if controls.skip_requested.is_set():
+                        controls.skip_requested.clear()
+                        controls.stop_requested.clear()
+                        panel.log('⏭️ Filename doctor skipped; it will be offered again next run.')
+                        return
+                    raise JobStopped()
+                scanned += 1
+                if scanned % 100 == 1:
+                    panel.draw_status(f'🩺 Filename doctor: {scanned} files checked; {changed} renamed')
+                corrected = repair_filename(name)
+                if corrected == name:
+                    continue
+                source = Path(directory) / name
+                if source.is_symlink() or not source.is_file():
+                    continue
+                target = parent.collision_path(source.with_name(corrected))
+                source.rename(target)
+                for record in by_name.get(name, []):
+                    if str(record.get('key', '')).casefold().startswith(name.split('@', 1)[0].casefold() + ':'):
+                        updated = dict(record, file=target.name)
+                        record_history(history_path, updated)
+                changed += 1
+                panel.log(f'🩺 Renamed: {name} → {target.name}')
+        ledger.set_metadata(**{'fetlife-filename-doctor-date': today})
+        panel.log(f'✅ Filename doctor: {scanned} files checked, {changed} renamed.')
+    finally:
+        ledger.close()
 
 
 def review_misplaced_downloads(sources, history_path, input_fn=input, progress=None):
@@ -802,7 +867,7 @@ def process_kind(page, context, owner, owners, user, kind, links, folder, histor
                     records[cache_key] = record
                     if kind == "pictures":
                         run_picture_hashes.add(digest)
-                    panel.log(f"✅ Saved: {saved.name}")
+                    panel.log(f"✅ Saved: \x1b[96m[{done + 1}/{len(pending)}]\x1b[0m {saved.name}")
                     if (kind == "pictures" and old and
                             old.get("sha256") in bad_picture_hashes):
                         stale = folder / old.get("file", "")

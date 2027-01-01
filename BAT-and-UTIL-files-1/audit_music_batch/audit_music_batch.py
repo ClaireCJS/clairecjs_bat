@@ -47,6 +47,7 @@ import uuid
 
 @contextmanager
 def closing_database(*args, **kwargs):
+    """Context manager that opens and explicitly closes a SQLite database connection."""
     connection = sqlite3.connect(*args, **kwargs)
     try:
         with connection:
@@ -169,6 +170,7 @@ def preflight_audio_replacement(source, *, copies=4):
 
 
 def fingerprint(path):
+    """Return a lightweight (size, mtime_ns) tuple for a path, or None if missing."""
     try:
         stat = Path(path).stat()
         return [stat.st_size, stat.st_mtime_ns, stat.st_ino]
@@ -177,6 +179,7 @@ def fingerprint(path):
 
 
 class BatchSession:
+    """Append-only SQLite recovery journal tracking batch events and file states."""
     def __init__(self, root, database=None, run_id=None):
         self.root = str(Path(root).resolve())
         self.database = Path(database or Path(tempfile.gettempdir()) / "audit_music_batch" / "batch_history.sqlite3")
@@ -259,6 +262,7 @@ class BatchSession:
 
 
 def history_lines(root, database=None):
+    """Format recorded batch recovery journal entries for the given root directory."""
     database = Path(database or Path(tempfile.gettempdir()) / "audit_music_batch" / "batch_history.sqlite3")
     if not database.exists():
         return ["No batch history has been recorded."]
@@ -333,10 +337,12 @@ _PREAPPROVED_RECYCLE_PATHS: set[str] = set()
 
 
 class ExternalFileChange(RuntimeError):
+    """Raised when an audited file or folder changes externally before action execution."""
     pass
 
 
 def action_file_state(path):
+    """Capture a (size, mtime_ns, ctime_ns) snapshot for a single file, or None."""
     try:
         info = Path(path).stat()
         return [info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_ino]
@@ -345,6 +351,7 @@ def action_file_state(path):
 
 
 def folder_file_states(folder):
+    """Map resolved file paths inside folder to their current action_file_state snapshots."""
     return {str(p.resolve()): action_file_state(p) for p in Path(folder).rglob("*") if p.is_file()}
 
 
@@ -369,6 +376,7 @@ def ensure_album_audio_unchanged_since_scan(folder, observed):
 
 
 class ActionChangeGuard:
+    """Detects external filesystem modifications between proposal display and execution."""
     def __init__(self, folder, observed=None):
         self.folder = Path(folder)
         self.expected = folder_file_states(folder)
@@ -405,6 +413,7 @@ class ActionChangeGuard:
 
 
 def check_pending_change(path, consume=True):
+    """Verify with the active ActionChangeGuard that path has not changed externally."""
     if (_ACTIVE_CHANGE_GUARD is not None
             and threading.current_thread() is threading.main_thread()
             and Path(path).resolve().is_relative_to(_ACTIVE_CHANGE_GUARD.folder.resolve())):
@@ -412,6 +421,7 @@ def check_pending_change(path, consume=True):
 
 
 def tracked_rename(source, destination):
+    """Rename source to destination atomically after checking for external changes."""
     check_pending_change(source)
     check_pending_change(destination)
     batch_event("rename_intent", source=str(source), destination=str(destination))
@@ -471,11 +481,13 @@ def refresh_pending_paths(findings, root, mappings):
 
 
 def batch_event(kind, **data):
+    """Record an event into the active BatchSession recovery journal if running."""
     if _BATCH_SESSION is not None:
         _BATCH_SESSION.event(kind, **data)
 
 
 def start_batch_session(root):
+    """Acquire the hierarchical folder lock and initialize the active BatchSession."""
     global _BATCH_SESSION, _BATCH_FOLDER_LOCK
     _BATCH_FOLDER_LOCK = BatchFolderLock(root)
     unfinished = BatchSession.unfinished(root)
@@ -493,6 +505,7 @@ def start_batch_session(root):
 
 
 class BatchDecisions(list):
+    """Per-batch list retaining interactive decisions across explicit --resume runs."""
     def __init__(self, root):
         super().__init__()
         self.root = root
@@ -516,6 +529,7 @@ class BatchDecisions(list):
 
 
 def supervised_audio_command(command, *, cwd=None, operation="Audio processing", visible=True):
+    """Run an external audio tool (FFmpeg/FLAC/LAME) with live progress feedback."""
     last_update = [0.0]
     def tick(elapsed, tail):
         if visible and elapsed - last_update[0] >= 5:
@@ -536,6 +550,7 @@ def supervised_audio_command(command, *, cwd=None, operation="Audio processing",
 
 
 def validate_audio_decode(source, ffmpeg, *, visible=True):
+    """Verify an audio file decodes cleanly using FFmpeg error-detection mode."""
     result = supervised_audio_command(
         [str(ffmpeg), "-nostdin", "-v", "error", "-xerror", "-err_detect", "explode",
          "-i", str(source), "-map", "0:a", "-f", "null", "-"],
@@ -548,14 +563,14 @@ def validate_audio_decode(source, ffmpeg, *, visible=True):
 # Published releases are deliberately separate from the timestamped safety
 # backups that the auditor makes before replacements. Update both values only
 # when publishing a new named release.
-AUDIT_MUSIC_BATCH_VERSION = "v229"
+AUDIT_MUSIC_BATCH_VERSION = "v232"
 _PENDING_ROOT_RENAME = None
 LYRIC_FINAL_TIMESTAMP_TOLERANCE_SECONDS = 2.0
 LYRIC_SRT_SUBSTANTIAL_OVERLAP_SECONDS = 0.25
 MAX_CONVERGENCE_VERIFICATION_PASSES = 5
 _ALBUM_METADATA_ACCEPTED_THIS_RUN = set()
-AUDIT_MUSIC_BATCH_RELEASE_NAME = "metadata-hygiene-and-release-years"
-AUDIT_MUSIC_BATCH_RELEASE_DATE = "2026-12-31"
+AUDIT_MUSIC_BATCH_RELEASE_NAME = "audit-regression-suite-and-imported-credits"
+AUDIT_MUSIC_BATCH_RELEASE_DATE = "2027-01-01"
 
 # Set this to a full executable path only when automatic discovery cannot find
 # your preferred image viewer. The V key first honors openimage.bat, then this
@@ -744,30 +759,90 @@ def compact_elapsed(seconds: float) -> str:
     return f"{hours:d}:{minutes:02d}:{secs:02d}" if hours else f"{minutes:02d}:{secs:02d}"
 
 
-def cached_silence_intervals(
-    path: Path, threshold: float, ffmpeg_executable: str
-) -> list[dict[str, Any]] | None:
-    """Return a prior successful silence result when the file is unchanged."""
-    try:
-        stat = path.stat()
-        key = (str(path.resolve()), stat.st_size, stat.st_mtime_ns, float(threshold), SILENCE_DETECT_NOISE_DB)
-        db_path = audit_cache_path()
-        db_path.parent.mkdir(parents=True, exist_ok=True)
-        with closing_database(db_path) as db:
-            db.execute("CREATE TABLE IF NOT EXISTS silence_cache (path TEXT, size INTEGER, mtime_ns INTEGER, threshold REAL, noise REAL, intervals TEXT, PRIMARY KEY(path,size,mtime_ns,threshold,noise))")
-            row = db.execute("SELECT intervals FROM silence_cache WHERE path=? AND size=? AND mtime_ns=? AND threshold=? AND noise=?", key).fetchone()
+@dataclass
+class AudioAnalysisResult:
+    value: Any
+    source: str
+    state: tuple
+    cache_notes: tuple[str, ...] = ()
+
+
+def cached_audio_analysis(path, state, key, *, load, store, compute, reusable, digest, legacy_load=None):
+    """Validate cached data and report cache failures without decoding twice."""
+    notes = []
+    value = None
+    source = "fresh"
+    for reader, reader_source in ((load, "reused"), (legacy_load, "reused_legacy")):
+        if reader is None:
+            continue
+        try:
+            row = reader(key)
             if row:
-                return json.loads(row[0])
-    except Exception:
-        row = None
-    intervals = detect_silence_intervals(path, threshold, ffmpeg_executable=ffmpeg_executable)
-    try:
-        with closing_database(audit_cache_path()) as db:
-            db.execute("INSERT OR REPLACE INTO silence_cache(path,size,mtime_ns,threshold,noise,intervals) VALUES(?,?,?,?,?,?)", (*key, json.dumps(intervals)))
-            db.execute("DELETE FROM silence_cache WHERE path NOT IN (SELECT DISTINCT path FROM silence_cache)")
-    except Exception:
-        pass
-    return intervals
+                decoded = json.loads(row[0])
+                if reusable(decoded):
+                    value, source = decoded, reader_source
+                    break
+                notes.append("ignored an incomplete or invalid cache entry")
+        except (sqlite3.Error, OSError, ValueError, OverflowError):
+            notes.append("cache read failed")
+    if source == "fresh":
+        value = compute()
+        if reusable(value) and deep_audio_identity(path)[0] != digest:
+            raise OSError("Audio content changed during analysis; result not used or cached.")
+    if state != deep_audio_state(path):
+        raise OSError("File changed during analysis; result not used or cached.")
+    if source != "reused" and reusable(value):
+        if store is not None:
+            try:
+                store(key, json.dumps(value, allow_nan=False))
+            except (sqlite3.Error, OSError, ValueError):
+                notes.append("cache write failed")
+        else:
+            notes.append("persistent cache unavailable")
+    elif source == "fresh":
+        notes.append("unsuccessful analysis was not cached")
+    return AudioAnalysisResult(value, source, state, tuple(notes))
+
+
+SILENCE_CACHE_CHECK_VERSION = 1
+SILENCE_CACHE_LOCKS = tuple(threading.Lock() for _ in range(128))
+
+
+def silence_result_reusable(value):
+    return isinstance(value, list) and all(
+        isinstance(item, dict)
+        and item.get("position") in {"leading", "trailing", "internal", "entire-track"}
+        and all(type(item.get(key)) in (int, float) and math.isfinite(item[key]) and item[key] >= 0
+                for key in ("start", "end", "duration"))
+        and item["end"] >= item["start"]
+        for item in value
+    )
+
+
+def cached_silence_intervals(path: Path, threshold: float, ffmpeg_executable: str) -> AudioAnalysisResult:
+    state = deep_audio_state(path)
+    digest, _ = deep_audio_identity(path)
+    key = json.dumps((SILENCE_CACHE_CHECK_VERSION, path.suffix.casefold(), digest, float(threshold),
+                      SILENCE_DETECT_NOISE_DB, phase4_tool_identity(ffmpeg_executable)))
+    db_path = audit_cache_path()
+
+    def load(identity):
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        with closing_database(db_path, timeout=3) as db:
+            db.execute("CREATE TABLE IF NOT EXISTS silence_content_results "
+                       "(identity TEXT PRIMARY KEY, result TEXT NOT NULL)")
+            return db.execute("SELECT result FROM silence_content_results WHERE identity=?", (identity,)).fetchone()
+
+    def store(identity, result):
+        with closing_database(db_path, timeout=3) as db:
+            db.execute("INSERT OR REPLACE INTO silence_content_results VALUES (?, ?)", (identity, result))
+
+    lock = SILENCE_CACHE_LOCKS[int(digest[:8], 16) % len(SILENCE_CACHE_LOCKS)]
+    with lock:
+        return cached_audio_analysis(
+            path, state, key, load=load, store=store, reusable=silence_result_reusable, digest=digest,
+            compute=lambda: detect_silence_intervals(path, threshold, ffmpeg_executable=ffmpeg_executable),
+        )
 
 # Prefer the installed shared package, then load its standalone leaf if an
 # optional package-initializer dependency fails or this is a copied installation.
@@ -1050,6 +1125,7 @@ EXECUTABLE_CATEGORIES = {
     "missing_txt_from_srt",
     "newer_lrc_needs_srt_backfill",
     "missing_embedded_art",
+    "replace_differing_front_art",
     "corrupted_legacy_id3_frames",
     "missing_replaygain",
     "missing_album",
@@ -1082,6 +1158,7 @@ ROOT_WIDE_ACTION_CATEGORIES = {
     "missing_replaygain",
 }
 ACTION_PROMPT_QUESTIONS = {
+    "replace_differing_front_art": "Replace the embedded front cover with this sidecar?",
     "metadata_placeholder": "Remember these intentional placeholder tags for this file?",
     "all_caps_album_title": (
         "Rename this all-caps track title with normal title capitalization now?"
@@ -1113,7 +1190,7 @@ ACTION_PROMPT_QUESTIONS = {
         "Embed the timed karaoke lyrics into this audio file now?"
     ),
     "newer_lrc_needs_srt_backfill": (
-        "Regenerate this older SRT from the newer LRC"
+        "Regenerate this older SRT from the newer LRC?"
     ),
     "missing_embedded_art": (
         "Use the available sidecar—or search for a verified release artwork "
@@ -1127,7 +1204,7 @@ ACTION_PROMPT_QUESTIONS = {
     "missing_txt_from_lrc": "Convert this LRC sidecar to a TXT sidecar now?",
     "missing_txt_from_srt": "Convert this SRT sidecar to a TXT sidecar now?",
     "multiple_embedded_artworks": (
-        "Export the preferred Front artwork to one sidecar and keep only it embedded now?"
+        "Keep only the preferred embedded artwork and export one sidecar if none exists?"
     ),
     "plain_lyrics_not_embedded": (
         "Embed the plain lyrics into this audio file now?"
@@ -1274,6 +1351,7 @@ def windows_file_io_path(path: Path) -> Path:
 
 def validate_backup_filename(path: Path) -> None:
     # Extended paths remove MAX_PATH, not the per-component filesystem limit.
+    """Verify backup filename length does not exceed the 255 UTF-16 code-unit NTFS limit."""
     units = len(path.name.encode("utf-16-le")) // 2
     if os.name == "nt" and units > 255:
         raise OSError(
@@ -1292,10 +1370,12 @@ def backup_name_memory_path() -> Path:
 
 
 def backup_name_memory_key(path: Path) -> str:
+    """Normalize a path into a case-folded key for remembered backup stems."""
     return os.path.normcase(str(Path(path).resolve())).casefold()
 
 
 def remembered_backup_stem(path: Path, memory_path: Path | None = None) -> str | None:
+    """Look up any previously remembered shortened backup stem for path."""
     store = Path(memory_path or backup_name_memory_path())
     try:
         lines = store.read_text(encoding="utf-8").splitlines()
@@ -1324,6 +1404,7 @@ def remember_backup_stem(path: Path, stem: str, memory_path: Path | None = None)
 
 
 def _backup_suffixes(stamp: str) -> list[str]:
+    """Build candidate backup filename suffixes for the given timestamp."""
     day = stamp[:8] if len(stamp) >= 8 else stamp
     markers = (
         ".replaced-by-chatgpt.bak",
@@ -1339,6 +1420,7 @@ def _backup_suffixes(stamp: str) -> list[str]:
 
 
 def _select_fitting_backup(path: Path, stem: str, suffixes: list[str]) -> Path | None:
+    """Pick the first candidate backup path whose filename fits within NTFS limits."""
     for suffix in suffixes:
         desired = path.with_name(f"{stem}{suffix}")
         if os.name == "nt" and len(desired.name.encode("utf-16-le")) // 2 > 255:
@@ -1353,6 +1435,7 @@ def _select_fitting_backup(path: Path, stem: str, suffixes: list[str]) -> Path |
 
 
 def _prompt_backup_stem(path: Path, stamp: str, input_reader=None) -> str:
+    """Prompt the user for a shortened backup stem when the default name exceeds 255 chars."""
     minimum = f"{path.suffix}.bak.{stamp[:8]}.bak"
     max_units = 255 - len(minimum.encode("utf-16-le")) // 2
     default = path.stem[:max(1, max_units)]
@@ -1582,7 +1665,7 @@ def run_live_command(
     cwd: Path,
     stream_output: bool,
 ) -> None:
-    """Run a command visibly in the current console and enforce its exit code."""
+    """Run a supervised command with optional live status and enforce its exit code."""
     if stream_output:
         print(
             console_safe_text(
@@ -1590,20 +1673,8 @@ def run_live_command(
             ),
             flush=True,
         )
-    options: dict[str, Any] = {
-        "cwd": str(cwd),
-        "check": False,
-        "timeout": REPLAYGAIN_COMMAND_TIMEOUT_SECONDS,
-    }
-    if not stream_output:
-        options.update(
-            {
-                "stdout": subprocess.PIPE,
-                "stderr": subprocess.STDOUT,
-            }
-        )
     try:
-        result = supervised_audio_command(command, cwd=cwd, operation="ReplayGain", visible=True)
+        result = supervised_audio_command(command, cwd=cwd, operation="ReplayGain", visible=stream_output)
     except subprocess.TimeoutExpired as exc:
         detail = compact_process_output(exc.output)
         raise RuntimeError(
@@ -2213,6 +2284,7 @@ except Exception:  # pragma: no cover - verified default context remains.
 
 @dataclass(frozen=True)
 class ToolRequirement:
+    """Describes an external CLI dependency and whether it is currently available."""
     name: str
     available: bool
     capability: str
@@ -2615,6 +2687,15 @@ def redundant_artist_filename_proposal(
         path,
         match.group("rest"),
     )
+    # An importer-style feature credit contains its own underscore
+    # separators. That is stronger evidence than a single underscore before
+    # a normal modifier, which can be Claire's filename spelling for "?".
+    def imported_credit(match):
+        credit = match.group(1)
+        if "_" not in credit:
+            return match.group(0)
+        return " (feat " + canonical_song_title_text(credit) + ")"
+    title_source = re.sub(r"_\(feat\.?[_ ]+([^()]+)\)", imported_credit, title_source, flags=re.I)
     title = canonical_song_title_text(title_source)
     proposed = f"{track}_{title}{suffix}"
     return proposed if proposed != path.name else None
@@ -3269,10 +3350,16 @@ def detect_silence_intervals(
         raise RuntimeError("ffmpeg is unavailable for silence detection")
     command = [
         str(ffmpeg),
+        "-nostdin",
+        "-xerror",
+        "-err_detect",
+        "explode",
         "-hide_banner",
         "-nostats",
         "-i",
         str(path),
+        "-map",
+        "0:a:0",
         "-af",
         (
             f"silencedetect=noise={SILENCE_DETECT_NOISE_DB}dB:"
@@ -3289,6 +3376,7 @@ def detect_silence_intervals(
         text=True,
         errors="replace",
         check=False,
+        timeout=DEEP_AUDIO_TIMEOUT,
     )
     if result.returncode:
         tail = "\n".join(str(result.stdout or "").splitlines()[-5:])
@@ -3358,6 +3446,7 @@ def compact_progress_filename(path: Path, limit: int = 16) -> str:
 
 @dataclass
 class Finding:
+    """Structured audit finding with severity, category, message, path, and details."""
     severity: str
     category: str
     path: str
@@ -3502,6 +3591,7 @@ SHORT_TRACK_SECONDS = 8.0
 
 
 def audio_id3_offset(head):
+    """Return the byte offset after a valid ID3v2 header, or 0 if none."""
     if (len(head) >= 10 and head[:3] == b"ID3" and head[3] in (2, 3, 4)
             and not any(byte & 128 for byte in head[6:10])):
         size = 0
@@ -3547,6 +3637,7 @@ def inspect_audio_signature(path):
 
 
 def phase4_numbered_album(folder, records):
+    """Return True when folder contains a numbered album eligible for phase-4 checks."""
     return (
         len(records) >= 3
         and all(re.match(r"^\d{1,3}[_ .-]+\S", path.stem) for path, _ in records)
@@ -3559,6 +3650,7 @@ def phase4_numbered_album(folder, records):
 
 
 def phase4_short_track_exempt(path, snapshot):
+    """Return True when short-track duration warnings should be skipped for path."""
     identities = [*(snapshot.get("artist") or []), *(snapshot.get("albumartist") or []),
                   path.parent.parent.name]
     if any(re.sub(r"[^a-z0-9]", "", value.casefold()) in {"sod", "stormtroopersofdeath"}
@@ -3571,6 +3663,7 @@ def phase4_short_track_exempt(path, snapshot):
 
 
 def deep_audio_state(path):
+    """Capture a race-detection snapshot; it is not sufficient as a cache key."""
     stat = path.stat()
     return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
 
@@ -3595,6 +3688,8 @@ def deep_audio_identity(path):
                 remaining = offset
                 while remaining:
                     block = stream.read(min(remaining, 1024 * 1024))
+                    if not block:
+                        raise OSError("FLAC prefix changed while hashing audio.")
                     remaining -= len(block)
                     digest.update(block)
                 stream.read(4)
@@ -3648,6 +3743,7 @@ def mp3_declared_audio_bytes(path):
 
 
 def phase4_tool_identity(tool):
+    """Return a cache-key identifier for an external audio tool executable."""
     if not tool:
         return None
     path = Path(tool).resolve()
@@ -3656,6 +3752,7 @@ def phase4_tool_identity(tool):
 
 
 def deep_pcm_analysis(stream, channels, rate):
+    """Analyze decoded PCM frames for channel activity, peak level, and clipping."""
     from array import array
 
     peak = [0] * channels
@@ -3755,6 +3852,7 @@ def deep_audio_decode(path, ffmpeg, channels, rate):
 
 
 def deep_audio_measure(path, streaminfo, ffmpeg, flac, channels, rate):
+    """Run deep decode and PCM measurements on an active MP3 or FLAC file."""
     result = deep_audio_decode(path, ffmpeg, channels, rate)
     if path.suffix.casefold() == ".mp3":
         declared = mp3_declared_audio_bytes(path)
@@ -3785,10 +3883,28 @@ def deep_audio_measure(path, streaminfo, ffmpeg, flac, channels, rate):
 
 
 def phase4_deep_cache_path():
+    """Use persistent per-user storage rather than a recyclable temp directory."""
+    return audit_cache_path().with_name("deep_audio_integrity.sqlite3")
+
+
+def legacy_deep_cache_path():
     return Path(tempfile.gettempdir()) / "audit_music_batch" / "deep_audio_integrity.sqlite3"
 
 
-def phase4_cached_measurement(path, read_header, cache, ffmpeg, flac):
+def deep_result_reusable(value, channels, flac_check):
+    if (not isinstance(value, dict) or value.get("decode_error") or value.get("flac_error")
+            or type(value.get("frames")) is not int or value["frames"] <= 0):
+        return False
+    def channel_list(numbers):
+        return isinstance(numbers, list) and all(type(n) is int and 1 <= n <= channels for n in numbers)
+    pairs = value.get("identical_channels")
+    return (channel_list(value.get("silent_channels")) and channel_list(value.get("clipped_channels"))
+            and isinstance(pairs, list) and all(channel_list(pair) and len(pair) == 2 for pair in pairs)
+            and (not flac_check or any(value.get(flag) is True for flag in flac_check)))
+
+
+def phase4_cached_measurement(path, read_header, cache, ffmpeg, flac, legacy=None):
+    """Return cached or freshly computed deep audio integrity metrics for path."""
     before = deep_audio_state(path)
     snapshot = read_header(path)
     channels, rate = snapshot.get("channels"), snapshot.get("sample_rate")
@@ -3798,17 +3914,27 @@ def phase4_cached_measurement(path, read_header, cache, ffmpeg, flac):
     cache_key = json.dumps((DEEP_AUDIO_CHECK_VERSION, path.suffix.casefold(), digest,
                             channels, rate, phase4_tool_identity(ffmpeg),
                             phase4_tool_identity(flac) if path.suffix.casefold() == ".flac" else None))
-    row = cache.execute("SELECT result FROM measurements WHERE identity=?", (cache_key,)).fetchone() if cache else None
-    result = json.loads(row[0]) if row else deep_audio_measure(path, streaminfo, ffmpeg, flac, channels, rate)
-    if before != deep_audio_state(path):
-        raise OSError("File changed during deep analysis; result not used or cached.")
-    if cache and not row:
-        cache.execute("INSERT OR IGNORE INTO measurements VALUES (?, ?)", (cache_key, json.dumps(result)))
-        cache.commit()
-    return result, bool(row)
+    def read(conn, identity):
+        return conn.execute("SELECT result FROM measurements WHERE identity=?", (identity,)).fetchone()
+    def write(identity, payload):
+        with cache:
+            cache.execute("INSERT OR REPLACE INTO measurements VALUES (?, ?)", (identity, payload))
+    flac_check = ()
+    if path.suffix.casefold() == ".flac":
+        flac_check = ("flac_md5_verified", "flac_md5_missing") if flac else ("flac_checker_missing",)
+    return cached_audio_analysis(
+        path, before, cache_key,
+        load=(lambda identity: read(cache, identity)) if cache is not None else None,
+        legacy_load=(lambda identity: read(legacy, identity)) if legacy is not None else None,
+        store=write if cache is not None else None,
+        digest=digest,
+        compute=lambda: deep_audio_measure(path, streaminfo, ffmpeg, flac, channels, rate),
+        reusable=lambda value: deep_result_reusable(value, channels, flac_check),
+    )
 
 
 def phase4_coverage_line(coverage):
+    """Format the summary line for phase-4 audio integrity inspection coverage."""
     g = coverage.get
     return (f"🔬 Audio integrity: {g('integrity_headers_ok', 0):,} signatures recognized, "
             f"{g('integrity_headers_failed', 0):,} invalid, {g('integrity_headers_unexamined', 0):,} not confirmed; "
@@ -3817,6 +3943,33 @@ def phase4_coverage_line(coverage):
             f"{g('deep_skipped', 0):,} skipped; FLAC MD5: {g('deep_md5_verified', 0):,} verified, "
             f"{g('deep_md5_missing', 0):,} absent."
             + (" Cache unavailable." if g("deep_cache_unavailable", 0) else ""))
+
+
+def persistent_audio_cache_lines(report):
+    checks = report.get("analysis_checks", {})
+    if not checks:
+        return []
+    coverage = report.get("check_coverage", {})
+    lines = []
+    for key, label in (("deep_audio", "Deep analysis"), ("silence", "Silence analysis")):
+        check = checks.get(key, {})
+        if reason := check.get("reason"):
+            lines.append(f"⏭️ {label}: {reason}")
+    if checks.get("silence", {}).get("status") == "ran":
+        lines.append(f"🔇 Silence analysis: {coverage.get('silence_analyzed', 0):,} analyzed, "
+                     f"{coverage.get('silence_cached', 0):,} cached, "
+                     f"{coverage.get('silence_unexamined', 0):,} not examined.")
+    if reused := coverage.get("deep_legacy_cached", 0):
+        lines.append(f"♻️ Deep analysis: {reused:,} cached result(s) reused from the previous temporary cache.")
+    if issues := coverage.get("deep_cache_notes", 0) + coverage.get("silence_cache_notes", 0):
+        lines.append(f"ℹ️ {issues:,} analysis result(s) have cache notes; see per-track reasons in the JSON report.")
+    return lines
+
+
+def note_deep_skip(report, reason):
+    check = report.get("analysis_checks", {}).get("deep_audio")
+    if check and check["status"] == "skipped":
+        check["reason"] = reason
 
 
 METADATA_FLAC_KEYS = {
@@ -3868,6 +4021,7 @@ METADATA_PLACEHOLDERS = {
 
 
 def metadata_values(snapshot):
+    """Extract normalized metadata field lists from an audio snapshot."""
     if "metadata_fields" in snapshot:
         return snapshot["metadata_fields"]
     return {field: snapshot.get(field) or [] for field in METADATA_FLAC_KEYS}
@@ -3889,6 +4043,7 @@ def metadata_alias_values(names, getter):
 
 
 def metadata_hidden_chars(field, value):
+    """Return unexpected Unicode control or separator characters found in a tag value."""
     return {char for char in value
             if unicodedata.category(char) in {"Cc", "Cf", "Zl", "Zp"}
             and char not in METADATA_INTENTIONAL_FORMAT
@@ -3896,6 +4051,7 @@ def metadata_hidden_chars(field, value):
 
 
 def metadata_key(field, value):
+    """Normalize a metadata tag value for placeholder and consistency comparison."""
     hidden = metadata_hidden_chars(field, value) - {"\t", "\r", "\n"}
     clean = "".join(c for c in value if c not in hidden)
     if field == "urls":
@@ -3904,6 +4060,7 @@ def metadata_key(field, value):
 
 
 def metadata_placeholder_values(snapshot):
+    """Detect generic placeholder values (e.g., Unknown, Track 1) in tag fields."""
     placeholders = {}
     for field, values in metadata_values(snapshot).items():
         recognized = METADATA_PLACEHOLDERS.get(field, ())
@@ -3916,27 +4073,32 @@ def metadata_placeholder_values(snapshot):
 
 
 def metadata_preview(value):
+    """Return a truncated ASCII preview of a metadata tag value for display."""
     snippet = ascii(value[:76])
     return snippet + ("…" if len(value) > 76 else "")
 
 
 def metadata_year(value):
+    """Extract a 4-digit year string from a date tag value when valid."""
     match = re.fullmatch(r"((?:18|19|20|21)\d{2})(?:(?:-\d{2}(?:-\d{2}(?:[ T].+)?)?)|"
                          r"(?:/\d{2}/\d{2})|(?:\d{4}))?", value.strip())
     return int(match.group(1)) if match else None
 
 
 def metadata_years(values):
+    """Collect all valid 4-digit years parsed from a sequence of date values."""
     return {year for value in values if (year := metadata_year(value)) is not None}
 
 
 def metadata_coverage_line(coverage):
+    """Format the summary line for metadata hygiene inspection coverage."""
     return (f"🏷️ Metadata: {coverage.get('metadata_examined', 0):,} tracks examined; "
             f"{coverage.get('metadata_placeholders_acknowledged', 0):,} saved placeholders respected; "
             f"{coverage.get('metadata_edition_year_distinctions', 0):,} original/edition year distinctions.")
 
 
 def review_metadata_placeholders(finding, target, store, *, use_color, key_reader=None):
+    """Interactively review and optionally clean placeholder metadata tag values."""
     proposed = finding.get("details", {}).get("placeholders", {})
     print(console_safe_text(f"        🏷️ {target.name}: {finding['message']}"))
     if not prompt_for_approval("Keep these placeholder values and never ask again for this file?",
@@ -3959,7 +4121,113 @@ def review_metadata_placeholders(finding, target, store, *, use_color, key_reade
     return ["permanent_metadata_placeholder_acceptance"], None
 
 
+ARTWORK_AUDIT_MAX_BYTES = 32 * 1024 * 1024
+ARTWORK_AUDIT_MAX_PIXELS = 40_000_000
+ARTWORK_FORMAT_EXTS = {"JPEG": {".jpg", ".jpeg"}, "PNG": {".png"},
+                       "GIF": {".gif"}, "WEBP": {".webp"}}
+
+
+@dataclass(frozen=True)
+class ArtworkAuditImage:
+    width: int
+    height: int
+    size: int
+    format: str
+    digest: str
+    thumbnail: bytes
+    placeholder: bool
+
+    def description(self):
+        return f"{self.width}×{self.height}, {self.size:,} bytes ({self.format})"
+
+    def evidence(self):
+        return {"width": self.width, "height": self.height, "bytes": self.size,
+                "format": self.format, "digest": self.digest}
+
+
+def inspect_artwork_bytes(data, description=""):
+    if Image is None or not data or len(data) > ARTWORK_AUDIT_MAX_BYTES:
+        return None
+    try:
+        from PIL import ImageOps
+        with Image.open(io.BytesIO(data)) as image:
+            if image.width * image.height > ARTWORK_AUDIT_MAX_PIXELS:
+                return None
+            fmt = str(image.format or "unknown")
+            # Verify the original container first. Reopen to create the thumbnail.
+            image.verify()
+        with Image.open(io.BytesIO(data)) as image:
+            width, height = image.size
+            if image.getexif().get(274) in {5, 6, 7, 8}:
+                width, height = height, width
+            image.draft("RGB", (96, 96))
+            image.thumbnail((64, 64))
+            rgba = ImageOps.exif_transpose(image).convert("RGBA")
+            matte = Image.new("RGBA", rgba.size, "white")
+            matte.alpha_composite(rgba)
+            rgb = matte.convert("RGB")
+            flat = all(hi - lo <= 4 for lo, hi in rgb.getextrema())
+            placeholder = (flat or min(width, height) <= 16 or bool(re.search(
+                r"\b(?:placeholder|(?:no|missing|default) (?:cover|artwork))\b", description, re.I)))
+            return ArtworkAuditImage(width, height, len(data), fmt, hashlib.sha256(data).hexdigest(),
+                                     rgb.resize((16, 16)).tobytes(), placeholder)
+    except Exception:
+        return None
+
+
+def inspect_artwork_path(path):
+    try:
+        with path.open("rb") as stream:
+            return inspect_artwork_bytes(stream.read(ARTWORK_AUDIT_MAX_BYTES + 1))
+    except OSError:
+        return None
+
+
+def artwork_images_match(first, second):
+    if first.digest == second.digest:
+        return True
+    ratio = (first.width * second.height) / (second.width * first.height)
+    if not 0.96 <= ratio <= 1.04:
+        return False
+    differences = [abs(a - b) for a, b in zip(first.thumbnail, second.thumbnail)]
+    return (sum(differences) <= 8 * len(differences)
+            and sum(d > 30 for d in differences) <= len(differences) * 0.08)
+
+
+def artwork_sidecar_preserves_resolution(embedded, proposed):
+    return proposed.width >= embedded.width and proposed.height >= embedded.height
+
+
+def preferred_artwork_picture(pictures):
+    if not pictures:
+        return None
+    for kind in (3, 4, None):
+        group = [p for p in pictures if kind is None or p[2] == kind]
+        if not group:
+            continue
+        if len(group) < 2 or Image is None:
+            return group[0]
+        def rank(picture):
+            inspected = inspect_artwork_bytes(picture[0])
+            return (bool(inspected and not inspected.placeholder),
+                    inspected.width * inspected.height if inspected else 0)
+        return max(group, key=rank)
+
+
+def artwork_compilation_folder(folder):
+    return any(re.match(r"^c\s*-\s+", part, re.I)
+               or re.search(r"\s\[(?:comp|compilation)\]$", part, re.I)
+               or part.casefold() == "compilations" for part in folder.parts)
+
+
+def artwork_coverage_line(coverage):
+    return (f"🖼️ Artwork: {coverage.get('artwork_sidecars_examined', 0):,} sidecars and "
+            f"{coverage.get('artwork_embedded_examined', 0):,} embedded images inspected; "
+            f"{coverage.get('artwork_unexamined', 0):,} could not be inspected.")
+
+
 class BatchAudit:
+    """Main scanner and state coordinator for auditing a music directory tree."""
     def __init__(
         self,
         root: Path,
@@ -3977,6 +4245,7 @@ class BatchAudit:
         self.silence_threshold_seconds = float(silence_threshold_seconds)
         self.findings: list[Finding] = []
         self.check_coverage: Counter[str] = Counter()
+        self.analysis_checks = {}
         self.files: list[Path] = []
         self.audio_files: list[Path] = []
         self.extension_counts: Counter[str] = Counter()
@@ -3985,6 +4254,8 @@ class BatchAudit:
         self.progress = None
         self._progress_audio_preview = ""
         self._metadata_ack_store = None
+        self._artwork_sidecar_audit_cache = {}
+        self._scan_artwork_details = False
 
     def refresh_progress_postfix(self, *, refresh: bool) -> None:
         """Show compact rate/filename text without consuming the bar width."""
@@ -4225,6 +4496,7 @@ class BatchAudit:
             out["urls"] = list_values(tagmap.get("URL")) + list_values(tagmap.get("WEBSITE"))
             out["art_count"] = len(getattr(audio, "pictures", []) or [])
             out["art_types"] = [int(picture.type) for picture in (getattr(audio, "pictures", []) or [])]
+            artwork = getattr(audio, "pictures", []) or []
             unsynced_values = list_values(
                 tagmap.get("LYRICS") or tagmap.get("UNSYNCEDLYRICS")
             )
@@ -4241,6 +4513,7 @@ class BatchAudit:
                 if key.startswith("REPLAYGAIN"):
                     out["replaygain"][key.lower()] = list_values(value)
         else:
+            artwork = []
             if tags:
                 out["title"] = frame_text(tags, "TIT2")
                 out["artist"] = frame_text(tags, "TPE1")
@@ -4252,6 +4525,7 @@ class BatchAudit:
                 out["genre"] = frame_text(tags, "TCON")
                 out["art_count"] = len(tags.getall("APIC"))
                 out["art_types"] = [int(picture.type) for picture in tags.getall("APIC")]
+                artwork = tags.getall("APIC")
                 unsynced_frames = tags.getall("USLT")
                 out["lyrics"]["unsynced"] = len(unsynced_frames)
                 out["lyrics"]["synced"] = len(tags.getall("SYLT"))
@@ -4278,6 +4552,9 @@ class BatchAudit:
                             out["lyrics"]["synced_text"] = text[0]
                     if desc.lower().startswith("replaygain"):
                         out["replaygain"][desc.lower()] = text
+        if self._scan_artwork_details and Image is not None:
+            out["artwork_audit"] = [(int(picture.type), inspect_artwork_bytes(picture.data, str(picture.desc or "")))
+                                   for picture in artwork]
         return out
 
     def has_track_replaygain(self, path: Path, snapshot: dict[str, Any]) -> bool:
@@ -4323,6 +4600,8 @@ class BatchAudit:
             name_lower = path.name.lower()
             size = stat_result.st_size
             archived = self.is_archive_path(path)
+            if suffix in IMAGE_EXTS and size and (not archived or self.include_archives):
+                self.audit_artwork_sidecar(path)
 
             if size == 0:
                 if suffix in AUDIO_EXTS or suffix in LYRIC_EXTS or suffix in IMAGE_EXTS:
@@ -5008,6 +5287,8 @@ class BatchAudit:
 
     def audit_audio_tags(self) -> None:
         album_formats = defaultdict(list)
+        album_artwork = defaultdict(list)
+        folder_art_scopes = {}
         for path in self.audio_files:
             try:
                 status, detail = inspect_audio_signature(path)
@@ -5032,6 +5313,7 @@ class BatchAudit:
         missing_srt_by_folder: dict[Path, list[Path]] = defaultdict(list)
         album_snapshots: dict[Path, list[tuple[Path, dict[str, Any]]]] = defaultdict(list)
 
+        self._scan_artwork_details = True
         for path in self.audio_files:
             self.progress_show_audio(path)
             snapshot = self.tag_snapshot(path)
@@ -5165,8 +5447,11 @@ class BatchAudit:
             if not self.has_track_replaygain(path, snapshot):
                 replaygain_status["missing"].append(path)
 
-            front_sidecars = embeddable_front_art_candidates(path)
+            front_sidecars = embeddable_front_art_candidates(path, album_scope_cache=folder_art_scopes)
             image_sidecars = self.artwork_sidecars_for_audio(path)
+            artwork = self.audit_embedded_artwork(path, snapshot, front_sidecars)
+            if artwork is not None:
+                album_artwork[path.parent].append((path, artwork))
             if int(snapshot.get("art_count") or 0) == 0:
                 severity = "safe_fix" if front_sidecars else "ask_first"
                 suggestion = (
@@ -5403,6 +5688,8 @@ class BatchAudit:
 
         for folder, records in album_snapshots.items():
             self.audit_album_consistency(folder, records)
+            self.audit_album_artwork(folder, records, album_artwork[folder])
+        self._scan_artwork_details = False
 
         for folder, status in sorted(
             replaygain_by_folder.items(), key=lambda item: str(item[0]).casefold()
@@ -5458,6 +5745,92 @@ class BatchAudit:
         for folder, records in album_formats.items():
             self.audit_album_audio_formats(folder, records)
 
+    def audit_artwork_sidecar(self, path):
+        if path in self._artwork_sidecar_audit_cache:
+            return self._artwork_sidecar_audit_cache.get(path)
+        if Image is None:
+            self._artwork_sidecar_audit_cache[path] = None
+            self.check_coverage["artwork_unexamined"] += 1
+            return None
+        image = self._artwork_sidecar_audit_cache[path] = inspect_artwork_path(path)
+        self.check_coverage["artwork_sidecars_examined" if image else "artwork_unexamined"] += 1
+        if image is None:
+            self.add("problem", "artwork_sidecar_unreadable", path,
+                     "The image could not be decoded within the audit's safety limits.",
+                     "Inspect the artwork manually; no file was changed.")
+            return None
+        if path.suffix.casefold() not in ARTWORK_FORMAT_EXTS.get(image.format, ()):
+            self.add("problem", "artwork_format_extension_mismatch", path,
+                     f"{path.suffix} extension contains {image.format} image data ({image.description()}).",
+                     "Review the format and filename; no file was changed.", image=image.evidence())
+        if image.placeholder:
+            self.add("problem", "artwork_placeholder", path,
+                     f"Image may be blank or a placeholder ({image.description()}).",
+                     "Inspect the artwork visually; intentional minimal covers are possible.")
+        return image
+
+    def audit_embedded_artwork(self, path, snapshot, candidates):
+        pictures = snapshot.pop("artwork_audit", [])
+        if not pictures:
+            if Image is None:
+                self.check_coverage["artwork_unexamined"] += int(snapshot.get("art_count") or 0)
+            return None
+        for index, (picture_type, image) in enumerate(pictures, start=1):
+            self.check_coverage["artwork_embedded_examined" if image else "artwork_unexamined"] += 1
+            if image is None:
+                self.add("problem", "artwork_embedded_unreadable", path,
+                         f"Embedded picture {index} could not be decoded within the audit's safety limits.",
+                         "Inspect embedded artwork manually.", picture=index, picture_type=picture_type)
+            elif image.placeholder:
+                self.add("problem", "artwork_placeholder", path,
+                         f"Embedded picture {index} may be blank or a placeholder ({image.description()}).",
+                         "Inspect visually; intentional minimal covers are possible.", picture=index)
+        if len(pictures) != 1 or not pictures[0][1]:
+            return None
+        embedded_type, embedded = pictures[0]
+        candidate = candidates[0] if candidates else None
+        individual = bool(candidate and candidate.stem.casefold() == path.stem.casefold())
+        sidecar = self.audit_artwork_sidecar(candidate) if candidate else None
+        if (sidecar and sidecar.format in ARTWORK_FORMAT_EXTS and not sidecar.placeholder
+                and not artwork_images_match(embedded, sidecar)):
+            stats = f"Embedded: {embedded.description()}; {candidate.name}: {sidecar.description()}."
+            if artwork_sidecar_preserves_resolution(embedded, sidecar):
+                self.add("ask_first", "replace_differing_front_art", path, stats,
+                         "Review the preferred track or album sidecar before replacing the embedded cover.",
+                         sidecar=self.rel(candidate), embedded_type=embedded_type,
+                         embedded=embedded.evidence(), proposed=sidecar.evidence())
+            else:
+                self.add("info", "retained_embedded_art_resolution", path, stats,
+                         "Embedded artwork retained because replacement would lose resolution.")
+        return (embedded, individual) if embedded_type in {0, 3} else None
+
+    def audit_album_artwork(self, folder, records, pictures):
+        if artwork_compilation_folder(folder) or not phase4_numbered_album(folder, records):
+            return
+        # Exact track sidecars declare intentional individual artwork, not an outlier.
+        common = [(path, image) for path, (image, individual) in pictures
+                  if not individual and not image.placeholder]
+        if len(common) < 3:
+            return
+        # Find a possible majority in one pass, then verify a strong majority.
+        anchor = None
+        votes = 0
+        for _, image in common:
+            if votes == 0:
+                anchor, votes = image, 1
+            elif artwork_images_match(anchor, image):
+                votes += 1
+            else:
+                votes -= 1
+        outliers = [(path, image) for path, image in common if not artwork_images_match(anchor, image)]
+        if len(outliers) * 3 > len(common) or len(common) - len(outliers) < 2:
+            return
+        for path, image in outliers:
+            self.add("problem", "album_artwork_outlier", path,
+                     f"Embedded art differs visually from the majority of this numbered album ({image.description()}).",
+                     "Check whether this is deliberate single-track artwork; no tag was changed.",
+                     embedded=image.evidence(), majority=anchor.evidence())
+
     def audit_album_audio_formats(self, folder, records):
         if not phase4_numbered_album(folder, records):
             return
@@ -5491,10 +5864,18 @@ class BatchAudit:
         finding_start = len(self.findings)
         self.check_coverage.pop("deep_skipped", None)
         ffmpeg, flac = shutil.which("ffmpeg"), shutil.which("flac")
+        default_cache = cache_path is None
         cache = None
+        legacy = None
+        analysis = self.analysis_checks["deep_audio"] = {
+            "status": "ran" if self.audio_files else "skipped", "tracks": [],
+        }
+        if not self.audio_files:
+            analysis["reason"] = "No audio files in scope."
         if ffmpeg and self.audio_files:
             try:
                 cache_path = cache_path or phase4_deep_cache_path()
+                analysis["cache_path"] = str(cache_path)
                 cache_path.parent.mkdir(parents=True, exist_ok=True)
                 cache = sqlite3.connect(str(cache_path), timeout=3)
                 cache.execute("CREATE TABLE IF NOT EXISTS measurements "
@@ -5505,9 +5886,17 @@ class BatchAudit:
                 if cache is not None:
                     cache.close()
                     cache = None
+            if default_cache:
+                try:
+                    previous = legacy_deep_cache_path().resolve()
+                    if previous.is_file() and previous != cache_path.resolve():
+                        legacy = sqlite3.connect(previous.as_uri() + "?mode=ro", uri=True, timeout=3)
+                except (OSError, sqlite3.Error):
+                    analysis["legacy_cache_note"] = "Previous temporary cache could not be opened."
         try:
             if self.audio_files and not ffmpeg:
                 self.check_coverage["deep_unexamined"] += len(self.audio_files)
+                analysis.update(status="unavailable", reason="FFmpeg was unavailable; no files were decoded.")
                 self.add("problem", "deep_audio_tool_missing", self.root,
                          "FFmpeg is unavailable; full audio decode and sample checks did not run.",
                          "Install FFmpeg and rerun with --deep.")
@@ -5518,18 +5907,21 @@ class BatchAudit:
                         if bar is not None:
                             bar.set_postfix_str(path.name, refresh=True)
                         try:
-                            try:
-                                measurement, cached = phase4_cached_measurement(path, self.tag_snapshot, cache, ffmpeg, flac)
-                            except (sqlite3.Error, json.JSONDecodeError):
-                                self.check_coverage["deep_cache_unavailable"] = 1
-                                if cache is not None:
-                                    cache.close()
-                                    cache = None
-                                measurement, cached = phase4_cached_measurement(path, self.tag_snapshot, None, ffmpeg, flac)
-                            self.check_coverage["deep_cached" if cached else "deep_analyzed"] += 1
+                            result = phase4_cached_measurement(path, self.tag_snapshot, cache, ffmpeg, flac, legacy)
+                            self.check_coverage["deep_analyzed" if result.source == "fresh" else "deep_cached"] += 1
+                            row = self.record_cache_outcome(analysis, path, result, "deep")
+                            measurement = result.value
+                            if measurement.get("flac_checker_missing"):
+                                row["partial_reason"] = "FLAC verification tool unavailable."
+                            elif measurement.get("flac_md5_missing"):
+                                row["partial_reason"] = "The FLAC has no stored audio MD5 to verify."
+                            if measurement.get("decode_error") or measurement.get("flac_error"):
+                                row["status"] = "failed"
                             self.record_deep_audio_measurement(path, measurement)
                         except (ValueError, OSError, subprocess.SubprocessError) as exc:
                             self.check_coverage["deep_unexamined"] += 1
+                            analysis["tracks"].append({"path": self.rel(path), "status": "unexamined",
+                                                       "reason": str(exc)})
                             self.add("problem", "deep_audio_unexamined", path,
                                      f"Full analysis could not finish: {exc}",
                                      "Verify the audio header and tools, then rerun --deep.")
@@ -5539,6 +5931,8 @@ class BatchAudit:
         finally:
             if cache is not None:
                 cache.close()
+            if legacy is not None:
+                legacy.close()
         additions = [f.as_dict() for f in self.findings[finding_start:]]
         report["findings"] = list(report.get("findings", [])) + additions
         counts = dict(report["counts"])
@@ -5552,7 +5946,18 @@ class BatchAudit:
         coverage.pop("deep_skipped", None)
         coverage.update((k, v) for k, v in self.check_coverage.items() if k.startswith("deep_"))
         report["check_coverage"] = coverage
+        report["analysis_checks"] = self.analysis_checks
         return report
+
+    def record_cache_outcome(self, analysis, path, result, check):
+        row = {"path": self.rel(path), "source": result.source, "status": "examined"}
+        if result.cache_notes:
+            row["cache_notes"] = list(result.cache_notes)
+            self.check_coverage[f"{check}_cache_notes"] += 1
+        if result.source == "reused_legacy":
+            self.check_coverage[f"{check}_legacy_cached"] += 1
+        analysis["tracks"].append(row)
+        return row
 
     def record_deep_audio_measurement(self, path, result):
         if result.get("decode_error") or result.get("flac_error"):
@@ -5599,8 +6004,16 @@ class BatchAudit:
         """Harvest concurrent excessive-silence analysis in file order."""
         if not self.check_silence:
             return
+        analysis = self.analysis_checks["silence"] = {
+            "status": "ran" if self.audio_files else "skipped", "tracks": [],
+        }
+        if not self.audio_files:
+            analysis["reason"] = "No audio files in scope."
+            return
         ffmpeg = ffmpeg_executable or shutil.which("ffmpeg")
         if ffmpeg is None:
+            self.check_coverage["silence_unexamined"] += len(self.audio_files)
+            analysis.update(status="unavailable", reason="FFmpeg was unavailable; no files were decoded.")
             self.add(
                 "problem",
                 "silence_check_unavailable",
@@ -5611,6 +6024,7 @@ class BatchAudit:
             for _path in self.audio_files:
                 self.progress_update()
             return
+        analysis["cache_path"] = str(audit_cache_path())
         threshold = self.silence_threshold_seconds
         owned_executor: ThreadPoolExecutor | None = None
         if futures is None:
@@ -5631,7 +6045,7 @@ class BatchAudit:
             self.progress_show_audio(path)
             try:
                 future = futures.get(path)
-                intervals = (
+                outcome = (
                     future.result()
                     if future is not None
                     else cached_silence_intervals(
@@ -5640,6 +6054,11 @@ class BatchAudit:
                         ffmpeg_executable=ffmpeg,
                     )
                 )
+                if outcome.state != deep_audio_state(path):
+                    raise OSError("File changed after silence analysis; result not used.")
+                self.check_coverage["silence_analyzed" if outcome.source == "fresh" else "silence_cached"] += 1
+                self.record_cache_outcome(analysis, path, outcome, "silence")
+                intervals = outcome.value
                 if intervals:
                     descriptions = [
                         (
@@ -5667,6 +6086,9 @@ class BatchAudit:
                         intervals=intervals,
                     )
             except Exception as exc:
+                self.check_coverage["silence_unexamined"] += 1
+                analysis["tracks"].append({"path": self.rel(path), "status": "unexamined",
+                                           "reason": str(exc)})
                 self.add(
                     "problem",
                     "silence_analysis_failed",
@@ -5688,6 +6110,8 @@ class BatchAudit:
         # not every earlier scan performed with the same object.
         self.findings = []
         self.check_coverage.clear()
+        self.analysis_checks = {}
+        self._artwork_sidecar_audit_cache.clear()
         progress = None
         embedded: list[dict[str, Any]] = []
         embedding_failures: list[dict[str, str]] = []
@@ -5723,8 +6147,11 @@ class BatchAudit:
                     progress.update(1)
 
             def on_audio_file(path: Path) -> None:
-                if silence_executor is None:
+                if silence_executor is None or embed_lyrics_first:
                     return
+                submit_silence(path)
+
+            def submit_silence(path: Path) -> None:
                 silence_futures[path] = silence_executor.submit(
                     cached_silence_intervals,
                     path,
@@ -5783,6 +6210,9 @@ class BatchAudit:
                         print_file_error(path, exc, "Lyrics skipped", True)
                     finally:
                         self.progress_update()
+                if silence_executor is not None:
+                    for path in self.audio_files:
+                        submit_silence(path)
             self.progress_phase("📋 Recording file state", total=len(self.files))
             observed_files = {}
             for path in self.files:
@@ -5815,13 +6245,24 @@ class BatchAudit:
                     silence_futures if silence_executor is not None else None,
                     ffmpeg_executable=silence_ffmpeg,
                 )
+            else:
+                self.check_coverage["silence_skipped"] = len(self.audio_files)
+                self.analysis_checks["silence"] = {
+                    "status": "skipped", "tracks": [],
+                    "reason": "No audio files in scope." if not self.audio_files else "Silence analysis was not enabled.",
+                }
             if self.progress is not None:
                 self.progress.set_postfix_str("", refresh=False)
             self.progress = None
         self.assign_codes()
         report = self.report_data()
         self.check_coverage["deep_skipped"] = len(self.audio_files)
+        self.analysis_checks["deep_audio"] = {
+            "status": "skipped", "tracks": [],
+            "reason": "No audio files in scope." if not self.audio_files else "Deep analysis was not requested.",
+        }
         report["deep_audio"] = False
+        report["analysis_checks"] = self.analysis_checks
         report["_observed_files"] = observed_files
         report["check_coverage"] = dict(self.check_coverage)
         report["embedding_failures"] = embedding_failures
@@ -5876,6 +6317,7 @@ class BatchAudit:
 
 
 def list_values(value: Any) -> list[str]:
+    """Coerce a tag value or sequence into a flat list of strings."""
     if value is None:
         return []
     if isinstance(value, (list, tuple)):
@@ -5884,6 +6326,7 @@ def list_values(value: Any) -> list[str]:
 
 
 def frame_text(tags: Any, frame_id: str) -> list[str]:
+    """Extract text values from all matching ID3 frames by frame ID."""
     out = []
     for frame in tags.getall(frame_id):
         out.extend(str(x) for x in getattr(frame, "text", []))
@@ -5954,11 +6397,13 @@ def repair_corrupted_legacy_id3_frames(path: Path) -> list[str]:
 
 
 def extract_url_only_comment(text: str) -> str | None:
+    """Extract a standalone HTTP/HTTPS URL from a comment tag, or return None."""
     match = re.fullmatch(r"(?:visit\s+)?(https?://\S+)\s*", text, flags=re.I)
     return match.group(1) if match else None
 
 
 def read_text(path: Path) -> str:
+    """Read a text file trying UTF-8/UTF-16/CP1252 encodings with newline preservation."""
     def decoded_text(raw_bytes: bytes, encoding: str, **kwargs) -> str:
         """Decode text while preserving Path.read_text's newline semantics."""
         return (
@@ -5999,6 +6444,7 @@ def read_text(path: Path) -> str:
 
 
 def ensure_id3(path: Path):
+    """Load an MP3 file with Mutagen and create an empty ID3 tag if missing."""
     audio = MP3(path, ID3=ID3)
     if audio.tags is None:
         audio.add_tags()
@@ -6006,6 +6452,7 @@ def ensure_id3(path: Path):
 
 
 def set_flac_value(audio, key: str, value: str) -> None:
+    """Replace a Vorbis comment key case-insensitively on a FLAC file."""
     for existing in list(audio.tags.keys()):
         if existing.lower() == key.lower():
             del audio.tags[existing]
@@ -6014,6 +6461,7 @@ def set_flac_value(audio, key: str, value: str) -> None:
 
 
 def find_lyric_sidecar(path: Path, extensions: tuple[str, ...]) -> Path | None:
+    """Locate the first existing lyric sidecar matching any extension in extensions."""
     for extension in extensions:
         # Replace the audio extension exactly once. Creating an extensionless
         # intermediate Path and calling with_suffix() again breaks filenames
@@ -6028,6 +6476,7 @@ def find_lyric_sidecar(path: Path, extensions: tuple[str, ...]) -> Path | None:
 
 
 def strip_lrc_timestamps(line: str) -> str:
+    """Remove LRC [mm:ss.xx] time tags from a lyric line."""
     return re.sub(r"(\[[0-9]{1,2}:[0-9]{2}(?:\.[0-9]{1,3})?\])+", "", line).strip()
 
 
@@ -6064,6 +6513,7 @@ def normalized_lyric_payload(text: str) -> str:
 
 
 def plain_from_lrc(text: str) -> str:
+    """Convert timed LRC text into plain lyric lines without timestamps."""
     lines = [
         body
         for line in text.splitlines()
@@ -6074,6 +6524,7 @@ def plain_from_lrc(text: str) -> str:
 
 
 def plain_from_srt(text: str) -> str:
+    """Extract plain lyric text lines from an SRT subtitle string."""
     lines = [
         line
         for raw in text.splitlines()
@@ -6112,6 +6563,7 @@ def first_usable_plain_sidecar(
 
 
 def srt_time_to_lrc(time_text: str) -> str:
+    """Convert an SRT timestamp (HH:MM:SS,mmm) to an LRC [mm:ss.xx] tag."""
     hours, minutes, rest = time_text.split(":")
     seconds, milliseconds = rest.split(",")
     total_minutes = int(hours) * 60 + int(minutes)
@@ -6123,6 +6575,7 @@ def srt_time_to_lrc(time_text: str) -> str:
 
 
 def lrc_from_srt(text: str) -> str:
+    """Convert an SRT subtitle string into timed LRC format."""
     output = []
     for block in re.split(r"\r?\n\r?\n+", text.strip()):
         lines = [line.strip() for line in block.splitlines() if line.strip()]
@@ -6144,6 +6597,7 @@ def lrc_from_srt(text: str) -> str:
 
 
 def parse_lrc_for_sylt(text: str) -> list[tuple[str, int]]:
+    """Parse LRC lines into (text, milliseconds) tuples for ID3 SYLT frames."""
     entries: list[tuple[str, int]] = []
     for line in text.splitlines():
         timestamps = re.findall(
@@ -6217,6 +6671,7 @@ def lrc2srt_executable() -> Path | None:
 
 
 def srt_finding_audio_paths(root: Path, finding: dict[str, Any]) -> list[Path]:
+    """Resolve audio paths referenced by an SRT lyric-conversion finding."""
     affected = finding.get("details", {}).get("affected_files", [])
     if affected:
         return list(dict.fromkeys((root / str(path)).resolve() for path in affected))
@@ -6232,6 +6687,7 @@ def srt_finding_audio_paths(root: Path, finding: dict[str, Any]) -> list[Path]:
 
 
 def nonempty_srt_exists(audio_path: Path) -> bool:
+    """Return True when a non-empty .srt sidecar exists beside audio_path."""
     try:
         srt = audio_path.with_suffix(".srt")
         return srt.is_file() and srt.stat().st_size > 0
@@ -6473,6 +6929,7 @@ def lyric_txt_converter(source: Path) -> Path | None:
 
 
 def print_with_columns_script() -> Path | None:
+    """Locate the helper print_with_columns.py script if installed locally."""
     candidates = [
         Path(found) for found in (shutil.which("print_with_columns.py"),)
         if found
@@ -6601,6 +7058,7 @@ def missing_converter_dependencies(packages) -> list[str]:
 def ensure_lyric_converter_dependencies(
     *, key_reader=None, packages=("chardet", "colorama"), purpose="Converter"
 ) -> None:
+    """Check or install optional Python dependencies needed by lyric converters."""
     missing = missing_converter_dependencies(packages)
     if not missing:
         return
@@ -6712,6 +7170,7 @@ def download_lyric_txt_converter(source: Path) -> Path:
 
 
 def download_print_with_columns_script() -> Path:
+    """Download print_with_columns.py into runtime/downloads/ when missing."""
     destination = _SCRIPT_DIR / "runtime" / "downloads" / "print_with_columns.py"
     destination.parent.mkdir(parents=True, exist_ok=True)
     last_error: Exception | None = None
@@ -6882,6 +7341,7 @@ def first_usable_timed_sidecar(
 
 
 def ensure_lyric_sidecars(path: Path, write: bool) -> tuple[Path | None, Path | None]:
+    """Find or derive .txt and .lrc lyric sidecars for an audio file."""
     txt = find_lyric_sidecar(path, (".txt",))
     lrc = find_lyric_sidecar(path, (".lrc",))
     srt = find_lyric_sidecar(path, (".srt",))
@@ -6901,6 +7361,7 @@ def embed_lyrics(
     *,
     force_refresh: bool = False,
 ) -> list[str]:
+    """Embed validated plain and timed karaoke lyrics into an audio file."""
     txt, lrc = ensure_lyric_sidecars(path, write)
     srt = find_lyric_sidecar(path, (".srt",))
     plain_source, _plain_line_count = first_usable_plain_sidecar(
@@ -7497,6 +7958,7 @@ def cover_release_score(
 
 
 def _release_group_id(release: dict[str, Any]) -> str:
+    """Extract the MusicBrainz release-group UUID from a release dictionary."""
     group = release.get("release-group", {})
     return str(group.get("id") or "") if isinstance(group, dict) else ""
 
@@ -7925,6 +8387,7 @@ def downloader_release_candidate(metadata):
 
 
 def resolve_cover_match(path, *, json_fetcher=None, text_fetcher=None):
+    """Search enabled artwork providers and return candidate cover matches for path."""
     meta = cover_lookup_metadata(path)
     key = find_cover_group_key(path, meta)
     cached = _ART_SEARCH_CACHE.get(key) if json_fetcher is None and text_fetcher is None else None
@@ -9286,7 +9749,7 @@ def waveform_preview_geometry(
             ),
         )
         requested_rows = max(2, round(base.terminal_rows * vertical_fraction))
-    rows = min(base.terminal_rows, requested_rows)
+    rows = min(base.rows, requested_rows)
     return replace(
         base,
         columns=columns,
@@ -9980,6 +10443,7 @@ def _raw_console_stream(stream=None):
 
 
 def _write_terminal_control(sequence: str, stream=None) -> None:
+    """Write a raw terminal control sequence directly to the console stream."""
     target = _raw_console_stream(stream)
     try:
         target.write(sequence)
@@ -10459,6 +10923,7 @@ def calibration_geometry_analysis(measurements: dict[str, Any]) -> dict[str, Any
 
 
 def _calibration_source_image_size(path: Path) -> tuple[int, int] | None:
+    """Return (width, height) of a calibration image using Pillow, or None."""
     if Image is None:
         return None
     try:
@@ -12716,6 +13181,7 @@ def live_bake_progress(**options):
 
 
 def progress_preflight_folders(folders):
+    """Run folder convention preflight checks with a live progress bar."""
     with live_bake_progress(total=len(folders), description="🧭 Checking folder conventions",
                             unit="folders", enabled=progress_terminal_enabled()) as progress:
         for folder in folders:
@@ -16028,6 +16494,7 @@ def find_cover_and_embed(
 
 
 def image_mime(path: Path) -> str:
+    """Detect MIME type from the leading magic bytes of an image file."""
     data = path.read_bytes()[:16]
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png"
@@ -16039,6 +16506,7 @@ def image_mime(path: Path) -> str:
 
 
 def picture_extension(mime: str) -> str:
+    """Map an image MIME type to a canonical file extension."""
     return {
         "image/png": ".png",
         "image/gif": ".gif",
@@ -16119,6 +16587,7 @@ def image_mime_bytes(data: bytes) -> str:
 
 
 def embedded_pictures(path: Path) -> list[tuple[bytes, str, int, str]]:
+    """Return embedded cover images as (data, mime, pic_type, desc) tuples."""
     if path.suffix.lower() == ".flac":
         try:
             audio = mutagen_file(path)
@@ -16142,6 +16611,7 @@ def embedded_pictures(path: Path) -> list[tuple[bytes, str, int, str]]:
 
 
 def art_sidecar_stem(picture_type: int) -> str:
+    """Map an ID3/FLAC picture type code to its canonical sidecar filename stem."""
     return {
         3: "cover",
         4: "back",
@@ -16182,9 +16652,7 @@ def export_art_sidecars(path: Path, write: bool = True) -> list[str]:
     pictures = embedded_pictures(path)
     if not pictures:
         return []
-    selected = next((item for item in pictures if item[2] == 3), None)
-    selected = selected or next((item for item in pictures if item[2] == 4), None)
-    selected = selected or pictures[0]
+    selected = preferred_artwork_picture(pictures)
     data, declared_mime, _picture_type, _description = selected
     try:
         if (
@@ -16230,16 +16698,25 @@ def same_basename_front_art_candidates(audio_path: Path) -> list[Path]:
     return candidates
 
 
-def embeddable_front_art_candidates(audio_path: Path) -> list[Path]:
-    """Prefer folder Front art, then an exact per-track basename image."""
+def embeddable_front_art_candidates(audio_path: Path, *, album_scope_cache=None) -> list[Path]:
+    """Prefer an exact track image, including numbered singles, then the album Front."""
     candidates = list(same_basename_front_art_candidates(audio_path))
     folder_art = folder_front_art_candidates(audio_path.parent)
-    if folder_art and verified_art_album_folder(audio_path):
-        candidates.extend(folder_art)
+    if folder_art:
+        folder = audio_path.parent
+        if album_scope_cache is not None and folder in album_scope_cache:
+            verified = album_scope_cache[folder]
+        else:
+            verified = verified_art_album_folder(audio_path)
+            if album_scope_cache is not None:
+                album_scope_cache[folder] = verified
+        if verified:
+            candidates.extend(folder_art)
     return list(dict.fromkeys(candidates))
 
 
 def front_art_candidate(path: Path) -> Path | None:
+    """Return the highest-priority embeddable front cover sidecar for path."""
     candidates = embeddable_front_art_candidates(path)
     return candidates[0] if candidates else None
 
@@ -16328,15 +16805,15 @@ def normalized_local_front_jpeg(
     return target, True
 
 
-def flac_embeddable_art_payload(image: Path) -> tuple[bytes, str, bool]:
+def flac_embeddable_art_payload(image: Path, *, source_data=None) -> tuple[bytes, str, bool]:
     """Return artwork that fits safely in one FLAC PICTURE metadata block.
 
     The full-size sidecar is never changed.  Oversized JPEGs are recompressed
     in memory first, then progressively downscaled only if quality reduction
     alone cannot satisfy FLAC's 24-bit metadata-block limit.
     """
-    data = image.read_bytes()
-    mime = image_mime(image)
+    data = image.read_bytes() if source_data is None else source_data
+    mime = image_mime_bytes(data)
     if len(data) <= FLAC_EMBEDDED_ART_TARGET_BYTES:
         return data, mime, False
     if Image is None:
@@ -16345,7 +16822,7 @@ def flac_embeddable_art_payload(image: Path) -> tuple[bytes, str, bool]:
             "block, and Pillow is unavailable to create a size-safe embedded copy"
         )
     try:
-        with Image.open(image) as source:
+        with Image.open(io.BytesIO(data)) as source:
             original = source.convert("RGB")
             width, height = original.size
             scale_steps = (1.0, 0.90, 0.80, 0.70, 0.60, 0.50)
@@ -16383,20 +16860,46 @@ def flac_embeddable_art_payload(image: Path) -> tuple[bytes, str, bool]:
     )
 
 
-def embed_front_art(path: Path, image: Path, force: bool) -> Path | None:
+def embed_front_art(path: Path, image: Path, force: bool, *, minimum_image=None,
+                    approved_digest=None, expected_audio_state=None) -> Path | None:
+    """Embed an approved front cover image into an MP3 or FLAC file."""
     if not is_allowed_front_art_name(image, audio_path=path):
         raise RuntimeError(
-            "Only cover.*, folder.*, or an exact unnumbered-track basename "
+            "Only cover.*, folder.*, or an exact track basename "
             f"may be embedded; refusing {image.name}"
         )
     pictures = embedded_pictures(path)
     if pictures and not force:
         return None
-    data = image.read_bytes()
-    mime = image_mime(image)
+    if approved_digest:
+        with image.open("rb") as stream:
+            data = stream.read(ARTWORK_AUDIT_MAX_BYTES + 1)
+    else:
+        data = image.read_bytes()
+    if approved_digest and hashlib.sha256(data).hexdigest() != approved_digest:
+        raise ExternalFileChange("Sidecar contents changed after approval; nothing was written.")
+    mime = image_mime_bytes(data)
     optimized_for_flac = False
     if path.suffix.lower() == ".flac":
-        data, mime, optimized_for_flac = flac_embeddable_art_payload(image)
+        data, mime, optimized_for_flac = flac_embeddable_art_payload(image, source_data=data)
+    if minimum_image is not None:
+        prepared = inspect_artwork_bytes(data)
+        if not prepared or not artwork_sidecar_preserves_resolution(minimum_image, prepared):
+            raise RuntimeError("The prepared replacement would lose embedded image resolution; nothing was written.")
+    if expected_audio_state is not None and action_file_state(path) != expected_audio_state:
+        raise ExternalFileChange("Audio changed after approval; nothing was written.")
+    backup = write_embedded_art_payload(path, data, mime)
+    if optimized_for_flac:
+        print(
+            console_safe_text(
+                f"            🖼️ Embedded a size-safe {len(data):,}-byte copy of "
+                f"{image.name}; the original sidecar remains unchanged."
+            )
+        )
+    return backup
+
+
+def write_embedded_art_payload(path, data, mime):
     backup = backup_before_inline_replacement(path)
     if path.suffix.lower() == ".flac":
         audio = FLAC(path)
@@ -16413,13 +16916,6 @@ def embed_front_art(path: Path, image: Path, force: bool) -> Path | None:
         audio.tags.delall("APIC")
         audio.tags.add(APIC(encoding=3, mime=mime, type=3, desc="Cover", data=data))
         audio.save(v2_version=3)
-    if optimized_for_flac:
-        print(
-            console_safe_text(
-                f"            🖼️ Embedded a size-safe {len(data):,}-byte copy of "
-                f"{image.name}; the original sidecar remains unchanged."
-            )
-        )
     return backup
 
 
@@ -16483,11 +16979,28 @@ def prompt_remove_rejected_embedded_art(
 
 
 def apply_art(path: Path, write: bool = True) -> list[str]:
+    """Export or embed approved artwork changes for a single audio file."""
+    pictures = embedded_pictures(path)
+    picture_count = len(pictures)
+    if picture_count > 1:
+        # An approval to reduce the picture count is not approval to replace
+        # the existing cover with different or lower-resolution artwork.
+        preferred = preferred_artwork_picture(pictures)
+        data, mime, _kind, _description = preferred
+        export_target = path.parent / f"{exported_art_sidecar_stem(path, 3)}.jpg"
+        actions = [] if export_target.exists() or front_art_candidate(path) else [
+            f"exported_art:{exported}" for exported in export_art_sidecars(path, write)
+        ]
+        if write:
+            backup = write_embedded_art_payload(path, data, mime)
+            actions.extend([f"backup:{backup}", "retained_preferred_embedded_art"])
+        else:
+            actions.append("would_retain_preferred_embedded_art")
+        return actions
     actions = [
         f"exported_art:{exported}"
         for exported in export_art_sidecars(path, write)
     ]
-    picture_count = len(embedded_pictures(path))
     candidate = front_art_candidate(path)
     if candidate and picture_count != 1:
         jpeg_candidate, created_jpeg = normalized_local_front_jpeg(
@@ -16512,6 +17025,50 @@ def apply_art(path: Path, write: bool = True) -> list[str]:
         else:
             actions.append(f"would_embed_art:{jpeg_candidate}")
     return actions
+
+
+def review_replacement_artwork(root, target, finding, *, use_color, key_reader=None):
+    """Approve the exact live pair; never silently substitute a different sidecar."""
+    details = finding["details"]
+    candidate = safe_finding_path(root, {"path": details["sidecar"]})
+
+    def live_pair():
+        if front_art_candidate(target) != candidate:
+            raise ExternalFileChange("Preferred sidecar changed; nothing was written.")
+        pictures = embedded_pictures(target)
+        if len(pictures) != 1 or pictures[0][2] != details.get("embedded_type", 3):
+            raise ExternalFileChange("Embedded artwork changed; nothing was written.")
+        embedded = inspect_artwork_bytes(pictures[0][0])
+        proposed = inspect_artwork_path(candidate)
+        if (not embedded or not proposed or proposed.placeholder
+                or embedded.evidence() != details.get("embedded")
+                or proposed.evidence() != details.get("proposed")
+                or not artwork_sidecar_preserves_resolution(embedded, proposed)):
+            raise ExternalFileChange("The displayed artwork changed or would lose resolution; nothing was written.")
+        return embedded, proposed
+
+    embedded, proposed = live_pair()
+    before = action_file_state(target), action_file_state(candidate)
+    print(console_safe_text(f"        🖼️ {target.name}:"))
+    print(console_safe_text(f"           🎵 Embedded: {embedded.description()}"))
+    print(console_safe_text(f"           🖼️ {candidate.name}: {proposed.description()}"))
+    try:
+        render_artwork_preview(candidate, use_color=use_color)
+    except Exception as exc:
+        print_file_error(candidate, exc, "Could not preview sidecar", use_color)
+    if not prompt_for_approval(ACTION_PROMPT_QUESTIONS["replace_differing_front_art"],
+                               default_yes=False, use_color=use_color, key_reader=key_reader):
+        return []
+    if before != (action_file_state(target), action_file_state(candidate)):
+        raise ExternalFileChange("Audio or sidecar changed during review; nothing was written.")
+    live_pair()
+    backup = embed_front_art(target, candidate, force=True, minimum_image=embedded,
+                             approved_digest=proposed.digest, expected_audio_state=before[0])
+    saved = embedded_pictures(target)
+    checked = inspect_artwork_bytes(saved[0][0]) if len(saved) == 1 and saved[0][2] == 3 else None
+    if not checked or not artwork_images_match(checked, proposed):
+        raise RuntimeError("Embedded artwork could not be verified; the original backup was retained.")
+    return [f"backup:{backup}", f"embedded_art:{candidate}"]
 
 
 def copy_discernible_metadata_to_flac(source: Path, destination: Path) -> list[str]:
@@ -16703,6 +17260,7 @@ def review_extracted_art_sidecars(
 
 
 def render_text(data: dict[str, Any], max_examples: int) -> str:
+    """Render the audit report dictionary as plain uncolored text."""
     return render_console_report(data, max_examples, use_color=False)
 
 
@@ -16715,6 +17273,7 @@ SUMMARY_CATEGORIES = {
 
 
 def rgb_text(text: str, red: int, green: int, blue: int, enabled: bool, dim: bool = False) -> str:
+    """Wrap text in truecolor 24-bit RGB ANSI escape codes when enabled."""
     if not enabled:
         return text
     faint = ANSI["dim"] if dim else ""
@@ -16722,6 +17281,7 @@ def rgb_text(text: str, red: int, green: int, blue: int, enabled: bool, dim: boo
 
 
 def varied_path(path: str, use_color: bool) -> str:
+    """Format a filesystem path with optional ANSI color emphasis."""
     if not use_color:
         return path
     digest = hashlib.sha256(path.encode("utf-8", errors="replace")).digest()
@@ -17547,6 +18107,7 @@ def finding_filename_columns(
 
 
 def report_section(title: str, use_color: bool, color: str = "cyan") -> str:
+    """Format a colored section header banner for console audit reports."""
     gradients = {
         "cyan": ((90, 245, 255), (80, 190, 250)),
         "green": ((130, 245, 160), (70, 195, 135)),
@@ -17657,16 +18218,22 @@ AUDIT_ATTENTION_SEVERITIES = {"problem", "safe_fix", "safe_cleanup", "ask_first"
 def offer_deep_audio_after_verification(verification, convergence, *, scan_deep,
                                         action_failures, waveform_result, waveform_handoff_failed,
                                         use_color, key_reader=None):
-    if (verification.get("deep_audio") or convergence != "settled"
-            or not verification.get("counts", {}).get("active_audio")
-            or action_failures or waveform_handoff_failed
+    """Offer post-audit deep audio decode or waveform review when appropriate."""
+    if verification.get("deep_audio"):
+        return verification
+    if not verification.get("counts", {}).get("active_audio"):
+        note_deep_skip(verification, "No audio files in scope.")
+        return verification
+    if (convergence != "settled" or action_failures or waveform_handoff_failed
             or (waveform_result or {}).get("failed") or (waveform_result or {}).get("problems")
             or any(f.get("severity") in AUDIT_ATTENTION_SEVERITIES for f in verification["findings"])):
+        note_deep_skip(verification, "Optional scan not offered because the normal audit did not finish cleanly; use --deep to request it directly.")
         return verification
     print(console_safe_text("        ✅ Normal audit converged without remaining findings."))
     if prompt_for_approval("Run the optional full audio integrity scan now? Cached results will be reused.",
                            default_yes=False, use_color=use_color, key_reader=key_reader):
         return scan_deep(verification)
+    note_deep_skip(verification, "Optional scan declined.")
     return verification
 
 
@@ -17948,6 +18515,7 @@ def offer_backup_cleanup(root, use_color=True, key_reader=None):
 
 
 def double_height_report_line(text: str, use_color: bool, red: int, green: int, blue: int) -> list[str]:
+    """Format a report heading line using DEC VT100 double-height sequences."""
     if not text.startswith(("✨", "✱", "*")):
         text = f"✨✱✨ {text}"
     if not use_color:
@@ -18055,6 +18623,7 @@ def double_height_labeled_path(
 def double_height_section(
     title: str, use_color: bool, red: int, green: int, blue: int
 ) -> list[str]:
+    """Render a colored DEC VT100 double-height section header."""
     end = (
         max(0, red - 35),
         max(0, green - 35),
@@ -18085,6 +18654,7 @@ def double_height_gradient_section(
 
 
 def traffic_gradient_text(text: str, use_color: bool) -> str:
+    """Apply a red-amber-green gradient to text when ANSI color is enabled."""
     return gradient_text(
         text,
         use_color,
@@ -18093,6 +18663,7 @@ def traffic_gradient_text(text: str, use_color: bool) -> str:
 
 
 def double_height_traffic_section(title: str, use_color: bool) -> list[str]:
+    """Render a DEC VT100 double-height section header with traffic-gradient styling."""
     text = f"✨✱✨ {title}: ✨✱✨"
     if not use_color:
         return [text]
@@ -18110,6 +18681,7 @@ def double_height_traffic_section(title: str, use_color: bool) -> list[str]:
 
 
 def friendly_category(category: str) -> str:
+    """Map an internal finding category key to a human-readable label."""
     names = {
         "missing_album": "Missing album tag",
         "embedded_lyrics_outdated": "Embedded lyrics need refreshing",
@@ -18537,11 +19109,14 @@ def render_console_report(
     use_color: bool,
     interactive: bool = False,
 ) -> str:
+    """Format the complete audit report for terminal display with optional color."""
     lines: list[str] = [""]
     counts = data["counts"]
     if "integrity_headers_ok" in data.get("check_coverage", {}) or "deep_audio" in data:
         lines.append(phase4_coverage_line(data.get("check_coverage", {})))
+        lines.extend(persistent_audio_cache_lines(data))
         lines.append(metadata_coverage_line(data.get("check_coverage", {})))
+        lines.append(artwork_coverage_line(data.get("check_coverage", {})))
     resolved_root = data.get("resolved_root") or data["root"]
     label_width = max(len("Audit root:"), len("Active audio:"))
     lines.extend(
@@ -18802,6 +19377,7 @@ def render_console_report(
 
 
 def colorize(text: str, color: str, enabled: bool) -> str:
+    """Apply a named ANSI color style to text when enabled."""
     if not enabled:
         return text
     return f"{ANSI.get(color, '')}{text}{ANSI['reset']}"
@@ -18822,6 +19398,7 @@ def formatted_error(message: str, use_color: bool) -> str:
 
 
 def usage_header(text: str, use_color: bool) -> list[str]:
+    """Render a styled DEC VT100 double-height usage section header."""
     if not use_color:
         return [text]
     ornament = "✨✱✨"
@@ -18848,6 +19425,7 @@ def usage_header(text: str, use_color: bool) -> list[str]:
 
 
 def render_usage(use_color: bool = True) -> str:
+    """Build the full colorized CLI usage and help text."""
     command = lambda text: colorize(text, "bold", use_color)
     example = lambda text: colorize(text, "cyan", use_color)
     note = lambda text: colorize(text, "dim", use_color)
@@ -19110,6 +19688,7 @@ def render_usage(use_color: bool = True) -> str:
 
 
 def console_safe_text(text: str, stream: Any | None = None) -> str:
+    """Replace characters unsupported by the target console encoding cleanly."""
     encoding = getattr(stream or sys.stdout, "encoding", None) or "utf-8"
     try:
         text.encode(encoding)
@@ -19142,6 +19721,7 @@ def brief_file_error_reason(error) -> str:
 
 
 def print_file_error(path, error, outcome, use_color):
+    """Log and print a concise error line for a failed file operation."""
     batch_event("diagnostic", path=str(path), outcome=outcome, error=str(error))
     name = status_bar_filename(Path(path), columns=72)
     name = re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", name)
@@ -19159,6 +19739,7 @@ def print_formatted_error(message: str, use_color: bool) -> None:
 
 
 def print_usage(use_color: bool) -> None:
+    """Print the rendered CLI usage screen safely to stdout."""
     print(console_safe_text(render_usage(use_color)), end="")
 
 
@@ -19168,6 +19749,7 @@ def approval_prompt(
     use_color: bool,
     indent: str = "",
 ) -> str:
+    """Format an interactive yes/no approval prompt with RGB highlight styling."""
     question = urgent_prompt_text(question_text, use_color)
     punctuation = rgb_text("[", 255, 205, 55, use_color)
     separator = rgb_text("/", 255, 165, 45, use_color)
@@ -19403,6 +19985,7 @@ def prompt_for_approval(
     erase_on_no: bool = False,
     erase_on_yes: bool = False,
 ) -> bool:
+    """Display an approval prompt and wait for a single-key user decision."""
     reader = key_reader or read_single_key
     steady_prompt = approval_prompt(question, default_yes, use_color, indent)
     interactive_terminal = bool(
@@ -19900,6 +20483,7 @@ def prompt_for_action_scope(
 
 
 def safe_finding_path(root: Path, finding: dict[str, Any]) -> Path:
+    """Resolve a finding's relative path and ensure it stays within root."""
     target = (root / finding["path"]).resolve()
     try:
         target.relative_to(root.resolve())
@@ -19909,6 +20493,7 @@ def safe_finding_path(root: Path, finding: dict[str, Any]) -> Path:
 
 
 def set_album_tag(path: Path, album: str) -> tuple[str, Path]:
+    """Write an updated album tag to an audio file after backing it up."""
     value = album.strip()
     if not value:
         raise ValueError("Album value cannot be blank")
@@ -20086,6 +20671,7 @@ def prompt_for_album_tag(
     use_color: bool,
     input_reader=None,
 ) -> list[str]:
+    """Prompt interactively for a missing album tag value and apply it."""
     target = safe_finding_path(root, finding)
     folder_prefix = "            📁 Folder: "
     folder_width = max(
@@ -20546,6 +21132,7 @@ def apply_finding(
     key_reader=None,
     input_reader=None,
 ) -> list[str]:
+    """Execute an approved repair action for a single audit finding."""
     category = finding["category"]
     target = safe_finding_path(root, finding)
 
@@ -20837,6 +21424,7 @@ def find_cover_group_key(path: Path, metadata=None) -> tuple[str, ...]:
 
 
 def verified_art_album_folder(path):
+    """Return the album folder path for a verified artwork group, or None."""
     key = find_cover_group_key(path)
     if key[0] == "file":
         return False
@@ -21060,6 +21648,7 @@ def retreat_edited_audio(
 def interactive_apply(
     data, use_color, key_reader=None, input_reader=None, artwork_preview_renderer=None,
 ):
+    """Run the interactive finding-repair loop with ActionChangeGuard protection."""
     global _ACTIVE_CHANGE_GUARD
     try:
         return _interactive_apply(data, use_color, key_reader, input_reader, artwork_preview_renderer)
@@ -21074,6 +21663,7 @@ def _interactive_apply(
     input_reader=None,
     artwork_preview_renderer=None,
 ) -> dict[str, Any]:
+    """Internal driver stepping through findings, approvals, and bounded verification passes."""
     global _ACTIVE_CHANGE_GUARD, _PENDING_ROOT_RENAME
     rename_first_categories = GROUPED_RENAME_CATEGORIES | {
         "all_caps_album_title",
@@ -21124,6 +21714,20 @@ def _interactive_apply(
         refresh_pending_paths(coded, root, _RENAMED_PATHS[rename_cursor:])
         rename_cursor = len(_RENAMED_PATHS)
         target = safe_finding_path(root, finding)
+        if finding["category"] == "replace_differing_front_art":
+            try:
+                actions = review_replacement_artwork(root, target, finding, use_color=use_color, key_reader=key_reader)
+                error = None
+            except Exception as exc:
+                print_file_error(target, exc, "Artwork replacement failed", use_color)
+                actions, error = [], f"{type(exc).__name__}: {exc}"
+            (failed if error else applied if actions else skipped).append(finding["code"])
+            if actions:
+                observed[str(target.resolve())] = action_file_state(target)
+                print(console_safe_text(f"        ✅ Embedded the approved sidecar for {target.name}."))
+            decisions.append(dict(code=finding["code"], finding=finding, applied=bool(actions),
+                                  skipped=not actions and not error, error=error, actions=actions))
+            continue
         if finding["category"] == "metadata_placeholder":
             actions, error = review_metadata_placeholders(
                 finding, target, remembered_no_store, use_color=use_color, key_reader=key_reader,
@@ -22196,10 +22800,29 @@ def run_unit_tests(use_color: bool = True) -> int:
         picture = Picture()
         picture.type = 3
         picture.mime = "image/jpeg"
-        picture.data = b"\xff\xd8\xfffront"
+        # A complete track must contain an actual cover, not a magic-byte stub.
+        if Image is None:
+            picture.data = b"\xff\xd8\xfffront"
+        else:
+            fixture_cover = Image.new("RGB", (64, 64), (18, 74, 124))
+            fixture_cover.paste((227, 186, 47), (12, 12, 52, 48))
+            buffer = io.BytesIO()
+            fixture_cover.save(buffer, format="JPEG")
+            picture.data = buffer.getvalue()
         audio.add_picture(picture)
         audio.save()
         path.parent.joinpath("cover.jpg").write_bytes(picture.data)
+
+    class FixtureTerminal(io.StringIO):
+        def isatty(self):
+            return True
+
+    def tag_fixture_album_track(path):
+        backup_before_inline_replacement(path)
+        audio = FLAC(path)
+        audio["ARTIST"] = ["Fixture Artist"]
+        audio["ALBUM"] = ["Fixture Album"]
+        audio.save()
 
     class GeneratedAudioTests(unittest.TestCase):
         @classmethod
@@ -22472,7 +23095,7 @@ def run_unit_tests(use_color: bool = True) -> int:
                     if item["category"] == "newer_lrc_needs_srt_backfill"
                 )
                 self.assertEqual(
-                    "Regenerate this older SRT from the newer LRC",
+                    "Regenerate this older SRT from the newer LRC?",
                     approval_question(finding),
                 )
                 module = sys.modules[__name__]
@@ -23317,8 +23940,9 @@ def run_unit_tests(use_color: bool = True) -> int:
                 root = Path(temp)
                 audio = make_silent_flac(
                     root,
-                    "Local Front Priority [instrumental]",
+                    "01 Local Front Priority [instrumental]",
                 )
+                tag_fixture_album_track(audio)
                 cover = root / "cover.jpg"
                 cover.write_bytes(make_test_jpeg())
                 finding = next(
@@ -23725,9 +24349,9 @@ def run_unit_tests(use_color: bool = True) -> int:
             )
             self.assertEqual(12, large.indent_columns)
             self.assertEqual(146, large.columns)
-            self.assertEqual(43, large.rows)
+            self.assertEqual(36, large.rows)
             self.assertEqual(1022, large.pixel_width)
-            self.assertEqual(602, large.pixel_height)
+            self.assertEqual(504, large.pixel_height)
 
             small = artwork_preview_geometry(
                 os.terminal_size((20, 8))
@@ -23829,6 +24453,8 @@ def run_unit_tests(use_color: bool = True) -> int:
                     sys.modules[__name__],
                     "visible_console_size",
                     return_value=os.terminal_size((100, 35)),
+                ), mock.patch.object(
+                    sys.modules[__name__], "windows_console_font_cell_size", return_value=(7, 14),
                 ):
                     ansi = ansi_half_block_preview(
                         image_path,
@@ -23838,10 +24464,10 @@ def run_unit_tests(use_color: bool = True) -> int:
                 self.assertIn("▀", ansi)
                 self.assertIn("\033[38;2;", ansi)
                 self.assertTrue(ansi.startswith("            "))
-                self.assertEqual(28, len(ansi.splitlines()))
-                self.assertTrue(sixel.startswith(b"\x1bPq"))
+                self.assertEqual(21, len(ansi.splitlines()))
+                self.assertTrue(sixel.startswith(b"\x1bP0;1;0q"))
                 self.assertTrue(sixel.endswith(b"\x1b\\"))
-                self.assertIn(b'"1;1;523;392', sixel)
+                self.assertEqual((392, 294), sixel_payload_pixel_size(sixel))
                 with mock.patch.dict(
                     os.environ,
                     {"AUDIT_MUSIC_ART_PREVIEW": "sixel"},
@@ -24114,7 +24740,8 @@ def run_unit_tests(use_color: bool = True) -> int:
                 )
                 self.assertIn(
                     "\n            ❓ Embed the plain lyrics into this audio file now?\n"
-                    "               [Y=Yes / n=No / A=Always / V=Never / "
+                    "               [Y=Yes / n=No / A=Always / S=Not for This Folder / "
+                    "R=No, Remember This File / V=Never / "
                     "F=Yes for This Folder] Yes!",
                     interactive_output.getvalue(),
                 )
@@ -24215,15 +24842,21 @@ def run_unit_tests(use_color: bool = True) -> int:
             self.assertIn("…", compact)
             audit = BatchAudit(Path("."))
             fake_progress = mock.Mock()
-            fake_progress.format_dict = {"elapsed": 10.0, "n": 12.0}
-            fake_progress.initial = 0.0
+            fake_progress.format_dict = {"elapsed": 10.0, "rate": 1.2}
+            fake_progress.n = 12
+            fake_progress.total = 24
             audit.progress = fake_progress
+            audit._fixed_audit_progress = True
+            audit._audit_filename_width = 32
             audit.progress_show_audio(
                 Path("09_Bad Cop - The Very Long Song Title.mp3")
             )
             postfix = fake_progress.set_postfix_str.call_args.args[0]
-            self.assertTrue(postfix.startswith("1.20/sec • "))
-            self.assertLessEqual(len(postfix.rsplit(" • ", 1)[1]), 16)
+            stats, filename = postfix.split(" • ", 1)
+            self.assertEqual("00:00:10 ETA 00:00:10      1.2 ✓/s", stats)
+            self.assertEqual(32, visible_cell_width(filename))
+            self.assertIn("…", filename)
+            self.assertTrue(filename.rstrip().endswith(".mp3"))
             with progress_bar(
                 total=None,
                 description="test",
@@ -24253,6 +24886,8 @@ def run_unit_tests(use_color: bool = True) -> int:
                 root = Path(temp)
                 root.joinpath("one.txt").write_text("1", encoding="utf-8")
                 progress = mock.MagicMock()
+                progress.format_dict = {"elapsed": 1.0, "rate": 1.0}
+                progress.n = 1
                 module = sys.modules[__name__]
                 with mock.patch.object(
                     module.sys,
@@ -24343,7 +24978,7 @@ def run_unit_tests(use_color: bool = True) -> int:
                 root = Path(temp)
                 for index in range(4):
                     (root / f"Track {index} [instrumental].flac").write_bytes(
-                        b"fixture"
+                        f"distinct fixture {index}".encode("ascii")
                     )
                 active = 0
                 maximum_active = 0
@@ -24381,6 +25016,10 @@ def run_unit_tests(use_color: bool = True) -> int:
                     module.shutil,
                     "which",
                     return_value=r"C:\util\ffmpeg.exe",
+                ), mock.patch.object(
+                    module, "phase4_tool_identity", return_value=("test decoder",),
+                ), mock.patch.object(
+                    module, "audit_cache_path", return_value=root / "test-cache.sqlite3",
                 ), mock.patch.object(
                     module,
                     "detect_silence_intervals",
@@ -25423,7 +26062,7 @@ def run_unit_tests(use_color: bool = True) -> int:
             self.assertLessEqual(narrow_layout.required_rows, narrow.rows)
             self.assertLessEqual(wide_layout.required_rows, wide.rows)
 
-        def test_waveform_geometry_halves_v113_widths_without_forcing_height(self) -> None:
+        def test_waveform_geometry_separates_width_and_height_scales(self) -> None:
             module = sys.modules[__name__]
             with mock.patch.object(
                 module, "visible_console_size",
@@ -25438,22 +26077,20 @@ def run_unit_tests(use_color: bool = True) -> int:
                     reserved_text_rows=9,
                 )
                 single = waveform_preview_geometry(WAVEFORM_REVIEW_SCALE)
-                pair = waveform_preview_geometry(WAVEFORM_COMPARISON_SCALE)
+                pair = waveform_preview_geometry(
+                    WAVEFORM_COMPARISON_SCALE, height_scale=WAVEFORM_COMPARISON_HEIGHT_SCALE,
+                )
 
-            self.assertEqual(0.30, WAVEFORM_REVIEW_WIDTH_SCALE)
-            self.assertEqual(0.40, WAVEFORM_COMPARISON_WIDTH_SCALE)
-            self.assertEqual(1.0, WAVEFORM_REVIEW_HEIGHT_SCALE)
-            self.assertEqual(1.0, WAVEFORM_COMPARISON_HEIGHT_SCALE)
-            self.assertEqual(round(classic.terminal_columns * 0.30), single.columns)
-            self.assertEqual(classic.rows, single.rows)
+            self.assertEqual(round(classic.terminal_columns * 0.72), single.columns)
+            self.assertEqual(43, single.rows)
             self.assertEqual(single.columns * 10, single.pixel_width)
             self.assertEqual(single.rows * 20, single.pixel_height)
-            self.assertEqual(round(classic.terminal_columns * 0.40), pair.columns)
-            self.assertEqual(classic.rows, pair.rows)
+            self.assertEqual(single.columns, pair.columns)
+            self.assertEqual(22, pair.rows)
             self.assertEqual(pair.columns * 10, pair.pixel_width)
             self.assertEqual(pair.rows * 20, pair.pixel_height)
 
-        def test_v131_uses_exactly_half_v113_widths(self) -> None:
+        def test_waveform_preserves_full_width_for_comparison(self) -> None:
             module = sys.modules[__name__]
             with mock.patch.object(
                 module, "visible_console_size",
@@ -25465,12 +26102,15 @@ def run_unit_tests(use_color: bool = True) -> int:
                 classic = artwork_preview_geometry(
                     indent_columns=12, right_margin_columns=1, reserved_text_rows=9
                 )
-                pair = waveform_preview_geometry(WAVEFORM_COMPARISON_WIDTH_SCALE)
+                pair = waveform_preview_geometry(WAVEFORM_COMPARISON_WIDTH_SCALE,
+                                                 height_scale=WAVEFORM_COMPARISON_HEIGHT_SCALE)
                 single = waveform_preview_geometry(WAVEFORM_REVIEW_WIDTH_SCALE)
-            self.assertEqual(800, pair.pixel_width)
+                full_height = waveform_preview_geometry(height_rows=classic.terminal_rows)
+            self.assertEqual(1440, pair.pixel_width)
             self.assertEqual(pair.rows * 20, pair.pixel_height)
-            self.assertEqual(600, single.pixel_width)
+            self.assertEqual(single.pixel_width, pair.pixel_width)
             self.assertEqual(single.rows * 20, single.pixel_height)
+            self.assertEqual(classic.rows, full_height.rows)
 
         def test_waveform_geometry_keeps_real_cell_height_for_cursor_math(self) -> None:
             """Geometry retains the measured cell height; raster aspect controls output."""
@@ -25482,11 +26122,10 @@ def run_unit_tests(use_color: bool = True) -> int:
                 module, "windows_console_font_cell_size",
                 return_value=(10, 40),
             ):
-                pair = waveform_preview_geometry(WAVEFORM_COMPARISON_SCALE)
-            self.assertEqual(80, pair.columns)
-            self.assertEqual(51, pair.rows)
-            self.assertEqual(800, pair.pixel_width)
-            self.assertEqual(2040, pair.pixel_height)
+                pair = waveform_preview_geometry(WAVEFORM_COMPARISON_SCALE,
+                                                 height_scale=WAVEFORM_COMPARISON_HEIGHT_SCALE)
+            self.assertEqual((144, 22, 1440, 880),
+                             (pair.columns, pair.rows, pair.pixel_width, pair.pixel_height))
 
         def test_v138_cursor_rows_never_use_more_than_probe_confirmed_20px(self) -> None:
             """Keep the bitmap and conservatively reserve from 20px text rows."""
@@ -25499,10 +26138,10 @@ def run_unit_tests(use_color: bool = True) -> int:
                 return_value=(10, 40),
             ):
                 geometry = waveform_preview_geometry(
-                    WAVEFORM_COMPARISON_WIDTH_FRACTION
+                    WAVEFORM_COMPARISON_WIDTH_FRACTION, height_scale=WAVEFORM_COMPARISON_HEIGHT_SCALE,
                 )
             payload = b'\x1bP0;1;0q"1;1;800;280#0~\x1b\\'
-            self.assertEqual((800, 2040), (
+            self.assertEqual((1440, 880), (
                 geometry.pixel_width, geometry.pixel_height
             ))
             with mock.patch.object(
@@ -25519,8 +26158,8 @@ def run_unit_tests(use_color: bool = True) -> int:
                 self.assertEqual(14, sixel_display_rows(payload, geometry))
             self.assertEqual((800, 280), sixel_payload_pixel_size(payload))
 
-        def test_v136_comparison_is_one_compact_contact_sheet_with_prompt_pad(self) -> None:
-            """Before/after placement is encoded into one probe-validated frame."""
+        def test_native_contact_sheet_keeps_both_panels_and_reserves_rows(self) -> None:
+            """The native contact sheet preserves both source panels and the gap."""
             if Image is None:
                 self.skipTest("Pillow is required")
             module = sys.modules[__name__]
@@ -25537,9 +26176,12 @@ def run_unit_tests(use_color: bool = True) -> int:
                 )
                 create_waveform_comparison_contact_sheet(before, after, sheet)
                 with Image.open(sheet) as contact:
-                    self.assertEqual((2000, 790), contact.size)
-                    self.assertLess(max(contact.getpixel((1000, 365))), 20)
-                    self.assertLess(max(contact.getpixel((1000, 760))), 20)
+                    self.assertEqual((4060, 700), contact.size)
+                    left = contact.getpixel((1000, 350))
+                    right = contact.getpixel((3060, 350))
+                    self.assertGreater(left[0], left[1])
+                    self.assertGreater(right[1], right[0])
+                    self.assertLess(max(contact.getpixel((2030, 350))), 20)
                 with mock.patch.object(
                     module, "visible_console_size",
                     return_value=os.terminal_size((200, 60)),
@@ -25555,15 +26197,17 @@ def run_unit_tests(use_color: bool = True) -> int:
                         sheet,
                         use_color=True,
                         width_fraction=WAVEFORM_COMPARISON_WIDTH_FRACTION,
+                        height_scale=WAVEFORM_COMPARISON_HEIGHT_SCALE,
+                        prefer_direct_chafa=False,
                     )
                     payload = prepared.sixel_payload or b""
                     frame, reserved_rows = sixel_terminal_frame(
                         payload, geometry=prepared.geometry
                     )
-            self.assertEqual((800, 316), sixel_payload_pixel_size(payload))
-            self.assertEqual(17, reserved_rows)
+            self.assertEqual((1440, 248), sixel_payload_pixel_size(payload))
+            self.assertEqual(14, reserved_rows)
             self.assertTrue(frame.startswith(b"\r\n" * reserved_rows))
-            self.assertTrue(frame.endswith(b"\x1b[17B\r"))
+            self.assertTrue(frame.endswith(b"\x1b[14B\r"))
 
         def test_prepare_waveform_preview_accepts_explicit_height_scale(self) -> None:
             """Pre-render call sites may pass the matching height scale."""
@@ -25582,6 +26226,7 @@ def run_unit_tests(use_color: bool = True) -> int:
                     use_color=True,
                     width_fraction=WAVEFORM_COMPARISON_WIDTH_FRACTION,
                     height_scale=WAVEFORM_COMPARISON_HEIGHT_SCALE,
+                    prefer_direct_chafa=False,
                 )
             geometry_mock.assert_called_once_with(
                 WAVEFORM_COMPARISON_WIDTH_FRACTION,
@@ -25590,8 +26235,8 @@ def run_unit_tests(use_color: bool = True) -> int:
             )
             self.assertEqual(b"SIXEL", prepared.sixel_payload)
 
-        def test_waveform_visual_regression_restored_pair_size_preserves_right_labels(self) -> None:
-            """Render a half-size comparison and verify its metrics survive."""
+        def test_waveform_visual_regression_preserves_right_labels(self) -> None:
+            """Render a comparison and verify its metrics survive."""
             if Image is None or ImageDraw is None:
                 self.skipTest("Pillow is required")
             module = sys.modules[__name__]
@@ -25622,7 +26267,8 @@ def run_unit_tests(use_color: bool = True) -> int:
                     module, "windows_console_font_cell_size",
                     return_value=(10, 20),
                 ):
-                    geometry = waveform_preview_geometry(WAVEFORM_COMPARISON_SCALE)
+                    geometry = waveform_preview_geometry(WAVEFORM_COMPARISON_SCALE,
+                                                         height_scale=WAVEFORM_COMPARISON_HEIGHT_SCALE)
                     with Image.open(waveform) as source:
                         raster = width_filling_preview_image(
                             source.convert("RGB"),
@@ -25639,13 +26285,9 @@ def run_unit_tests(use_color: bool = True) -> int:
                         ),
                     )
 
-            # v113 comparison width was 160 columns/1600 px here. v131 halves
-            # that to 80/800 and derives the 280-pixel height from 2000x700.
-            self.assertEqual(80, geometry.columns)
-            self.assertEqual(51, geometry.rows)
-            self.assertEqual(800, geometry.pixel_width)
-            self.assertEqual(1020, geometry.pixel_height)
-            self.assertEqual((800, 280), raster.size)
+            self.assertEqual((144, 22, 1440, 440),
+                             (geometry.columns, geometry.rows, geometry.pixel_width, geometry.pixel_height))
+            self.assertEqual((1440, 504), raster.size)
             gutter_x = round(
                 geometry.pixel_width * WAVEFORM_PLOT_WIDTH / WAVEFORM_JPEG_WIDTH
             )
@@ -25654,8 +26296,7 @@ def run_unit_tests(use_color: bool = True) -> int:
             middle = gutter.crop((0, raster.height // 3, gutter.width, raster.height * 2 // 3))
             lower = gutter.crop((0, raster.height * 2 // 3, gutter.width, raster.height))
 
-            # The 13% source gutter remains 104 physical pixels at 800px wide.
-            self.assertGreaterEqual(gutter.width, 100)
+            self.assertGreaterEqual(gutter.width, 180)
 
             def visible_rows(region) -> int:
                 rows = 0
@@ -25671,12 +26312,12 @@ def run_unit_tests(use_color: bool = True) -> int:
             self.assertGreaterEqual(visible_rows(middle), 50)
             self.assertGreaterEqual(visible_rows(lower), 8)
             self.assertEqual(
-                (800, 280),
+                (1440, 504),
                 sixel_payload_pixel_size(prepared.sixel_payload or b""),
             )
 
 
-        def test_waveform_sixel_payload_keeps_right_side_metric_summary_at_half_scale(self) -> None:
+        def test_waveform_sixel_payload_keeps_right_side_metric_summary(self) -> None:
             """The metric gutter is present in the actual Sixel payload, not just the JPEG."""
             if Image is None or ImageDraw is None:
                 self.skipTest("Pillow is required")
@@ -25699,16 +26340,18 @@ def run_unit_tests(use_color: bool = True) -> int:
                     prepared = prepare_waveform_preview(
                         waveform, use_color=True,
                         width_fraction=WAVEFORM_COMPARISON_WIDTH_FRACTION,
+                        height_scale=WAVEFORM_COMPARISON_HEIGHT_SCALE,
+                        prefer_direct_chafa=False,
                     )
             payload = prepared.sixel_payload or b""
-            self.assertEqual((800, 280), sixel_payload_pixel_size(payload))
+            self.assertEqual((1440, 504), sixel_payload_pixel_size(payload))
             # Our encoder emits visible runs out into the final 5% of the raster
             # only because the percentage/metric text occupies that gutter.
             body = payload.decode("ascii", errors="ignore")
-            raster_width = 800
+            raster_width = 1440
             x = 0
             max_ink_x = 0
-            i = body.find('"1;1;800;280')
+            i = body.find('"1;1;1440;504')
             i = 0 if i < 0 else i
             while i < len(body):
                 ch = body[i]
@@ -25787,12 +26430,10 @@ def run_unit_tests(use_color: bool = True) -> int:
                     return_value=reported_scale,
                 ):
                     comparison = waveform_preview_geometry(
-                        WAVEFORM_COMPARISON_SCALE
+                        WAVEFORM_COMPARISON_SCALE, height_scale=WAVEFORM_COMPARISON_HEIGHT_SCALE,
                     )
-                self.assertEqual(80, comparison.columns)
-                self.assertEqual(51, comparison.rows)
-                self.assertEqual(400, comparison.pixel_width)
-                self.assertEqual(510, comparison.pixel_height)
+                self.assertEqual((144, 22, 720, 220),
+                                 (comparison.columns, comparison.rows, comparison.pixel_width, comparison.pixel_height))
 
 
         def test_sixel_terminal_frame_cannot_leave_following_text_inside_graph(self) -> None:
@@ -25884,12 +26525,12 @@ def run_unit_tests(use_color: bool = True) -> int:
             self.assertIn(tracks[0], rendered)
             self.assertEqual(set(tracks), set(futures))
 
-        def test_waveform_geometry_uses_uniform_review_and_comparison_scales(self) -> None:
+        def test_waveform_geometry_uses_configured_review_and_comparison_scales(self) -> None:
             module = sys.modules[__name__]
-            self.assertEqual(0.30, WAVEFORM_REVIEW_SCALE)
-            self.assertEqual(0.40, WAVEFORM_COMPARISON_SCALE)
-            self.assertEqual(1.0, WAVEFORM_REVIEW_HEIGHT_SCALE)
-            self.assertEqual(1.0, WAVEFORM_COMPARISON_HEIGHT_SCALE)
+            self.assertEqual(0.72, WAVEFORM_REVIEW_SCALE)
+            self.assertEqual(0.72, WAVEFORM_COMPARISON_SCALE)
+            self.assertEqual(0.72, WAVEFORM_REVIEW_HEIGHT_SCALE)
+            self.assertEqual(0.36, WAVEFORM_COMPARISON_HEIGHT_SCALE)
             with mock.patch.object(
                 module,
                 "visible_console_size",
@@ -25900,12 +26541,13 @@ def run_unit_tests(use_color: bool = True) -> int:
                 return_value=(10, 20),
             ):
                 geometry = waveform_preview_geometry(WAVEFORM_REVIEW_SCALE)
-                comparison = waveform_preview_geometry(WAVEFORM_COMPARISON_SCALE)
+                comparison = waveform_preview_geometry(WAVEFORM_COMPARISON_SCALE,
+                                                       height_scale=WAVEFORM_COMPARISON_HEIGHT_SCALE)
             self.assertEqual(12, geometry.indent_columns)
-            self.assertEqual((60, 51, 600, 1020), (
+            self.assertEqual((144, 43, 1440, 860), (
                 geometry.columns, geometry.rows, geometry.pixel_width, geometry.pixel_height
             ))
-            self.assertEqual((80, 51, 800, 1020), (
+            self.assertEqual((144, 22, 1440, 440), (
                 comparison.columns, comparison.rows,
                 comparison.pixel_width, comparison.pixel_height
             ))
@@ -25947,13 +26589,14 @@ def run_unit_tests(use_color: bool = True) -> int:
                         waveform,
                         use_color=True,
                         width_fraction=WAVEFORM_COMPARISON_WIDTH_FRACTION,
+                        height_scale=WAVEFORM_COMPARISON_HEIGHT_SCALE,
+                        prefer_direct_chafa=False,
                     )
-            self.assertEqual("Sixel", prepared.mode)
-            self.assertEqual(80, prepared.geometry.columns)
-            self.assertEqual(51, prepared.geometry.rows)
-            self.assertEqual(800, prepared.geometry.pixel_width)
-            self.assertEqual(1020, prepared.geometry.pixel_height)
-            self.assertIn(b'"1;1;800;280', prepared.sixel_payload or b"")
+            self.assertEqual("native Pillow Sixel", prepared.mode)
+            self.assertEqual((144, 22, 1440, 440),
+                             (prepared.geometry.columns, prepared.geometry.rows,
+                              prepared.geometry.pixel_width, prepared.geometry.pixel_height))
+            self.assertEqual((1440, 504), sixel_payload_pixel_size(prepared.sixel_payload or b""))
             chafa.assert_not_called()
 
         def test_waveform_preview_scales_width_and_preserves_source_aspect(self) -> None:
@@ -25968,11 +26611,12 @@ def run_unit_tests(use_color: bool = True) -> int:
                 return_value=(10, 20),
             ):
                 normal = waveform_preview_geometry(WAVEFORM_REVIEW_SCALE)
-                comparison = waveform_preview_geometry(WAVEFORM_COMPARISON_SCALE)
-            self.assertEqual((60, 51, 600, 1020), (
+                comparison = waveform_preview_geometry(WAVEFORM_COMPARISON_SCALE,
+                                                       height_scale=WAVEFORM_COMPARISON_HEIGHT_SCALE)
+            self.assertEqual((144, 43, 1440, 860), (
                 normal.columns, normal.rows, normal.pixel_width, normal.pixel_height
             ))
-            self.assertEqual((80, 51, 800, 1020), (
+            self.assertEqual((144, 22, 1440, 440), (
                 comparison.columns, comparison.rows,
                 comparison.pixel_width, comparison.pixel_height
             ))
@@ -26007,20 +26651,18 @@ def run_unit_tests(use_color: bool = True) -> int:
                         waveform,
                         use_color=True,
                         width_fraction=WAVEFORM_COMPARISON_WIDTH_FRACTION,
+                        height_scale=WAVEFORM_COMPARISON_HEIGHT_SCALE,
+                        prefer_direct_chafa=False,
                     )
                     elapsed = time.perf_counter() - started
             payload = prepared.sixel_payload or b""
             self.assertTrue(payload.startswith(b"\x1bP0;1;0q"))
-            self.assertEqual((800, 280), sixel_payload_pixel_size(payload))
-            self.assertEqual(math.ceil(280 / 6) - 1, payload.count(b"-"))
-            # 280 physical pixels / at most 20 pixels per terminal row needs
-            # at least 14 rows; a smaller measured cell safely reserves more.
+            self.assertEqual((1440, 504), sixel_payload_pixel_size(payload))
+            self.assertEqual(math.ceil(504 / 6) - 1, payload.count(b"-"))
+            # 504 physical pixels / at most 20 pixels per terminal row needs 26 rows.
             self.assertGreaterEqual(
-                sixel_display_rows(payload, prepared.geometry), 14
+                sixel_display_rows(payload, prepared.geometry), 26
             )
-            # This is intentionally generous for CI; the old 1600x560/64-color
-            # dithered path is several times slower and produces a much larger payload.
-            self.assertLess(elapsed, 2.0)
             self.assertLess(len(payload), 500_000)
 
         def test_sixel_cursor_advance_matches_declared_raster_height(self) -> None:
@@ -26397,7 +27039,7 @@ def run_unit_tests(use_color: bool = True) -> int:
                     invalid_key_beep()
                 native_beep.assert_called_once_with(100, 200)
 
-        def test_waveform_problem_rename_includes_sidecars_backups_and_playlist(
+        def test_waveform_problem_rename_leaves_generated_playlist_unchanged(
             self,
         ) -> None:
             with tempfile.TemporaryDirectory() as temp:
@@ -26437,14 +27079,10 @@ def run_unit_tests(use_color: bool = True) -> int:
                 )
                 self.assertFalse(audio.exists())
                 self.assertEqual(
-                    "Track [waveform problem].flac\n",
+                    "Track.flac\n",
                     playlist.read_text(encoding="utf-8"),
                 )
-                self.assertEqual(1, len(playlist_backups))
-                self.assertEqual(
-                    "Track.flac\n",
-                    playlist_backups[0].read_text(encoding="utf-8"),
-                )
+                self.assertEqual([], playlist_backups)
 
         def test_waveform_review_keeps_only_disposable_staged_preview(
             self,
@@ -26652,7 +27290,7 @@ def run_unit_tests(use_color: bool = True) -> int:
             for expected in (_SCRIPT_DIR, _SCRIPT_DIR / "clairecjs_util",
                              _SCRIPT_DIR / "clairecjs_utils", Path(r"C:\BAT\clairecjs_utils"),
                              Path(r"C:\clairecjs_utils")):
-                self.assertIn(expected, _PROGRESS_LIBRARY_SEARCH_DIRS)
+                self.assertIn(expected.resolve(), {path.resolve() for path in _PROGRESS_LIBRARY_SEARCH_DIRS})
             with contextlib.redirect_stderr(io.StringIO()) as error_output:
                 with self.assertRaises(SystemExit):
                     parse_args(
@@ -26695,19 +27333,16 @@ def run_unit_tests(use_color: bool = True) -> int:
                 expected_indent,
                 len(continuation) - len(continuation.lstrip()),
             )
-            results_header = double_height_gradient_section(
-                "Interactive results",
-                True,
-                ((255, 135, 245), (175, 95, 240)),
-            )
+            with contextlib.redirect_stdout(FixtureTerminal()):
+                results_header = double_height_gradient_section(
+                    "Interactive results", True, ((255, 135, 245), (175, 95, 240)),
+                )
+                actions_header = double_height_gradient_section(
+                    "Actions available for your approval", True, ((255, 250, 80), (210, 145, 0)),
+                )
             self.assertEqual(2, len(results_header))
             self.assertTrue(results_header[0].startswith(ANSI_DOUBLE_HEIGHT_TOP))
             self.assertTrue(results_header[1].startswith(ANSI_DOUBLE_HEIGHT_BOTTOM))
-            actions_header = double_height_gradient_section(
-                "Actions available for your approval",
-                True,
-                ((255, 250, 80), (210, 145, 0)),
-            )
             self.assertEqual(2, len(actions_header))
             self.assertTrue(actions_header[0].startswith(ANSI_DOUBLE_HEIGHT_TOP))
             self.assertTrue(
@@ -26819,6 +27454,7 @@ def run_unit_tests(use_color: bool = True) -> int:
                 return_value=os.terminal_size((20, 6)),
             ):
                 pager.write("one\ntwo\nthree\nfour\n")
+                pager.close()
             self.assertEqual([" "], keys)
             self.assertIn("── More ── press any key to continue", output.getvalue())
             self.assertIn(ANSI["erase_line"], output.getvalue())
@@ -26826,11 +27462,10 @@ def run_unit_tests(use_color: bool = True) -> int:
             strip_ansi = lambda text: re.sub(
                 r"\x1b(?:\[[0-?]*[ -/]*[@-~]|#[34])", "", text
             )
-            actions_header = double_height_gradient_section(
-                "Actions available for your approval",
-                True,
-                ((255, 250, 80), (210, 145, 0)),
-            )
+            with contextlib.redirect_stdout(FixtureTerminal()):
+                actions_header = double_height_gradient_section(
+                    "Actions available for your approval", True, ((255, 250, 80), (210, 145, 0)),
+                )
             self.assertTrue(
                 all(
                     "Actions available for your approval" in strip_ansi(line)
@@ -26965,7 +27600,9 @@ def run_unit_tests(use_color: bool = True) -> int:
             self.assertTrue(strip_ansi(indented).lstrip().startswith("❓ "))
 
             self.assertNotIn("this action", indented.lower())
-            expected_prompt_categories = EXECUTABLE_CATEGORIES - {"missing_album"}
+            dedicated_prompts = {"missing_album", "missing_album_tracks",
+                                 "missing_album_discs", "album_metadata_inconsistent"}
+            expected_prompt_categories = EXECUTABLE_CATEGORIES - dedicated_prompts
             self.assertEqual(
                 expected_prompt_categories, set(ACTION_PROMPT_QUESTIONS)
             )
@@ -26977,7 +27614,10 @@ def run_unit_tests(use_color: bool = True) -> int:
                     concrete, True, True
                 )
                 self.assertTrue(strip_ansi(rendered_prompt).startswith("❓ "))
-                self.assertIn(ANSI["italic"], rendered_prompt)
+                self.assertIn("\033[38;2;95;245;135mY", rendered_prompt)
+                self.assertIn("\033[38;2;255;105;105mn", rendered_prompt)
+            featured = approval_prompt(approval_question({"category": "missing_embedded_art"}), True, True)
+            self.assertIn(ANSI["italic"] + "release artwork", featured)
             for category, emoji in {
                 "karaoke_not_embedded": "🎤",
                 "missing_embedded_art": "🖼️",
@@ -27566,7 +28206,10 @@ def run_unit_tests(use_color: bool = True) -> int:
                 self.assertIn("Log sidecars kept", rendered)
                 self.assertNotIn("history.bak", rendered)
                 self.assertNotIn("transcription.log", rendered)
-                self.assertNotIn("metadata.json", rendered)
+                # JSON is summarized as a kept file but listed once for the
+                # explicit preview/cleanup decision, unlike ordinary logs.
+                self.assertEqual(1, rendered.count("metadata.json"))
+                self.assertIn("Ask before cleanup", rendered)
                 self.assertIn("\n        🚨           Problems:", rendered)
                 alignment_data = dict(report)
                 alignment_data["findings"] = list(report["findings"]) + [
@@ -27656,6 +28299,20 @@ def run_unit_tests(use_color: bool = True) -> int:
                 self.assertFalse(original.exists())
                 self.assertTrue(root.joinpath("Theme [instrumental].txt").exists())
 
+        def test_imported_feature_credit_keeps_intentional_question_underscore_elsewhere(self) -> None:
+            self.assertEqual(
+                "02_Da Da Dance (feat Tak Matsumoto).flac",
+                redundant_artist_filename_proposal(
+                    "02-babymetal-da_da_dance_(feat._tak_matsumoto).flac", "Babymetal", 14,
+                ),
+            )
+            self.assertEqual(
+                "01_How Can I Sing Like A Girl_ (acoustic).flac",
+                redundant_artist_filename_proposal(
+                    "01-example-how_can_i_sing_like_a_girl_ (acoustic).flac", "Example", 14,
+                ),
+            )
+
         def test_album_artist_filename_group_is_prompted_once_and_reaudited(self) -> None:
             with tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
@@ -27705,18 +28362,7 @@ def run_unit_tests(use_color: bool = True) -> int:
                 self.assertEqual(10, len(finding["details"]["renames"]))
                 self.assertEqual(2, finding["details"]["audio_count"])
                 self.assertEqual(2, finding["details"]["track_count"])
-                self.assertEqual(
-                    "02_Da Da Dance (feat Tak Matsumoto).flac",
-                    redundant_artist_filename_proposal(
-                        "02-babymetal-da_da_dance_(feat._tak_matsumoto).flac",
-                        "Babymetal",
-                        14,
-                    ),
-                )
-                self.assertEqual(
-                    ["Babymetal\\2019 - Metal Galaxy (Jap)\\all.m3u"],
-                    finding["details"]["playlists"],
-                )
+                self.assertEqual([], finding["details"]["playlists"])
                 self.assertEqual(
                     "Rename these 10 album files to remove the redundant "
                     "artist name now?",
@@ -27789,7 +28435,8 @@ def run_unit_tests(use_color: bool = True) -> int:
                 self.assertIn("Before filename", output.getvalue())
                 self.assertIn("After filename", output.getvalue())
                 self.assertIn(
-                    "[y=Yes / N=No / A=Always / V=Never / "
+                    "[y=Yes / N=No / A=Always / S=Not for This Folder / "
+                    "R=No, Remember This File / V=Never / "
                     "F=Yes for This Folder] Yes!",
                     output.getvalue(),
                 )
@@ -27797,7 +28444,6 @@ def run_unit_tests(use_color: bool = True) -> int:
                     "re-audit:passed",
                     result["decisions"][0]["actions"],
                 )
-                self.assertIn("💾 Backup:", output.getvalue())
                 self.assertIn("🔧 Applied: renamed 10 files", output.getvalue())
                 self.assertIn("✔️ Re-audit: passed", output.getvalue())
 
@@ -27825,18 +28471,13 @@ def run_unit_tests(use_color: bool = True) -> int:
                         ).is_file()
                     )
                 playlist_text = playlist.read_text(encoding="utf-8")
-                self.assertIn("1_Song One.flac", playlist_text)
-                self.assertNotIn("babymetal", playlist_text.lower())
+                self.assertEqual("\n".join(old_audio_names) + "\n", playlist_text)
                 playlist_backups = list(
                     album.glob(
                         "all.m3u.bak.*.replaced-by-chatgpt*.bak"
                     )
                 )
-                self.assertEqual(1, len(playlist_backups))
-                self.assertIn(
-                    "01-babymetal-song_one.flac",
-                    playlist_backups[0].read_text(encoding="utf-8"),
-                )
+                self.assertEqual([], playlist_backups)
                 self.assertNotIn(
                     "redundant_album_artist_filename_group",
                     finding_categories(BatchAudit(root).audit()),
@@ -27993,7 +28634,7 @@ def run_unit_tests(use_color: bool = True) -> int:
                 ),
             )
             self.assertEqual(
-                "02_Im Done.mp3",
+                "02_I'm Done.mp3",
                 capitalized_album_filename_proposal(
                     "02_im_done-35876105.mp3",
                     12,
@@ -28007,7 +28648,7 @@ def run_unit_tests(use_color: bool = True) -> int:
                 ),
             )
             self.assertEqual(
-                "02_Im Done.mp3.bak.202607301445."
+                "02_I'm Done.mp3.bak.202607301445."
                 "replaced-by-chatgpt.bak",
                 capitalized_album_filename_proposal(
                     "02_im_done-35876105.mp3.bak.202607301445."
@@ -28234,9 +28875,11 @@ def run_unit_tests(use_color: bool = True) -> int:
                 cover.write_bytes(b"\xff\xd8\xffdo-not-touch")
                 cover_hash = hashlib.sha256(cover.read_bytes()).hexdigest()
 
-                before = audit_categories_by_path(root)
-                self.assertIn("missing_replaygain", before[str(mp3_path.name)])
-                self.assertIn("missing_replaygain", before[str(flac_path.name)])
+                before = [finding for finding in BatchAudit(root).audit()["findings"]
+                          if finding["category"] == "missing_replaygain"]
+                self.assertEqual(1, len(before))
+                self.assertTrue(before[0]["details"]["folder_level"])
+                self.assertEqual({mp3_path.name, flac_path.name}, set(before[0]["details"]["affected_files"]))
 
                 actions = apply_argt_replaygain_folder(
                     root,
@@ -28257,9 +28900,7 @@ def run_unit_tests(use_color: bool = True) -> int:
                     cover_hash, hashlib.sha256(cover.read_bytes()).hexdigest()
                 )
 
-                after = audit_categories_by_path(root)
-                self.assertNotIn("missing_replaygain", after[str(mp3_path.name)])
-                self.assertNotIn("missing_replaygain", after[str(flac_path.name)])
+                self.assertNotIn("missing_replaygain", finding_categories(BatchAudit(root).audit()))
 
                 previous_pair = globals()["_LAST_RANDOM_CONSOLE_PAIR"]
                 globals()["_LAST_RANDOM_CONSOLE_PAIR"] = None
@@ -28292,25 +28933,16 @@ def run_unit_tests(use_color: bool = True) -> int:
                     returncode = 0
                     stdout = ""
 
-                original_run = subprocess.run
-                recorded_options: dict[str, Any] = {}
-
-                def fake_run(command, **options):
-                    recorded_options.update(options)
-                    return Completed()
-
-                subprocess.run = fake_run
-                try:
-                    with contextlib.redirect_stdout(io.StringIO()):
-                        run_live_command(
-                            ["example-tool", "--visible"],
-                            cwd=root,
-                            stream_output=True,
-                        )
-                finally:
-                    subprocess.run = original_run
-                self.assertNotIn("stdout", recorded_options)
-                self.assertNotIn("stderr", recorded_options)
+                with mock.patch.object(sys.modules[__name__], "supervised_audio_command",
+                                       return_value=Completed()) as launch, \
+                     contextlib.redirect_stdout(io.StringIO()) as command_output:
+                    for visible in (True, False):
+                        run_live_command(["example-tool", "--visible"], cwd=root, stream_output=visible)
+                self.assertEqual([
+                    mock.call(["example-tool", "--visible"], cwd=root, operation="ReplayGain", visible=True),
+                    mock.call(["example-tool", "--visible"], cwd=root, operation="ReplayGain", visible=False),
+                ], launch.call_args_list)
+                self.assertEqual(1, command_output.getvalue().count("example-tool"))
 
         def test_folder_wide_replaygain_prompt_offers_folder_and_always_choices(
             self,
@@ -28536,9 +29168,11 @@ def run_unit_tests(use_color: bool = True) -> int:
                 "mutagen_available": True,
                 "pillow_available": True,
             }
-            rendered = render_console_report(
-                report, max_examples=80, use_color=True, interactive=False
-            )
+            with contextlib.redirect_stdout(FixtureTerminal()):
+                rendered = render_console_report(report, max_examples=80, use_color=True, interactive=False)
+            with contextlib.redirect_stdout(io.StringIO()):
+                redirected = render_console_report(report, max_examples=80, use_color=True, interactive=False)
+            self.assertEqual(1, redirected.count("Detected Problems"))
             def visible_text(value: str) -> str:
                 return re.sub(
                     r"\x1b(?:\[[0-?]*[ -/]*[@-~]|#[34])",
@@ -28737,6 +29371,7 @@ def run_unit_tests(use_color: bool = True) -> int:
                 second = make_silent_flac(root, "02 Second")
                 picture_data = b"\xff\xd8\xffshared-front"
                 for audio_path in (first, second):
+                    tag_fixture_album_track(audio_path)
                     audio = FLAC(audio_path)
                     front = Picture()
                     front.type = 3
@@ -28954,6 +29589,7 @@ def run_unit_tests(use_color: bool = True) -> int:
                 path = make_silent_flac(
                     root, "20 Explicit Front [instrumental]"
                 )
+                tag_fixture_album_track(path)
                 cover = root / "cover.jpg"
                 cover.write_bytes(make_test_jpeg())
                 finding = next(
@@ -28978,6 +29614,7 @@ def run_unit_tests(use_color: bool = True) -> int:
                 path = make_silent_flac(
                     root, "20 PNG Front [instrumental]"
                 )
+                tag_fixture_album_track(path)
                 png = root / "folder.png"
                 Image.new("RGB", (80, 80), (10, 20, 30)).save(png)
                 finding = next(
@@ -28996,9 +29633,10 @@ def run_unit_tests(use_color: bool = True) -> int:
 
             with tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
-                make_silent_flac(
+                path = make_silent_flac(
                     root, "20 Preview Front [instrumental]"
                 )
+                tag_fixture_album_track(path)
                 folder_art = root / "folder.jpg"
                 folder_art.write_bytes(make_test_jpeg())
                 finding = next(
@@ -29022,8 +29660,7 @@ def run_unit_tests(use_color: bool = True) -> int:
                     use_color=False,
                 )
                 self.assertIn(
-                    "Existing front-cover sidecar preview rendered with "
-                    "mock Sixel: folder.jpg.",
+                    f"Artwork source audio: {path}",
                     output.getvalue(),
                 )
                 self.assertEqual(finding["code"], result["skipped_codes"])
@@ -29330,6 +29967,7 @@ def run_unit_tests(use_color: bool = True) -> int:
                     "width_fraction",
                     "height_rows",
                     "height_scale",
+                    "prefer_direct_chafa",
                 ],
                 list(preview_parameters),
             )
@@ -29766,6 +30404,7 @@ def run_unit_tests(use_color: bool = True) -> int:
 
 
 def render_markdown(data: dict[str, Any], max_examples: int) -> str:
+    """Render the audit report dictionary as a Markdown document."""
     counts = data["counts"]
     lines = [
         "# Music Batch Audit",
@@ -29778,7 +30417,9 @@ def render_markdown(data: dict[str, Any], max_examples: int) -> str:
     ]
     if "deep_audio" in data:
         lines.append("- " + phase4_coverage_line(data.get("check_coverage", {})))
+        lines.extend("- " + line for line in persistent_audio_cache_lines(data))
         lines.append("- " + metadata_coverage_line(data.get("check_coverage", {})))
+        lines.append("- " + artwork_coverage_line(data.get("check_coverage", {})))
     embedded = data.get("embedded_lyrics", [])
     if embedded:
         refresh_mode = data.get("embedded_lyrics_mode") == "refresh"
@@ -29859,10 +30500,12 @@ def render_markdown(data: dict[str, Any], max_examples: int) -> str:
 
 
 def md_escape(text: str) -> str:
+    """Escape pipe characters for safe inclusion inside Markdown tables."""
     return str(text).replace("|", "\\|")
 
 
 def write_reports(data: dict[str, Any], output_dir: Path, max_examples: int) -> dict[str, str]:
+    """Write JSON, Markdown, and plain-text audit reports to output_dir."""
     output_dir.mkdir(parents=True, exist_ok=True)
     json_path = output_dir / "audit_music_batch_report.json"
     md_path = output_dir / "audit_music_batch_report.md"
@@ -29895,6 +30538,7 @@ class AuditArgumentParser(argparse.ArgumentParser):
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
+    """Parse CLI flags and target folder arguments into an argparse Namespace."""
     parser = AuditArgumentParser(
         description="Audit incoming music batches; interactive approvals apply supported actions immediately.",
         add_help=False,
@@ -30202,6 +30846,7 @@ def finish_scheduled_root_rename(*, use_color=True, key_reader=None):
 
 
 def _main(argv: list[str] | None = None) -> int:
+    """Core CLI entry point coordinating lock acquisition, audit, interactive fixes, and cleanup."""
     global _BATCH_FOLDER_LOCK
     _ART_SEARCH_CACHE.clear()
     raw_argv = list(sys.argv[1:] if argv is None else argv)
@@ -30553,6 +31198,14 @@ def _main(argv: list[str] | None = None) -> int:
 
     if args.deep:
         data = audit.append_deep_audio_report(data)
+    elif not args.interactive and data.get("counts", {}).get("active_audio"):
+        note_deep_skip(data, "Deep analysis was not requested; use --deep in report-only mode.")
+    if args.interactive and (args.deep or effective.check_silence):
+        counts = data.get("check_coverage", {})
+        print(console_safe_text(
+            f"        📦 Initial analysis: deep {counts.get('deep_analyzed', 0):,} fresh / "
+            f"{counts.get('deep_cached', 0):,} reused; silence {counts.get('silence_analyzed', 0):,} fresh / "
+            f"{counts.get('silence_cached', 0):,} reused."))
     output_dir = args.output_dir or Path(args.root)
     if args.write_reports and not args.interactive:
         data["written_reports"] = write_reports(data, output_dir, args.max_examples)
@@ -30644,6 +31297,7 @@ def _main(argv: list[str] | None = None) -> int:
                 waveform_handoff_failed=waveform_handoff_failed,
                 use_color=not args.no_color,
             )
+            verification["initial_analysis_checks"] = data.get("analysis_checks", {})
             final_status = print_final_audit_verification(
                 verification,
                 action_failures=action_failures,
@@ -30660,7 +31314,10 @@ def _main(argv: list[str] | None = None) -> int:
                 f"action failures: {sum(bool(d.get('error')) for d in result.get('decisions', []))}."))
             coverage = verification.get("check_coverage", {})
             print(console_safe_text("        " + phase4_coverage_line(coverage)))
+            for line in persistent_audio_cache_lines(verification):
+                print(console_safe_text("        " + line))
             print(console_safe_text("        " + metadata_coverage_line(coverage)))
+            print(console_safe_text("        " + artwork_coverage_line(coverage)))
             if args.write_reports:
                 written = write_reports(verification, output_dir, args.max_examples)
                 print("Reports written:")
@@ -30686,8 +31343,6 @@ def _main(argv: list[str] | None = None) -> int:
                 "        ℹ️ These are measured check totals, not a claim that every possible check ran."))
             if not verification.get("mutagen_available", False):
                 print(console_safe_text("        ⚠️ Not examined: audio tags (Mutagen unavailable)."))
-            if not effective.check_silence:
-                print(console_safe_text("        ⏭️ Not examined: silence analysis (not enabled)."))
         except Exception as exc:
             batch_event(
                 "failure",

@@ -9,6 +9,7 @@ import shutil
 
 
 def digest(path: Path) -> str:
+    """Compute the SHA-256 hex digest of path."""
     result = hashlib.sha256()
     with path.open('rb') as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b''):
@@ -17,6 +18,7 @@ def digest(path: Path) -> str:
 
 
 def unique_path(path: Path) -> Path:
+    """Return a collision-safe path by appending (1), (2), etc. before the suffix."""
     candidate = path
     number = 1
     while candidate.exists():
@@ -26,6 +28,7 @@ def unique_path(path: Path) -> Path:
 
 
 def existing_roots(connection, defaults):
+    """Collect candidate accounts repository root directories from defaults and DB."""
     roots = list(defaults)
     roots.extend(Path(row[0]) for row in connection.execute(
         "SELECT DISTINCT destination FROM run_history WHERE destination IS NOT NULL "

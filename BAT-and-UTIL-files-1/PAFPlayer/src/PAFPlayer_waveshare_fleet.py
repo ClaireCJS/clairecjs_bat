@@ -295,6 +295,34 @@ def ensure_server(root):
         return f'http://127.0.0.1:{fleet.http_port}/screens'
 
 
+def request_update(root, ip):
+    """Accept a request from one display and ask the local fleet service to update it."""
+    address = ipaddress.IPv4Address(ip)
+    if not address.is_private or address.is_loopback or address.is_multicast or address.is_unspecified:
+        raise ValueError('The requesting display must have a private LAN address')
+    location = ensure_server(root)
+    port = urlsplit(location).port
+    base = f'http://127.0.0.1:{port}'
+    with urllib.request.urlopen(base + '/api/fleet', timeout=2) as response:
+        state = json.loads(response.read(16384))
+    token = state.get('token')
+    if not isinstance(token, str) or not token:
+        raise ValueError('The Waveshare fleet service did not provide its control token')
+    headers = {'Content-Type': 'application/json', 'X-PAF-Fleet-Token': token}
+    known = {str(row.get('ip')) for row in state.get('screens', [])}
+    def post(path, payload):
+        request = urllib.request.Request(base + path, json.dumps(payload).encode('utf-8'),
+                                         headers=headers, method='POST')
+        with urllib.request.urlopen(request, timeout=5) as response:
+            return json.loads(response.read(4096))
+    if str(address) not in known:
+        post('/api/fleet/add', {'ip': str(address)})
+    result = post('/api/fleet/action', {'ip': str(address), 'operation': 'update',
+                                        'target_version': state.get('release')})
+    if not result.get('accepted'):
+        raise ValueError('The display did not accept the firmware update request')
+    return {'accepted': True, 'ip': str(address), 'target_version': result.get('target_version')}
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--image', type=Path, required=True)

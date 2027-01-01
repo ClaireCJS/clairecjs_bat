@@ -1,5 +1,13 @@
 # AcidWarp 2030 changelog
 
+## 1.18.3
+
+Shift+P joins Backspace for previous frozen patterns in the HDR comparison. S is visible on the opening prompt and panel labels, and entering side-by-side view restores all three nits targets. [Release notes](../releases/AcidWarp2030_v1.18.3_notes.md).
+
+## 1.18.2
+
+C and Shift+C cycle frozen palettes forward and backward in the HDR comparison. All visible sections share the palette, and labels identify both pattern and palette. [Release notes](../releases/AcidWarp2030_v1.18.2_notes.md).
+
 ## 1.18.1
 
 Backspace returns to the previous visited frozen pattern in the HDR nits comparison, synchronized across all visible sections. The comparison key summary and help describe the new control. [Release notes](../releases/AcidWarp2030_v1.18.1_notes.md).

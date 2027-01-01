@@ -1,5 +1,10 @@
 # PAFPlayer documentation
 
+Type `#restart` and press Enter to close PAFPlayer cleanly and reopen the
+current `PAFPlayer.py` with the saved playback session. When typing a hash
+command, the gray suffix previews a match. Press Tab to cycle through matches
+and Enter to run the displayed command.
+
 Current release: **V839** with the signed Windows Lock Screen companion **V532**.
 [Release notes](../releases/PAFPlayer_v839_multi_monitor_wallpaper.md).
 

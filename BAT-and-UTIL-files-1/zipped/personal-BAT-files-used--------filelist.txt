@@ -92,7 +92,7 @@
 2026-09-28  23:35      1,004,946   78%  audit_music_batch.py
 2024-11-19  03:23          5,089   78%  auto-clean.bat
 2025-01-05  13:11         13,972   74%  auto-process.bat
-2026-11-18  12:13          7,024   72%  autoexec-common.btm
+2026-12-31  11:01          7,091   72%  autoexec-common.btm
 2026-10-25  15:18         45,128   77%  autoexec.ahk
 2024-11-19  03:23            917   52%  AutoHotKey-autoexec.bat
 2026-10-25  15:21          3,103   64%  AutoHotKey.bat
@@ -167,11 +167,11 @@
 2023-05-05  02:06          1,814   50%  chatgpt-query.py
 2025-01-13  13:09            124   19%  check-a-playlist-for-missing-subtitle-files.bat
 2025-01-13  13:09             47   -4%  check-for-applications-and-programs-that-can-be-upgraded.bat
-2025-12-20  16:25          3,901   77%  check-for-future-dated-files.bat
+2026-12-21  14:09          4,043   76%  check-for-future-dated-files.bat
 2025-01-13  13:09            229   24%  check-for-invalid-audio-files.bat
 2015-02-27  06:34            164   32%  check-for-long-filenames.bat
-2026-12-05  23:11         28,085   76%  check-for-missing-karaoke.bat
-2026-12-10  06:29         52,138   80%  check-for-missing-lyrics.bat
+2026-12-17  20:10         28,130   76%  check-for-missing-karaoke.bat
+2026-12-27  16:48         52,744   79%  check-for-missing-lyrics.bat
 2025-01-13  13:08            736   63%  check-if-asking-for-usage.bat
 2026-01-25  01:38            220   30%  check-playlist-for-missing-karaoke.bat
 2025-01-13  12:49            208   29%  check-playlist-for-missing-lyrics.bat
@@ -183,7 +183,7 @@
 2025-01-13  13:07            483   51%  checktemp.bat
 2025-01-13  13:07            518   50%  checkusername.bat
 2024-11-23  10:57          8,425   70%  check_a_filelist_for_files_missing_a_sidecar_files_of_the_provided_extensions.py
-2026-04-04  20:04         15,188   73%  check_a_filelist_for_files_missing_sidecar_files_of_the_provided_extensions.py
+2026-12-26  12:41         15,049   73%  check_a_filelist_for_files_missing_sidecar_files_of_the_provided_extensions.py
 2026-12-10  06:29         10,086   83%  check_playlist_for_files_without_txt_or_transcription.py
 2026-12-10  06:29          9,760   83%  check_playlist_for_files_with_txt_but_without_transcription.py
 2024-11-19  08:48             62   -1%  chown.bat
@@ -249,10 +249,10 @@
 2025-11-26  15:04             16  -12%  copy-dir.bat
 2026-01-14  19:30            277   32%  copy-matrixmixer-config-from-backup.bat
 2026-01-14  19:31            365   42%  copy-matrixmixer-config-to-backup.bat
-2025-11-05  16:43         47,567   74%  copy-move-post.py
+2026-12-17  20:12         47,986   74%  copy-move-post.py
 2024-11-19  08:37             37   -5%  copy.bat
 2025-11-26  15:04             16  -12%  copydir.bat
-2026-12-11  06:10          1,565   57%  count-eligible-audio-sidecars.py
+2026-12-31  18:09          6,345   68%  count-eligible-audio-sidecars.py
 2024-11-19  08:35            242   31%  counts-helper.bat
 2025-01-04  18:39             46   -4%  counts.bat
 2024-05-23  16:11         63,243   71%  cover_downloader.py
@@ -271,7 +271,7 @@
 2026-04-22  09:48          2,935   61%  create-missing-karaoke-files.bat
 2025-06-08  17:27          1,310   58%  create-srt-file-for-currently-playing-song.bat
 2025-01-13  12:49            220   38%  create-srt-for-soundclip.bat
-2026-12-17  17:44        279,940   79%  create-srt-from-file.bat
+2026-12-27  16:41        289,134   79%  create-srt-from-file.bat
 2025-07-29  10:48          1,265   51%  create-srt-from-playlist.bat
 2025-01-13  12:48          1,276   53%  create-SRT-without-lyrics-or-voice-detection-for-an-entire-folder-tree.bat
 2026-05-02  11:50            386   47%  create-srt.bat
@@ -407,9 +407,9 @@
 2024-11-19  08:47          1,248   54%  do-in-each-folder.bat
 2024-12-11  15:00             33   -6%  documentation-markdown.bat
 2024-11-20  14:11             46   -4%  download-4WT-plugin.bat
-2026-08-03  20:48         22,782   70%  download-youtube-album.bat
-2024-11-19  08:47            137   24%  download-youtube-music.bat
-2024-11-19  08:47             53   -3%  download-youtube-video-with-chapters-as-an-mp3-album.bat
+2026-12-21  17:54         23,613   70%  download-youtube-album.bat
+2026-12-21  17:54            147   25%  download-youtube-music.bat
+2026-12-21  17:57             65    2%  download-youtube-video-with-chapters-as-an-mp3-album.bat
 2025-01-13  12:48             55   -1%  downloaded-lyrics-postprocesser.bat
 2025-01-13  12:48             55   -1%  downloaded-lyrics-postprocessor.bat
 2024-12-08  19:15          2,092   58%  drastically-shorten-and-standardize-filenames.bat
@@ -457,7 +457,7 @@
 2025-03-29  06:16            393   39%  env.bat
 2019-10-01  11:25            172   20%  env.pl
 2026-08-03  20:27        208,418   87%  environm-common-vars.env
-2026-11-28  23:12        263,223   84%  environm.btm
+2027-01-01  18:07        263,371   84%  environm.btm
 2025-02-21  18:44             33   -6%  erase-scrollback.bat
 2025-01-13  12:54             73    2%  error.bat
 2026-04-16  17:26         13,564   75%  errorlevel.bat
@@ -516,7 +516,7 @@
 2026-01-10  21:08            715   55%  free-quest-space.bat
 2024-11-19  08:47            717   52%  free-space-monitor.bat
 2024-11-19  08:47             52   -3%  free-space.bat
-2026-11-28  13:58          5,539   69%  free-up-harddrive-space.bat
+2026-12-29  06:30          5,559   69%  free-up-harddrive-space.bat
 2024-11-19  08:47             51   -3%  freemon.bat
 2026-11-21  05:30         12,198   76%  frpost-helper.pl
 2024-11-19  08:47            138   13%  frpost.bat
@@ -552,7 +552,7 @@
 2025-01-14  22:33            559   51%  get-lyrics-for-all-songs-in-this-folder.bat
 2024-11-11  16:33            418   42%  get-lyrics-for-currently-playing-song.bat
 2025-01-13  12:45             49    0%  get-lyrics-for-file.bat
-2026-12-09  23:11        518,195   83%  get-lyrics-for-file.btm
+2026-12-21  14:09        519,631   83%  get-lyrics-for-file.btm
 2025-03-01  22:15          1,068   53%  get-lyrics-for-playlist.bat
 2024-11-11  16:34             65   -3%  get-lyrics-for-song.bat
 2025-01-13  12:48             61   -1%  get-lyrics-from-song.bat
@@ -666,7 +666,7 @@
 2026-03-16  17:51          1,087   56%  insert-before-each-line.py
 2025-10-24  21:02          1,972   62%  insert-foldername-into-end-of-filenames.bat
 2026-01-24  15:37          2,326   61%  install-autoexec-launcher-to-startup.bat
-2026-03-17  12:08         14,751   75%  install-common-programs-with-winget-helper.cmd
+2026-12-29  05:41         14,788   74%  install-common-programs-with-winget-helper.cmd
 2024-11-19  08:51            399   37%  install-common-programs-with-winget.bat
 2023-04-28  23:19        527,427   80%  install-common-programs-with-winget.lst
 2025-06-05  20:09             27   -7%  install-discord-python-libraries.bat
@@ -721,7 +721,7 @@
 2026-07-31  03:41         80,959   77%  lrc2srt.py
 2026-04-21  15:10          7,710   69%  lrc2txt.bat
 2026-04-21  15:26         34,205   77%  lrc2txt.py
-2026-09-27  20:06          2,145   61%  lrcget.bat
+2026-12-18  00:16          2,142   61%  lrcget.bat
 2026-12-17  18:20         25,390   70%  lyric-postprocessor.pl
 2026-08-10  20:36            749   44%  LyricsProcessing.pm
 2024-11-19  08:56            448   37%  make-attrib_lst.bat
@@ -807,7 +807,7 @@
 2026-07-21  15:18          2,718   69%  opera.bat
 2024-11-19  22:35             45   -4%  package-tracking.bat
 2026-11-21  15:26          1,322   63%  PAF-tray.bat
-2026-11-28  13:44             28   -7%  PAF.bat
+2026-12-19  17:48             63    2%  PAF.bat
 2026-11-16  13:53          1,095   53%  PAFPlayer.bat
 2024-03-28  03:16             23   -8%  paus.btm
 2025-10-27  03:51          5,933   66%  pause-alias.bat
@@ -821,7 +821,7 @@
 2024-11-19  22:35             40   -5%  pendmoves.bat
 2024-11-19  22:35             42   -4%  pf.bat
 2024-11-19  21:25          2,116   44%  PhraseExpress-Claire.csv
-2026-12-16  19:07      1,183,744    0%  PhraseExpress-phrases.pexdb
+2026-12-31  21:01      1,183,744    0%  PhraseExpress-phrases.pexdb
 2023-04-28  15:03            627   51%  pickle_view.py
 2025-03-26  17:02          2,254   56%  play-m3u-with-VLC.bat
 2024-11-19  22:35             54   -3%  play-m3u-with-winamp.bat
@@ -889,7 +889,7 @@
 2024-11-19  16:15            202   30%  random-cursor-shape.bat
 2024-11-19  16:15             91   26%  random-cursor.bat
 2024-11-19  16:15             74    5%  random-infinite-dots.bat
-2025-01-03  22:05            394   41%  randomize-file.pl
+2026-12-27  16:48            699   48%  randomize-file.pl
 2024-11-19  22:35             56   -3%  randomize-playlist.bat
 2024-11-19  22:35             58   -3%  randomize-winamp-playlist.bat
 2024-11-19  16:14             66   -3%  randomize.bat
@@ -928,7 +928,7 @@
 2023-07-10  04:06            982   61%  rename_images_to_incorporate_folder_name.py
 2024-12-08  19:19          2,201   55%  renumber-all-music-files-(to-randomize-usb-sticks).bat
 2024-10-18  14:30          6,904   66%  reorder_playlist.py
-2026-12-11  06:10         25,837   79%  report-lyric-and-subtitle-percentage-completion.bat
+2027-01-01  20:01         23,215   77%  report-lyric-and-subtitle-percentage-completion.bat
 2025-03-13  19:49          2,403   68%  report-lyric-approval-progress.bat
 2026-01-04  15:28            733   48%  rescue-winamp-window.ahk
 2024-11-19  16:15            202   19%  research-this-dir-on-discogs.bat
@@ -956,6 +956,7 @@
 2024-11-19  16:16          1,135   56%  restart-winamp-visualizer.bat
 2026-08-04  11:53          4,324   64%  restart-winamp.bat
 2024-11-19  22:35             45   -4%  restart.bat
+2026-12-29  18:49          1,703   63%  restore-hidden-terminals.ps1
 2024-11-19  16:16          1,002   51%  restore-window-positions.bat
 2024-11-19  22:35             40   -5%  restore-window.bat
 2023-06-02  19:26            230   26%  return-a-0.py
@@ -1057,7 +1058,7 @@
 2025-04-05  18:06          1,962   71%  setdos-alias.bat
 2024-11-19  22:35             67    3%  setDrive.bat
 2024-11-19  22:35             67    3%  setlabel.bat
-2026-12-15  17:56         11,495   77%  SETPATH.bat
+2026-12-29  05:43         11,575   77%  SETPATH.bat
 2025-01-13  12:52             52   -1%  setprompt.bat
 2025-05-08  05:33            176   11%  settmp.bat
 2024-11-19  22:35             39   -5%  settmpfile.bat
@@ -1157,7 +1158,7 @@
 2024-11-19  22:35             29   -6%  symlink.bat
 2026-05-03  19:19         11,229   71%  sync-a-folder-somewhere.bat
 2026-04-13  06:12             38   -5%  sync-a-folder-to-somewhere.bat
-2026-12-10  19:42          1,133   65%  sync-bat-documentation.bat
+2026-12-30  13:29          1,516   64%  sync-bat-documentation.bat
 2024-11-19  16:05            343   38%  sync-bat-to-dropbox.bat
 2024-11-19  22:35             40   -5%  sync-cameras.bat
 2024-11-19  16:05          1,459   57%  sync-dropbox.bat
@@ -1225,7 +1226,7 @@
 2024-11-19  16:03            650   45%  turn-on-file-redirection.bat
 2024-11-19  22:34             61   -3%  tweak.bat
 2026-11-20  14:05             72    6%  txt-comparator.bat
-2026-12-15  16:26         16,507   69%  txt_comparator.py
+2026-12-29  21:11      1,115,516   34%  txt_comparator.py
 2025-01-13  12:46             63   -1%  unapprove-lyric-file.bat
 2025-01-13  12:45             61    0%  unapprove-lyriclessness-for-file.bat
 2025-01-13  12:45             48    0%  unapprove-lyriclessness.bat
@@ -1360,7 +1361,7 @@
 2024-11-19  16:00          2,469   60%  x10.bat
 2024-11-19  16:00            660   47%  ydl-upgrade.bat
 2026-07-21  04:35         14,396   74%  ydl.bat
-2024-11-19  16:00            107   22%  ydm.bat
+2026-12-21  17:54            117   23%  ydm.bat
 2025-01-13  13:15            599   46%  yyyymmdd(dow).bat
 2025-01-13  13:15            469   40%  yyyymmdd.bat
 2025-01-13  13:15            166   17%  yyyymmddclip.bat

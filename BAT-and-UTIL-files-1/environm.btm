@@ -652,8 +652,19 @@ return
 
         set TCC=c:\tcmd
 
+
+
+
         rem Make Ctrl-C/^C  and Ctrl-Break/^Break actually work!
                 on break cancel
+
+
+
+        rem 2027 experimentation with TERM / COLORTERM
+        set TERM=xterm-256color
+        set COLORTERM=truecolor
+
+
     
         rem The test:
         rem         1) run `grep "👽" <con:`         to get an emoji in the tasklist
@@ -675,6 +686,11 @@ return
                         option //UTF8Output=%UTF8OutputDefault%
 
                 rem NOTE: Setting these options in the TCC INI file works, but only if you set them in the [4NT] section of the INI
+
+
+
+
+
 return
 
 

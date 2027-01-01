@@ -33,6 +33,7 @@ VIDEO_EXTS = {'.mp4', '.webm', '.mov'}
 
 
 def url_parts(url: str) -> tuple[str | None, str, str | None]:
+    """Parse an x.com or twitter.com URL into (handle, kind, post_id)."""
     parsed = urlsplit(url)
     if parsed.scheme != 'https' or (parsed.hostname or '').casefold() not in HOSTS:
         raise ValueError('Use an HTTPS x.com or twitter.com profile, media gallery, or post URL.')
@@ -47,6 +48,7 @@ def url_parts(url: str) -> tuple[str | None, str, str | None]:
 
 
 def identity(url: str) -> str:
+    """Return the canonical normalized job scope key for a Twitter/X URL."""
     handle, kind, post_id = url_parts(url)
     if post_id:
         return f'twitter:post:{post_id}:{kind}'
@@ -59,10 +61,12 @@ def top_off_posts(posts: list[str], seen_ids: set[str], enabled: bool) -> list[s
 
 
 def gallery_url(handle: str) -> str:
+    """Build the media timeline URL for handle."""
     return f'https://x.com/{handle}/media'
 
 
 def post_url(handle: str, post_id: str) -> str:
+    """Build the status post URL for handle and post_id."""
     return f'https://x.com/{handle}/status/{post_id}'
 
 
@@ -82,12 +86,14 @@ def photo_url(url: str) -> tuple[str, str] | None:
 
 
 def video_url(url: str) -> bool:
+    """Return True when url points to a Twitter video stream or MP4."""
     parsed = urlsplit(url)
     return (parsed.scheme == 'https' and (parsed.hostname or '').casefold() == VIDEO_HOST and
             Path(parsed.path).suffix.casefold() in VIDEO_EXTS | {'.m3u8', '.mpd'})
 
 
 def video_rank(url: str) -> tuple[int, int, int]:
+    """Score a Twitter video URL by embedded resolution for best-quality selection."""
     path = urlsplit(url).path
     match = re.search(r'/(\d{2,4})x(\d{2,4})/', path)
     pixels = int(match.group(1)) * int(match.group(2)) if match else 0
@@ -96,6 +102,7 @@ def video_rank(url: str) -> tuple[int, int, int]:
 
 
 def posted_stamp(raw: str | None, post_id: str) -> str:
+    """Format a Twitter post timestamp as YYYYMMDDHHMM."""
     try:
         if raw:
             return datetime.fromisoformat(raw.replace('Z', '+00:00')).strftime('%Y%m%d%H%M')
@@ -108,6 +115,7 @@ def posted_stamp(raw: str | None, post_id: str) -> str:
 
 def filename(handle: str, kind: str, posted: str | None, post_id: str,
              asset_id: str, title: str, extension: str, safe_filename) -> str:
+    """Build the canonical Twitter/X media filename."""
     role = 'video_' if kind == 'video' else ''
     title = re.sub(r'\s+', ' ', title or 'Post').strip()
     title = title.replace('_', ' - ')
@@ -117,6 +125,7 @@ def filename(handle: str, kind: str, posted: str | None, post_id: str,
 
 
 def post_ids_on_page(page, handle: str) -> list[str]:
+    """Collect status post IDs currently rendered in the timeline DOM."""
     hrefs = page.evaluate("""() => Array.from(document.querySelectorAll('article a[href*="/status/"]'),
         a => a.href)""")
     ids = []
@@ -129,6 +138,7 @@ def post_ids_on_page(page, handle: str) -> list[str]:
 
 def discover(page, handle: str, panel, controls, known_posts: set[str],
              *, max_scrolls: int, incremental: bool) -> list[str]:
+    """Scroll an X media timeline, stopping at known_posts when incremental."""
     url = gallery_url(handle)
     panel.log(f'🔎 Opening X media timeline: {url}')
     page.goto(url, wait_until='domcontentloaded', timeout=60000)
@@ -170,6 +180,7 @@ def discover(page, handle: str, panel, controls, known_posts: set[str],
 
 
 def details_from_post(page, post_id: str) -> dict:
+    """Extract post text, timestamp, image URLs, and video URLs from a post page."""
     return page.evaluate("""id => {
       const articles = Array.from(document.querySelectorAll('article'));
       const article = articles.find(a => Array.from(a.querySelectorAll('a[href*="/status/"]'))
@@ -187,6 +198,7 @@ def details_from_post(page, post_id: str) -> dict:
 
 
 def video_candidates(page, observed: set[str], details: dict) -> list[str]:
+    """Combine network-observed and DOM-extracted Twitter video URLs."""
     candidates = set(observed)
     candidates.update(url for url in details.get('videos', []) if video_url(url))
     if not candidates:
@@ -203,6 +215,7 @@ def video_candidates(page, observed: set[str], details: dict) -> list[str]:
 
 
 def verify_image(path: Path):
+    """Verify a downloaded image decodes cleanly with Pillow."""
     from PIL import Image
     with Image.open(path) as picture:
         if picture.width < 64 or picture.height < 64:
@@ -211,6 +224,7 @@ def verify_image(path: Path):
 
 
 def extension(content_type: str, url: str, kind: str) -> str | None:
+    """Determine output file extension from content_type, URL, or media kind."""
     mime = content_type.partition(';')[0].strip().casefold()
     mapping = {'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp',
                'image/avif': '.avif', 'video/mp4': '.mp4', 'video/webm': '.webm',
@@ -225,6 +239,7 @@ def extension(content_type: str, url: str, kind: str) -> str | None:
 
 def download_asset(context, url: str, kind: str, handle: str, post_id: str,
                    asset_id: str, details: dict, folder: Path, panel, parent) -> tuple[Path, str]:
+    """Download, verify, and hash a single Twitter/X photo or video asset."""
     cookies = context.cookies([url])
     headers = {'User-Agent': 'Mozilla/5.0', 'Referer': 'https://x.com/'}
     if cookies:
@@ -293,6 +308,7 @@ def download_asset(context, url: str, kind: str, handle: str, post_id: str,
 
 
 def report_duplicates(folder: Path, handle: str, panel):
+    """Scan folder and report exact SHA-256 duplicate Twitter/X images."""
     images = [path for path in folder.iterdir() if path.is_file() and
               path.name.casefold().startswith(f'{handle}@twitter_'.casefold()) and
               path.suffix.casefold() in PHOTO_EXTS]
