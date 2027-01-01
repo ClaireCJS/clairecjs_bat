@@ -1,5 +1,13 @@
 # PAFPlayer changelog
 
+## V844 — January 1, 2027
+
+Apply the current root Emojimaxx TODO entries: remove the listed ambiguous substitutions, use paired theater masks for `masks`, and add the Christmas-tree `tannenbaum` mapping. [Release notes](../releases/PAFPlayer_v844_emojimaxx_cleanup_release_notes.md).
+
+## V843 - January 1, 2027
+
+- Recover Waveshare displays from an unresponsive swarm leader by trying the configured PAFPlayer host and LAN discovery, with a timed peer retry. Add a display Settings button that asks PAFPlayer to update that display through the existing digest-verified fleet OTA path.
+
 ## V842 - December 31, 2026
 
 - Add `#restart` to reopen the current player with the saved playback session. Hash commands show a gray completion preview, with Tab cycling matches and Enter running the displayed command.

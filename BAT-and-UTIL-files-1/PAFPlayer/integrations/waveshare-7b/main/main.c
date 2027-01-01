@@ -545,6 +545,13 @@ static lv_obj_t *make_clock_picker(const char *label, const char *options, int x
     return picker;
 }
 
+static void ask_player_firmware_update(lv_event_t *event)
+{
+    lv_label_set_text(settings_note, player_request_firmware_update()
+        ? "Update request queued; waiting for PAFPlayer."
+        : "Update request queue is busy. Please try again.");
+}
+
 static void create_settings_screen(void)
 {
     settings_screen = lv_obj_create(NULL);
@@ -573,7 +580,8 @@ static void create_settings_screen(void)
         "Bottom left\nBottom right\nTop left\nTop right\nHidden", 36);
     clock_style_picker = make_clock_picker("Clock style", "Digital\nAnalog (ticking seconds)", 532);
     settings_note = make_label(settings_screen, "", &lv_font_montserrat_20, 0x8ef3cd, 36, 514);
-    lv_obj_set_width(settings_note, 950);
+    lv_obj_set_width(settings_note, 590);
+    make_button(settings_screen, "Ask PAFPlayer to update", 650, 508, 336, ask_player_firmware_update);
     keyboard = lv_keyboard_create(settings_screen);
     lv_obj_set_size(keyboard, SCREEN_WIDTH, 210);
     lv_obj_set_style_text_font(keyboard, &lv_font_montserrat_20, LV_PART_ITEMS);

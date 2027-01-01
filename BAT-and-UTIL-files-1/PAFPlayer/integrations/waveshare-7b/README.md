@@ -6,9 +6,13 @@ On first boot, enter your 2.4 GHz Wi-Fi details on the touchscreen. The default 
 
 Long titles wrap and use a smaller font to fit. In the display's gear menu, set **Clock corner** to any corner or **Hidden**, and **Clock style** to **Digital** or **Analog (ticking seconds)**. The default is digital at the lower left. Clock-only changes apply as soon as you tap **Save**. Clock placement and style are saved separately for each display. Header and clock colors are configurable per screen or across the swarm.
 
+## Display-requested updates and player recovery (v1.0.61)
+
+The Settings screen includes **Ask PAFPlayer to update**. It queues a request to the configured PC; the PC's fleet service targets the requesting display and serves its currently selected release. The existing OTA digest check runs before boot selection. If a swarm leader fails four status polls, the display falls back to the configured PC and LAN discovery; it retries that peer after 30 seconds.
+
 ## USB release
 
-The [v1.0.60 clock update](releases/PAFPlayer_Waveshare_7B_v1.0.60_release_notes.md) is an app-only update for existing installations.
+The [v1.0.61 recovery and update-request build](releases/PAFPlayer_Waveshare_7B_v1.0.61_release_notes.md) is an app-only update for existing installations.
 
 See [v1.0.49 release notes](releases/PAFPlayer_Waveshare_7B_v1.0.49_release_notes.md). Use the full image for a first installation and the app-only image for updates to an existing PAFPlayer 7B installation.
 

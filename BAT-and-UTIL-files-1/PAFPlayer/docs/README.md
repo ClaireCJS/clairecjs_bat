@@ -5,7 +5,7 @@ current `PAFPlayer.py` with the saved playback session. When typing a hash
 command, the gray suffix previews a match. Press Tab to cycle through matches
 and Enter to run the displayed command.
 
-Current release: **V839** with the signed Windows Lock Screen companion **V532**.
+Current release: **V843** with the signed Windows Lock Screen companion **V532**.
 [Release notes](../releases/PAFPlayer_v839_multi_monitor_wallpaper.md).
 
 With firmware v1.0.12, **Tiny emoji under lyric words on the frame** enables an experimental overlay for 25 common words. The checkbox applies to the current player session. The player renders the small color emoji sprites using the Windows emoji font, and the frame downloads them once when enabled.
@@ -1056,6 +1056,10 @@ When the Waveshare requests its display feed, PAFPlayer can show a screenshot of
 
 VLC's local video feed takes precedence. When the foreground window no longer qualifies, the display returns to PAFPlayer music artwork. Screen capture requires Pillow and a Windows desktop session. Screenshots are sent to the Waveshare over the existing PAFPlayer web connection. Avoid displaying sensitive information in the browser while using this feature.
 
+
+### Waveshare startup recovery and display-requested updates (V843)
+
+If a display's swarm leader stops answering four status polls in a row, the display temporarily ignores that peer and tries its configured PAFPlayer PC on port 666. It continues normal LAN discovery and retries the ignored peer after 30 seconds. On the display, open **Settings** and tap **Ask PAFPlayer to update**. PAFPlayer verifies the requesting display's private LAN address, then asks its existing fleet service to install the current app-only firmware image on that display. The screen confirms that the request was queued; the display reboots if the checked firmware transfer succeeds. The PC fleet service must be able to reach the display on port 36661 and serve firmware on port 36662 or 36663.
 
 ### Waveshare fleet controls (V833)
 

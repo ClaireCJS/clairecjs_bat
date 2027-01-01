@@ -32,6 +32,9 @@ static const char *player_host;
 static const char *configured_host;
 static char discovered_host[16];
 static uint32_t upstream_peer;
+static uint32_t ignored_peer;
+static unsigned upstream_failures;
+static int64_t ignored_until_us;
 static QueueHandle_t action_queue;
 static _Atomic uint32_t control_address;
 static _Atomic(uint8_t *) emoji_atlas;
@@ -55,16 +58,31 @@ bool player_send_action(const char *action)
     return xQueueSend(action_queue, &request, 0) == pdTRUE;
 }
 
+bool player_request_firmware_update(void)
+{
+    if (!action_queue || !configured_host) return false;
+    control_request_t request = {.address = inet_addr(configured_host),
+                                 .expires = esp_timer_get_time() + 15000000};
+    if (!request.address) return false;
+    snprintf(request.action, sizeof(request.action), "firmware-update");
+    return xQueueSend(action_queue, &request, 0) == pdTRUE;
+}
+
 static void control_worker(void *unused)
 {
     control_request_t request;
     while (xQueueReceive(action_queue, &request, portMAX_DELAY) == pdTRUE) {
-        if (esp_timer_get_time() > request.expires || request.address != atomic_load(&control_address)) continue;
-        char host[16], url[64], body[64];
-        inet_ntop(AF_INET, &request.address, host, sizeof(host));
-        snprintf(url, sizeof(url), "http://%s:666/api/action", host);
-        snprintf(body, sizeof(body), "{\"action\":\"%s\"}", request.action);
-        esp_http_client_config_t config = {.url=url, .method=HTTP_METHOD_POST, .timeout_ms=2000};
+        const bool update = strcmp(request.action, "firmware-update") == 0;
+        if (esp_timer_get_time() > request.expires ||
+                (!update && request.address != atomic_load(&control_address))) continue;
+        char host[16], url[80], body[64];
+        const uint32_t target = update ? inet_addr(configured_host) : request.address;
+        if (!target) continue;
+        inet_ntop(AF_INET, &target, host, sizeof(host));
+        snprintf(url, sizeof(url), update ? "http://%s:666/api/waveshare-update-request" : "http://%s:666/api/action", host);
+        if (update) snprintf(body, sizeof(body), "{}");
+        else snprintf(body, sizeof(body), "{\"action\":\"%s\"}", request.action);
+        esp_http_client_config_t config = {.url=url, .method=HTTP_METHOD_POST, .timeout_ms=8000};
         esp_http_client_handle_t client = esp_http_client_init(&config);
         if (!client) continue;
         esp_http_client_set_header(client, "Content-Type", "application/json");
@@ -371,7 +389,12 @@ static void player_worker(void *context)
             continue;
         }
         had_wifi = true;
-        const uint32_t leader = swarm_remote_leader();
+        const uint32_t announced_leader = swarm_remote_leader();
+        if (ignored_peer && (announced_leader != ignored_peer || esp_timer_get_time() >= ignored_until_us)) {
+            ignored_peer = 0;
+            upstream_failures = 0;
+        }
+        const uint32_t leader = announced_leader == ignored_peer ? 0 : announced_leader;
         if (leader != upstream_peer) {
             upstream_peer = leader;
             generation = track_visit = -1;
@@ -380,6 +403,18 @@ static void player_worker(void *context)
         }
         swarm_apply_requested_update();
         bool ready = poll_player(frame);
+        if (upstream_peer) {
+            if (ready) upstream_failures = 0;
+            else if (++upstream_failures >= 4) {
+                ignored_peer = upstream_peer;
+                ignored_until_us = esp_timer_get_time() + 30000000;
+                upstream_peer = 0;
+                upstream_failures = 0;
+                player_host = configured_host;
+                next_discovery = 0;
+                ESP_LOGW(TAG, "Swarm leader stopped answering; trying configured PAFPlayer %s:666", player_host);
+            }
+        }
         if (!ready && !upstream_peer && esp_timer_get_time() >= next_discovery) {
             player_host = configured_host;
             ready = discover_player(frame);
