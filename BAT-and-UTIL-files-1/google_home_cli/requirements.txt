@@ -1,0 +1,3 @@
+gassist-text
+google-auth
+google-auth-oauthlib

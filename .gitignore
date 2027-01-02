@@ -179,6 +179,12 @@ git2.out
 git?.out
 oops-i-copied-the-bats-here.bat
 
+# Secrets, JSONL logs, and backup folders
+credentials.json
+*client_secret*.json
+*.jsonl
+backups/
+
 
 
 

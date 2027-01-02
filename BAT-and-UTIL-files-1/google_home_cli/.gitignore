@@ -1,0 +1,21 @@
+# Python virtual environment & bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Replacement backups
+*.bak
+backups/
+
+# Secrets & OAuth credentials (never commit)
+credentials.json
+*client_secret*.json
+.env
+
+# Logs & runtime state
+*.log
+*.jsonl
+runtime/
+build/
