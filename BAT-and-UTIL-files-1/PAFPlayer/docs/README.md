@@ -875,13 +875,16 @@ A previously relocated unified model store can be moved again to a new empty des
 
 ## Tag-editor runtime support
 
-Mutagen 1.47.0 is a required package in `requirements-core.txt` and is included in
-`runtime/Lib/site-packages/`. The runtime builder verifies its import before
-publishing a build; readiness checks report it as required. Select one song and
-press Alt+3 or right-click → Edit tags. This works offline and downloads nothing
-when opening the editor. Use the launcher to select the bundled runtime. An
-incomplete or different Python runtime gets an actionable error; an existing
-completed V746 cache can still be loaded offline for compatibility.
+Audio metadata reading/writing, embedded cover art, ReplayGain fallback, MP3
+frame duration reconciliation, raw ID3v2 inspection, and embedded V32 lyrics
+use TagLib 2.3.2 (`runtime/support/taglib/tag_c.dll`) loaded dynamically via
+`ctypes` (`src/PAFPlayer_taglib.py`) instead of GPL Mutagen. The DLL is built
+reproducibly from pinned sources by `tools/build_taglib_dll.py` (statically
+linking TagLib core under MPL-1.1 and zlib 1.4 with `/MT`), and the runtime
+builder verifies it before publishing a build. Readiness checks report TagLib
+as required. Select one song and press Alt+3 or right-click → Edit tags. This
+works offline and downloads nothing when opening the editor. See
+`THIRD-PARTY-NOTICES.md` for full TagLib and third-party license notices.
 
 ## Download storage and legacy helper cleanup
 

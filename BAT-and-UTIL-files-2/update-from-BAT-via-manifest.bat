@@ -83,6 +83,15 @@ rem DO SECONDARY FILES, OR SKIP THEM IF WE SAID TO:
                             rem for %tmptype in (UTIL BAT) do (gosub process_type %tmptype)
                             gosub process_type UTIL
                             gosub process_type BAT
+
+                            rem Stage updated subfolder once (instead of twice), unless caller handles git add itself:
+                            iff "1" != "%SKIP_MANIFEST_GIT_ADD%" then
+                                    set SKIP_GIT_ADD_VALIDATION_OLD=%SKIP_GIT_ADD_VALIDATION%
+                                    set SKIP_GIT_ADD_VALIDATION=1
+                                    echo.
+                                    call git.bat add %PROJECT_DIR%\%SECONDARY_SUBFOLDER_FOLDERNAME%\*.*
+                                    set SKIP_GIT_ADD_VALIDATION=%SKIP_GIT_ADD_VALIDATION_OLD%
+                            endiff
         :Skip
 
 
@@ -122,22 +131,30 @@ goto :END_OF_SUBROUTINES
                 endiff
 
 
-                REM Create individual distribution files of our BATs, UTILs, as needed
+                REM Fast Python directory-diff sync + 1-in-1 incremental rainbow ZIP update (fallback to legacy TCC loop if helper missing):
+                        set TARGET_DIR=%PROJECT_DIR%\%SECONDARY_SUBFOLDER_FOLDERNAME%
+                        if not exist %TARGET_DIR% mkdir /s %TARGET_DIR%
+                        if not isdir %TARGET_DIR% call validate-environment-variable  TARGET_DIR
+
+                        set ZIP_FOLDER=%PROJECT_DIR%\%SECONDARY_SUBFOLDER_FOLDERNAME%\zipped
+                        if not isdir %ZIP_FOLDER% mkdir /s %ZIP_FOLDER%
+                        set OUR_ZIP=%ZIP_FOLDER%\personal-%shared_type%-files-used-in-this-project.zip
+                        set OUR_TXT=%ZIP_FOLDER%\personal-%shared_type%-files-used--------filelist.txt
+
+                        iff exist c:\bat\sync_manifest_files.py then
+                                call python.bat c:\bat\sync_manifest_files.py --src "%@RTRIM[\,%SOURCE_DIR%]" --dst "%@RTRIM[\,%TARGET_DIR%]" --label "%shared_type%" --zip "%OUR_ZIP%" --zip-list "%OUR_TXT%" --env-vars OUR_FILELIST OUR_FILELIST_2 OUR_FILELIST_3 OUR_FILELIST_4 OUR_FILELIST_5 OUR_FILELIST_6 OUR_FILELIST_7 OUR_FILELIST_8 OUR_FILELIST_9 OUR_FILELIST_10
+                                call errorlevel "sync_manifest_files.py reported missing or failed %shared_type% files!"
+                                goto /i :No_Files_Of_This_Type
+                        endiff
+
+                REM Legacy fallback: Create individual distribution files of our BATs, UTILs, as needed
                         REM Change into source folder to copy our files
                                     pushd .
                                     %SOURCE_DIR%\
                         REM make target folder
                                     rem call print-if-debug "need to make individual distribution of OUR_FILELIST=“%OUR_FILELIST%”"
-                                    set TARGET_DIR=%PROJECT_DIR%
-                                    set TARGET_DIR=%PROJECT_DIR%\%SECONDARY_SUBFOLDER_FOLDERNAME%
-                                    if not exist %TARGET_DIR% mkdir /s %TARGET_DIR%
-                                    if not isdir %TARGET_DIR% call validate-environment-variable  TARGET_DIR
                                     echos                  ``
                         REM copy each file
-                                    rem echo %ansi_color_warning%our_filelist is %our_filelist%%ansi_color_normal% 🐮
-                                    rem echos %newline%%tab%%arrow%Checking file "%file%”
-                                    rem echo our_filelist = %ansi_color_orange%%our_filelist% %+ pause
-                                    rem echo our_filelists = %ansi_color_yellow%%our_filelist%(%OUR_FILELIST%  %OUR_FILELIST_2%  %OUR_FILELIST_3%  %OUR_FILELIST_4%  %OUR_FILELIST_5%  %OUR_FILELIST_6%  %OUR_FILELIST_7%  %OUR_FILELIST_8%  %OUR_FILELIST_9%  %OUR_FILELIST_10%) %+ pause
                                     for %%tmp_script_file in (%OUR_FILELIST%  %OUR_FILELIST_2%  %OUR_FILELIST_3%  %OUR_FILELIST_4%  %OUR_FILELIST_5%  %OUR_FILELIST_6%  %OUR_FILELIST_7%  %OUR_FILELIST_8%  %OUR_FILELIST_9%  %OUR_FILELIST_10%) do (gosub UpdateScriptFile "%@UNQUOTE[%tmp_script_file%]")
                                     popd
 
@@ -145,79 +162,38 @@ goto :END_OF_SUBROUTINES
                                     goto :EOS_1
                                     :UpdateScriptFile [file]
                                                 set file=%@UNQUOTE[%file]
-                                                rem echo iff exist "%file%" then
                                                 iff exist "%file%" then
                                                         echos %@random_cursor_color[]%@randfg[].
-                                                        rem echo %UPDATE%   "%@UNQUOTE[%file%]"   "%@UNQUOTE[%TARGET_DIR%]\%@UNQUOTE[%file%]" %+ pause
                                                                  %UPDATE%   "%@UNQUOTE[%file%]"   "%@UNQUOTE[%TARGET_DIR%]\%@UNQUOTE[%file%]"
                                                 else
                                                         call error "file doesn’t exist: “%italics_on%%file%%italics_off%”"
                                                 endiff
                                     return
-                                    :EOS_1                                    
+                                    :EOS_1
 
-                REM Create zip distribution files of our BATs, UTILs, as needed
-                        rem Only do the zip SOME of the time:
-                                if %@RANDOM[0,10] ne 0 (goto :not_this_time)
-                        
-                        REM make zip folder
-                                set           ZIP_FOLDER=%PROJECT_DIR%\%SECONDARY_SUBFOLDER_FOLDERNAME%\zipped
-                                if not isdir %ZIP_FOLDER% mkdir /s %ZIP_FOLDER%
-                                call validate-environment-variable  ZIP_FOLDER "%0 couldn’t ake zip folder of “%ZIP_FOLDER%”"
-                        REM make zip+zip manifest filenames
-                                set OUR_ZIP=%ZIP_FOLDER\personal-%shared_type%-files-used-in-this-project.zip
-                                set OUR_TXT=%ZIP_FOLDER\personal-%shared_type%-files-used--------filelist.txt
-                        REM delete zip and/or manifest if already there, if we want (i don’t)
-                                rem if exist %OUR_ZIP% %DELETE% %OUR_ZIP% 
-                                rem if exist %OUR_TXT% %DELETE% %OUR_TXT% 
-                                pushd
-                        REM Change into source folder to create our zip
-                                %SOURCE_DIR%\
-                        REM freshen if existing zip, otherwise add to new zip
-                                set ZIP_OPTIONS=/P /F /U
-                                if not exist %OUR_ZIP% set ZIP_OPTIONS=/A
-                                set ZIP_COMMAND=*zip %ZIP_OPTIONS% %OUR_ZIP% %OUR_FILELIST% %OUR_FILELIST_2% %OUR_FILELIST_3% %OUR_FILELIST_4% %OUR_FILELIST_5% %OUR_FILELIST_6% %OUR_FILELIST_7% %OUR_FILELIST_8% %OUR_FILELIST_9% %OUR_FILELIST_10% 
-                        REM suppress stdout, any output now would be stderr so color it as such
-                                echos %@ANSI_MOVE_TO_COL[1]%ANSI_EOL%
-                                echo.
-                                call important_less "Zipping associated %shared_type% files..."
-                                rem call unimportant    "    zip command: %ZIP_COMMAND%"
-                                rem call unimportant    "            CWD: %_CWD%"
-                        REM choose your zip output strategy:
-                            REM %COLOR_ERRROR% %+ %ZIP_COMMAND% >nul
-                                %COLOR_SUCCESS 
-                                rem echo %blink_on%DEBUG: %ZIP_COMMAND% `>`:u8 zip.out %blink_off%🐐
-                                %ZIP_COMMAND% >:u8 zip.out 
-                                call errorlevel "Zipping our associated %shared_type% filfailed?!"
-                                type zip.out |:u8 insert-before-each-line "           "
-                        REM ensure zip generated
-                                if exist zip.out (%COLOR_REMOVAL% %+ echo ray|del /q /r zip.out%>nul)
-                                echo.>& nul
-                                REM moved later for speedup:
-                                rem call validate-environment-variable OUR_ZIP
-                        REM create manifest file of what’s in the ZIP and make sure it exists
-                                REM set UNZIP_COMMAND=*unzip /v %OUR_ZIP%  
-                                REM call print-if-debug "Unzip command is: %UNZIP_COMMAND ... and will redirect to target: “%OUR_TXT%”"
-                                REM sort it (cygwin sort.exe) 
-                                REM echo *unzip /v %OUR_ZIP% `|`    call cygsort --ignore-case -k5 `>`"%OUR_TXT"
-                                REM      *unzip /v %OUR_ZIP%  |     call cygsort --ignore-case -k5  > "%OUR_TXT"  until 20241107
-                                         *unzip /v %OUR_ZIP%  |:u8  call cygsort --ignore-case -k5  > "%OUR_TXT"
-                                call errorlevel "Unzipping our associated %shared_type% file failed?!"
-                                call validate-environment-variable OUR_ZIP OUR_TXT
-                        rem Finish up by returning from whence we came:
-                                popd
+                REM Legacy fallback: Create zip distribution files of our BATs, UTILs, as needed
+                        if %@RANDOM[0,10] ne 0 (goto :not_this_time)
+                        call validate-environment-variable  ZIP_FOLDER "%0 couldn’t ake zip folder of “%ZIP_FOLDER%”"
+                        pushd
+                        %SOURCE_DIR%\
+                        set ZIP_OPTIONS=/P /F /U
+                        if not exist %OUR_ZIP% set ZIP_OPTIONS=/A
+                        set ZIP_COMMAND=*zip %ZIP_OPTIONS% %OUR_ZIP% %OUR_FILELIST% %OUR_FILELIST_2% %OUR_FILELIST_3% %OUR_FILELIST_4% %OUR_FILELIST_5% %OUR_FILELIST_6% %OUR_FILELIST_7% %OUR_FILELIST_8% %OUR_FILELIST_9% %OUR_FILELIST_10%
+                        echos %@ANSI_MOVE_TO_COL[1]%ANSI_EOL%
+                        echo.
+                        call important_less "Zipping associated %shared_type% files..."
+                        %COLOR_SUCCESS
+                        %ZIP_COMMAND% >:u8 zip.out
+                        call errorlevel "Zipping our associated %shared_type% filfailed?!"
+                        type zip.out |:u8 insert-before-each-line "           "
+                        if exist zip.out (%COLOR_REMOVAL% %+ echo ray|del /q /r zip.out%>nul)
+                        echo.>& nul
+                        *unzip /v %OUR_ZIP%  |:u8  call cygsort --ignore-case -k5  > "%OUR_TXT"
+                        call errorlevel "Unzipping our associated %shared_type% file failed?!"
+                        call validate-environment-variable OUR_ZIP OUR_TXT
+                        popd
 
-                        rem Place we jump to if we didn’t ZIP anything this time:
-                                :not_this_time
-                                
-                        REM make sure we add everything to the repo
-                                set SKIP_GIT_ADD_VALIDATION_OLD=%SKIP_GIT_ADD_VALIDATION%
-                                set SKIP_GIT_ADD_VALIDATION=1
-                                echo.
-                                echo.
-                                rem call print-if-debug "git.bat add %PROJECT_DIR%\%SECONDARY_SUBFOLDER_FOLDERNAME%\*.*"
-                                                    call git.bat add %PROJECT_DIR%\%SECONDARY_SUBFOLDER_FOLDERNAME%\*.* 
-                                set SKIP_GIT_ADD_VALIDATION=%SKIP_GIT_ADD_VALIDATION_OLD%
+                        :not_this_time
                                 
                 :No_Files_Of_This_Type                
         return

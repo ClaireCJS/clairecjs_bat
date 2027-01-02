@@ -1,4 +1,4 @@
-"""Explicit, checksum-verified FFmpeg setup in private PAFPlayer storage."""
+"""Self-bootstrapping, checksum-verified FFmpeg setup in private PAFPlayer storage."""
 from __future__ import annotations
 
 import hashlib
@@ -7,22 +7,46 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
+import ssl
 import stat
 import subprocess
+import sys
 import uuid
 from urllib.parse import urlsplit
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 import zipfile
 
 
 MAX_ARCHIVE_BYTES = 2 * 1024 * 1024 * 1024
 MAX_UNPACKED_BYTES = 5 * 1024 * 1024 * 1024
 MAX_MEMBERS = 10000
+MAX_CHECKSUMS_BYTES = 512 * 1024
+
+BTBN_LATEST_BASE = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest'
+BTBN_CHECKSUMS_URL = BTBN_LATEST_BASE + '/checksums.sha256'
+
+_VERSIONED_LGPL_RE = re.compile(
+    r'^ffmpeg-n(\d+(?:\.\d+)*)-latest-win64-lgpl-shared-\1\.zip$'
+)
+_MASTER_LGPL_NAME = 'ffmpeg-master-latest-win64-lgpl-shared.zip'
 
 
 def support_root():
     from PAFPlayer_runtime_paths import runtime_root
     return runtime_root() / 'support' / 'ffmpeg'
+
+
+def _https_open(url, timeout=30):
+    req = Request(url, headers={'User-Agent': 'PAFPlayer'})
+    context = None
+    try:
+        import certifi
+        context = ssl.create_default_context(cafile=certifi.where())
+    except Exception:
+        context = None
+    if context is not None:
+        return urlopen(req, timeout=timeout, context=context)
+    return urlopen(req, timeout=timeout)
 
 
 def _installed_sets(root=None):
@@ -99,7 +123,48 @@ def _safe_extract(archive, target):
                     shutil.copyfileobj(source, output, length=1024 * 1024)
 
 
-def install(url, expected_sha256, *, confirm=input, opener=urlopen, root=None):
+def parse_lgpl_checksums(text, *, base_url=BTBN_LATEST_BASE):
+    """Select the highest stable Windows x64 LGPL-shared FFmpeg archive from checksums.sha256."""
+    versioned = []
+    master = None
+    for raw_line in str(text).splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        parts = line.split()
+        if len(parts) < 2:
+            continue
+        digest = parts[0].strip().lower()
+        filename = parts[-1].lstrip('*').strip()
+        if not re.fullmatch('[0-9a-f]{64}', digest):
+            continue
+        match = _VERSIONED_LGPL_RE.fullmatch(filename)
+        if match:
+            ver_tuple = tuple(int(part) for part in match.group(1).split('.'))
+            versioned.append((ver_tuple, filename, digest))
+        elif filename == _MASTER_LGPL_NAME:
+            master = (filename, digest)
+    if versioned:
+        versioned.sort(reverse=True)
+        _ver, filename, digest = versioned[0]
+    elif master is not None:
+        filename, digest = master
+    else:
+        raise ValueError('No Windows x64 LGPL-shared FFmpeg build was found in checksums.sha256')
+    return f'{base_url.rstrip("/")}/{filename}', digest, filename
+
+
+def default_lgpl_release(*, opener=None, checksums_url=BTBN_CHECKSUMS_URL, base_url=BTBN_LATEST_BASE):
+    """Fetch official BtbN FFmpeg-Builds checksums.sha256 and select an LGPL-shared ZIP."""
+    fetch = _https_open if opener is None else opener
+    with fetch(checksums_url, timeout=30) as response:
+        payload = response.read(MAX_CHECKSUMS_BYTES + 1)
+    if len(payload) > MAX_CHECKSUMS_BYTES:
+        raise ValueError('FFmpeg checksums manifest exceeded safety limit')
+    return parse_lgpl_checksums(payload.decode('utf-8', errors='replace'), base_url=base_url)
+
+
+def install(url, expected_sha256, *, confirm=input, opener=None, root=None, progress=None):
     """Download only after explicit approval; leave existing installs untouched."""
     digest, host = _validate_source(url, expected_sha256)
     root = Path(root) if root is not None else support_root()
@@ -112,13 +177,24 @@ def install(url, expected_sha256, *, confirm=input, opener=urlopen, root=None):
         if folder.name == digest:
             return {'path': str(bin_dir), 'version': _version(bin_dir / 'ffmpeg.exe'),
                     'sha256': digest, 'already_installed': True}
+    fetch = _https_open if opener is None else opener
     stage = root / ('_install-' + uuid.uuid4().hex)
     stage.mkdir(exist_ok=False)
     try:
         archive = stage / 'download.zip'
         hasher = hashlib.sha256()
         total = 0
-        with opener(url, timeout=30) as response, archive.open('xb') as output:
+        with fetch(url, timeout=60) as response, archive.open('xb') as output:
+            headers = getattr(response, 'headers', None)
+            expected_len = None
+            if headers is not None:
+                try:
+                    raw_len = headers.get('Content-Length')
+                    if raw_len:
+                        expected_len = int(raw_len)
+                except (TypeError, ValueError):
+                    expected_len = None
+            next_report = 8 * 1024 * 1024
             while True:
                 chunk = response.read(1024 * 1024)
                 if not chunk:
@@ -128,8 +204,16 @@ def install(url, expected_sha256, *, confirm=input, opener=urlopen, root=None):
                     raise ValueError('FFmpeg ZIP exceeds the download safety limit')
                 output.write(chunk)
                 hasher.update(chunk)
+                if progress is not None and total >= next_report:
+                    if expected_len:
+                        progress(f'  Downloading FFmpeg… {total / (1024 * 1024):.1f} / {expected_len / (1024 * 1024):.1f} MB')
+                    else:
+                        progress(f'  Downloading FFmpeg… {total / (1024 * 1024):.1f} MB')
+                    next_report += 8 * 1024 * 1024
         if hasher.hexdigest() != digest:
             raise ValueError('FFmpeg ZIP SHA-256 mismatch; installation was rejected')
+        if progress is not None:
+            progress('  Verifying checksum and extracting FFmpeg into private storage…')
         payload = stage / 'payload'
         payload.mkdir()
         _safe_extract(archive, payload)
@@ -139,7 +223,7 @@ def install(url, expected_sha256, *, confirm=input, opener=urlopen, root=None):
             raise ValueError('The verified ZIP does not contain ffmpeg.exe and ffplay.exe together')
         versions = {name: _version(bin_dir / (name + '.exe')) for name in ('ffmpeg', 'ffplay')}
         (stage / 'manifest.json').write_text(json.dumps({
-            'sha256': digest, 'source_host': host, 'versions': versions,
+            'sha256': digest, 'source_host': host, 'source_url': url, 'versions': versions,
         }, indent=2), encoding='utf-8')
         relative_bin = bin_dir.relative_to(stage)
         destination = root / digest
@@ -162,12 +246,86 @@ def install(url, expected_sha256, *, confirm=input, opener=urlopen, root=None):
                                    + ' because recycling failed: ' + str(exc)) from exc
 
 
+def install_default_lgpl(*, confirm=input, opener=None, root=None, progress=print):
+    """Resolve the latest official BtbN Windows x64 LGPL-shared build and install it privately."""
+    if progress is not None:
+        progress('Checking official BtbN FFmpeg-Builds LGPL release checksums…')
+    url, digest, filename = default_lgpl_release(opener=opener)
+    if progress is not None:
+        progress(f'Selected LGPL build: {filename}')
+    return install(url, digest, confirm=confirm, opener=opener, root=root, progress=progress)
+
+
+def _is_interactive_stdin():
+    try:
+        return bool(sys.stdin and sys.stdin.isatty())
+    except Exception:
+        return False
+
+
+def ensure_ffmpeg_available(*, interactive=True, confirm=None, opener=None, root=None,
+                            which=shutil.which, output=print):
+    """Detect missing FFmpeg/FFplay on startup and offer self-bootstrapping LGPL install."""
+    if os.name != 'nt':
+        return bool(which('ffmpeg') and which('ffplay'))
+    has_ffmpeg = bool(private_binary('ffmpeg', root) or which('ffmpeg'))
+    has_ffplay = bool(private_binary('ffplay', root) or which('ffplay'))
+    if has_ffmpeg and has_ffplay:
+        return True
+    if not interactive:
+        return False
+    if confirm is None:
+        if not _is_interactive_stdin():
+            return False
+        confirm = input
+    missing = [name for name, present in (('ffmpeg', has_ffmpeg), ('ffplay', has_ffplay)) if not present]
+    target_root = Path(root) if root is not None else support_root()
+    output(f"\nFFmpeg component(s) not found: {', '.join(missing)}.")
+    output('PAFPlayer can download and install a verified LGPL FFmpeg build privately')
+    output(f'(into {target_root}, with no system PATH changes).')
+    try:
+        answer = confirm('Install FFmpeg automatically now? [Y/n]: ').strip().casefold()
+    except (EOFError, KeyboardInterrupt):
+        output('FFmpeg automatic setup skipped.')
+        return False
+    if answer not in ('', 'y', 'yes'):
+        output('FFmpeg automatic setup skipped. Run "PAFPlayer --setup-ffmpeg" anytime to install it.')
+        return False
+    try:
+        result = install_default_lgpl(
+            confirm=lambda _prompt: 'YES',
+            opener=opener,
+            root=target_root,
+            progress=output,
+        )
+    except (ValueError, OSError, InterruptedError, RuntimeError, zipfile.BadZipFile,
+            subprocess.SubprocessError) as exc:
+        output('Automatic FFmpeg setup failed: ' + str(exc))
+        output('You can retry with "PAFPlayer --setup-ffmpeg" or install FFmpeg manually on PATH.')
+        return False
+    output('FFmpeg ready: ' + result['version'])
+    output('Private binaries: ' + result['path'])
+    return True
+
+
 def run_cli(arguments):
+    if len(arguments) == 0:
+        try:
+            result = install_default_lgpl()
+        except (ValueError, OSError, InterruptedError, RuntimeError, zipfile.BadZipFile,
+                subprocess.SubprocessError) as exc:
+            print('FFmpeg setup: ' + str(exc))
+            print('Manual fallback: install FFmpeg/FFplay yourself, or pass a custom HTTPS-ZIP-URL and SHA-256.')
+            return 1
+        print('FFmpeg ready: ' + result['version'])
+        print('Private binaries: ' + result['path'])
+        print('SHA-256: ' + result['sha256'])
+        return 0
     if len(arguments) != 2:
-        print('Usage: PAFPlayer --setup-ffmpeg HTTPS-ZIP-URL EXPECTED-SHA256')
+        print('Usage: PAFPlayer --setup-ffmpeg [HTTPS-ZIP-URL EXPECTED-SHA256]')
         return 2
     try:
-        result = install(arguments[0], arguments[1])
+        result = install(arguments[0], arguments[1], progress=print)
     except (ValueError, OSError, InterruptedError, RuntimeError, zipfile.BadZipFile,
             subprocess.SubprocessError) as exc:
         print('FFmpeg setup: ' + str(exc))

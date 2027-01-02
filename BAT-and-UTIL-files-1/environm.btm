@@ -2281,7 +2281,8 @@ return
                                 SET READYTODELETE2ROOTALIAS=%READYTODELETE2DRIVE%:\MEDIA\ready-to-delete
                         :PreWatch_Rally_Point
                                 rem                            DELETEAFTERWATCHINGDRIVE=%HD10000G1% %+ rem moved 20240125 after breaking the harddrive's power port
-                                set                            DELETEAFTERWATCHINGDRIVE=%HD10T2%
+                                rem                            DELETEAFTERWATCHINGDRIVE=%HD10T2% %+ rem moved 20270102 to M: (HD22T1) to free U:
+                                set                            DELETEAFTERWATCHINGDRIVE=%HD22T1%
                                 set       DELETEAFTERWATCHING=%DELETEAFTERWATCHINGDRIVE%:\MEDIA\DELETE-AFTER-WATCHING
                                 set                            DELETEAFTERWATCHINGBACKUPDRIVE=%HD6000G1%
                                 SET DELETEAFTERWATCHINGBACKUP1=%DELETEAFTERWATCHINGBACKUPDRIVE%:\BACKUPS\DELETE-AFTER-WATCHING %+ set DELETEAFTERWATCHINGBACKUP=%DELETEAFTERWATCHINGBACKUP1%

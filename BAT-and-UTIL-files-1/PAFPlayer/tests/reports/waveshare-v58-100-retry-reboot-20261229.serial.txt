@@ -1,0 +1,176 @@
+W (184638) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (185305) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (185552) paf_display: Lyric preparation 0.8 ms, cached=0 prelayout=0 scale=256 future_scale=640 sync=0 jobs=0 cache=446784
+I (185552) paf_display: Render profile kind=2 work_ms=244.7 cue=0.000
+I (185633) paf_display: Render profile kind=3 work_ms=81.3 cue=0.000
+I (185694) paf_display: Render profile kind=3 work_ms=42.0 cue=0.000
+W (186032) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (186702) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (187392) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (188092) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (188767) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (189442) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (190134) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (190804) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (191481) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (191530) paf_display: Render profile kind=2 work_ms=44.2 cue=0.000
+W (192158) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (192382) paf_display: Render profile kind=3 work_ms=851.8 cue=0.000
+W (192826) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (193237) paf_display: Render profile kind=3 work_ms=851.8 cue=0.000
+W (193492) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (194092) paf_display: Render profile kind=3 work_ms=851.8 cue=0.000
+W (194232) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (194905) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (194947) paf_display: Render profile kind=3 work_ms=851.9 cue=0.000
+W (195584) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (195802) paf_display: Render profile kind=3 work_ms=852.0 cue=0.000
+W (196247) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (196658) paf_display: Render profile kind=3 work_ms=852.4 cue=0.000
+W (196912) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (197513) paf_display: Render profile kind=3 work_ms=851.4 cue=0.000
+W (197587) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (198254) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (198368) paf_display: Render profile kind=3 work_ms=851.5 cue=0.000
+W (199053) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (199223) paf_display: Render profile kind=3 work_ms=851.5 cue=0.000
+W (199732) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (200078) paf_display: Render profile kind=3 work_ms=851.6 cue=0.000
+W (200428) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (200933) paf_display: Render profile kind=3 work_ms=851.6 cue=0.000
+W (201111) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (201786) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (201788) paf_display: Render profile kind=3 work_ms=851.6 cue=0.000
+W (202449) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (202643) paf_display: Render profile kind=3 work_ms=851.6 cue=0.000
+W (203114) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (203498) paf_display: Render profile kind=3 work_ms=852.0 cue=0.000
+W (203780) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (204353) paf_display: Render profile kind=3 work_ms=851.8 cue=0.000
+W (204447) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (205121) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (205208) paf_display: Render profile kind=3 work_ms=851.8 cue=0.000
+W (205782) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (206063) paf_display: Render profile kind=3 work_ms=851.8 cue=0.000
+W (206448) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (206949) paf_display: Render profile kind=3 work_ms=882.3 cue=0.000
+W (207113) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (207779) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (207804) paf_display: Render profile kind=3 work_ms=851.7 cue=0.000
+W (208441) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (208659) paf_display: Render profile kind=3 work_ms=851.7 cue=0.000
+W (209105) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (209514) paf_display: Render profile kind=3 work_ms=852.1 cue=0.000
+W (209792) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (210369) paf_display: Render profile kind=3 work_ms=852.1 cue=0.000
+W (210458) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (211135) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (211224) paf_display: Render profile kind=3 work_ms=852.2 cue=0.000
+W (211819) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (212079) paf_display: Render profile kind=3 work_ms=851.8 cue=0.000
+W (212484) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (212934) paf_display: Render profile kind=3 work_ms=851.9 cue=0.000
+W (213160) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (213789) paf_display: Render profile kind=3 work_ms=852.0 cue=0.000
+W (213826) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (214498) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (214644) paf_display: Render profile kind=3 work_ms=852.1 cue=0.000
+W (215162) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (215530) paf_display: Render profile kind=3 work_ms=881.9 cue=0.000
+W (215824) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (216385) paf_display: Render profile kind=3 work_ms=852.1 cue=0.000
+W (216488) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (217169) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (217240) paf_display: Render profile kind=3 work_ms=851.8 cue=0.000
+W (217834) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (218095) paf_display: Render profile kind=3 work_ms=851.8 cue=0.000
+W (218502) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (218950) paf_display: Render profile kind=3 work_ms=852.3 cue=0.000
+W (219175) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (219805) paf_display: Render profile kind=3 work_ms=852.0 cue=0.000
+W (219847) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (220511) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (220661) paf_display: Render profile kind=3 work_ms=851.3 cue=0.000
+W (221184) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (221516) paf_display: Render profile kind=3 work_ms=851.4 cue=0.000
+W (221856) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (222371) paf_display: Render profile kind=3 work_ms=851.5 cue=0.000
+W (222524) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (223188) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (223256) paf_display: Render profile kind=3 work_ms=882.1 cue=0.000
+W (223858) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (224111) paf_display: Render profile kind=3 work_ms=851.7 cue=0.000
+W (224540) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (224966) paf_display: Render profile kind=3 work_ms=852.2 cue=0.000
+W (225216) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (225821) paf_display: Render profile kind=3 work_ms=852.1 cue=0.000
+W (225896) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (226558) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (226707) paf_display: Render profile kind=3 work_ms=877.6 cue=0.000
+W (227224) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (227562) paf_display: Render profile kind=3 work_ms=851.8 cue=0.000
+W (227887) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (228417) paf_display: Render profile kind=3 work_ms=851.8 cue=0.000
+W (228549) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (229220) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (229272) paf_display: Render profile kind=3 work_ms=851.8 cue=0.000
+W (229884) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (230127) paf_display: Render profile kind=3 work_ms=852.2 cue=0.000
+W (230571) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (230982) paf_display: Render profile kind=3 work_ms=852.0 cue=0.000
+W (231236) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (231838) paf_display: Render profile kind=3 work_ms=852.3 cue=0.000
+W (231913) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (232580) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (232693) paf_display: Render profile kind=3 work_ms=851.4 cue=0.000
+W (233253) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (233548) paf_display: Render profile kind=3 work_ms=851.5 cue=0.000
+W (233938) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (234403) paf_display: Render profile kind=3 work_ms=851.5 cue=0.000
+W (234632) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (235258) paf_display: Render profile kind=3 work_ms=851.6 cue=0.000
+W (235301) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (236010) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (236113) paf_display: Render profile kind=3 work_ms=851.9 cue=0.000
+W (236674) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (236968) paf_display: Render profile kind=3 work_ms=852.0 cue=0.000
+W (237431) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (237823) paf_display: Render profile kind=3 work_ms=851.7 cue=0.000
+W (238099) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (238678) paf_display: Render profile kind=3 work_ms=851.8 cue=0.000
+W (238771) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (239467) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (239533) paf_display: Render profile kind=3 work_ms=851.8 cue=0.000
+W (240168) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (240388) paf_display: Render profile kind=3 work_ms=851.8 cue=0.000
+W (240844) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (241243) paf_display: Render profile kind=3 work_ms=851.8 cue=0.000
+W (241527) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (242098) paf_display: Render profile kind=3 work_ms=851.8 cue=0.000
+W (242191) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (242878) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (242953) paf_display: Render profile kind=3 work_ms=851.9 cue=0.000
+W (243587) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (243808) paf_display: Render profile kind=3 work_ms=852.4 cue=0.000
+W (244252) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (244664) paf_display: Render profile kind=3 work_ms=851.3 cue=0.000
+W (244925) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (245519) paf_display: Render profile kind=3 work_ms=851.4 cue=0.000
+W (245603) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (246292) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (246374) paf_display: Render profile kind=3 work_ms=851.8 cue=0.000
+W (246979) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (247229) paf_display: Render profile kind=3 work_ms=851.6 cue=0.000
+W (247664) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (248084) paf_display: Render profile kind=3 work_ms=851.5 cue=0.000
+W (248329) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (248939) paf_display: Render profile kind=3 work_ms=851.7 cue=0.000
+W (249050) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (249727) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (249794) paf_display: Render profile kind=3 work_ms=851.7 cue=0.000
+W (250401) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (250649) paf_display: Render profile kind=3 work_ms=852.0 cue=0.000
+W (251090) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+I (251504) paf_display: Render profile kind=3 work_ms=851.8 cue=0.000
+W (251762) paf_network: GET http://192.168.87.72:36661/api/status result=ESP_OK HTTP=503 bytes=367 oversized_or_memory=0 complete=1
+W (251763) waveshare_7b: Rebooting: Waiting for PAFPlayer failed 100 consecutive tries; server 192.168.87.72:666

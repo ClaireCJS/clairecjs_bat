@@ -1,0 +1,946 @@
+I (402762) paf_display: Render profile kind=1 work_ms=13.6 cue=112.040
+I (402775) paf_display: Render profile kind=1 work_ms=11.8 cue=112.040
+I (402932) paf_display: Cached song timeline: 200 cues
+I (402946) paf_swarm_update: Peer update queued
+I (403190) paf_display: Lyric visit=54000 cue=3.900s rendered=4.789s delta_ms=889 uptime_us=402413609
+I (403190) paf_display: Lyric preparation 164.8 ms, cached=1 prelayout=0
+I (403194) paf_display: Render profile kind=2 work_ms=257.6 cue=3.900
+I (403447) paf_display: Render profile kind=3 work_ms=249.8 cue=3.900
+I (403602) paf_display: Lyric visit=54000 cue=5.200s rendered=5.208s delta_ms=8 uptime_us=402832477
+I (403602) paf_display: Lyric preparation 141.5 ms, cached=1 prelayout=0
+I (403634) paf_display: Render profile kind=2 work_ms=143.5 cue=5.200
+I (403882) paf_display: Render profile kind=3 work_ms=275.5 cue=5.200
+I (404014) paf_display: Render profile kind=1 work_ms=34.1 cue=5.200
+I (404014) paf_display: Render profile kind=2 work_ms=34.5 cue=5.200
+I (404056) paf_display: Render profile kind=1 work_ms=25.1 cue=5.200
+I (404839) paf_display: Lyric visit=54000 cue=6.500s rendered=6.521s delta_ms=21 uptime_us=404145499
+I (404842) paf_display: Lyric preparation 81.2 ms, cached=1 prelayout=1
+I (404875) paf_display: Render profile kind=2 work_ms=82.5 cue=6.500
+I (405010) paf_display: Render profile kind=3 work_ms=158.9 cue=6.500
+I (405108) paf_display: Render profile kind=1 work_ms=31.7 cue=6.500
+I (405121) paf_display: Render profile kind=2 work_ms=32.3 cue=6.500
+I (405148) paf_display: Render profile kind=1 work_ms=25.9 cue=6.500
+I (405279) paf_display: Render profile kind=3 work_ms=48.7 cue=6.500
+I (406200) paf_display: Lyric visit=54000 cue=7.800s rendered=7.803s delta_ms=3 uptime_us=405427392
+I (406281) paf_display: Lyric preparation 159.9 ms, cached=1 prelayout=1
+I (406285) paf_display: Render profile kind=2 work_ms=161.7 cue=7.800
+I (406342) paf_display: Render profile kind=3 work_ms=141.9 cue=7.800
+I (406431) paf_display: Render profile kind=1 work_ms=24.9 cue=7.800
+I (406497) paf_display: Render profile kind=1 work_ms=30.6 cue=7.800
+I (406497) paf_display: Render profile kind=2 work_ms=30.9 cue=7.800
+I (407354) paf_display: Lyric preparation 0.7 ms, cached=0 prelayout=0
+I (407427) paf_display: Render profile kind=3 work_ms=57.6 cue=9.100
+I (408684) paf_display: Lyric visit=54000 cue=10.400s rendered=10.401s delta_ms=1 uptime_us=408025383
+I (408698) paf_display: Lyric preparation 30.2 ms, cached=1 prelayout=1
+I (408732) paf_display: Render profile kind=2 work_ms=31.6 cue=10.400
+I (408796) paf_display: Render profile kind=3 work_ms=117.0 cue=10.400
+I (408802) paf_display: Render profile kind=1 work_ms=15.6 cue=10.400
+I (408887) paf_display: Render profile kind=1 work_ms=28.6 cue=10.400
+I (408931) paf_display: Render profile kind=1 work_ms=11.2 cue=10.400
+I (410023) paf_display: Lyric visit=54000 cue=11.700s rendered=11.712s delta_ms=12 uptime_us=409336528
+I (410056) paf_display: Lyric preparation 54.3 ms, cached=1 prelayout=1
+I (410099) paf_display: Render profile kind=2 work_ms=55.1 cue=11.700
+I (410163) paf_display: Render profile kind=3 work_ms=155.8 cue=11.700
+I (410259) paf_display: Render profile kind=1 work_ms=30.5 cue=11.700
+I (410259) paf_display: Render profile kind=2 work_ms=30.9 cue=11.700
+I (410324) paf_display: Render profile kind=1 work_ms=23.2 cue=11.700
+I (411416) paf_display: Lyric visit=54000 cue=13.000s rendered=13.025s delta_ms=25 uptime_us=410649391
+I (411491) paf_display: Lyric preparation 123.5 ms, cached=1 prelayout=1
+I (411495) paf_display: Render profile kind=2 work_ms=125.5 cue=13.000
+I (411556) paf_display: Render profile kind=3 work_ms=117.6 cue=13.000
+I (411588) paf_display: Render profile kind=1 work_ms=14.3 cue=13.000
+I (411652) paf_display: Render profile kind=1 work_ms=24.5 cue=13.000
+I (412709) paf_display: Lyric visit=54000 cue=14.300s rendered=14.308s delta_ms=8 uptime_us=411932451
+I (412709) paf_display: Lyric preparation 165.2 ms, cached=1 prelayout=1
+I (412713) paf_display: Render profile kind=2 work_ms=166.3 cue=14.300
+I (412830) paf_display: Render profile kind=3 work_ms=105.9 cue=14.300
+I (413989) paf_display: Lyric visit=54000 cue=15.600s rendered=15.621s delta_ms=21 uptime_us=413245421
+I (414010) paf_display: Lyric preparation 127.2 ms, cached=1 prelayout=1
+I (414017) paf_display: Render profile kind=2 work_ms=129.2 cue=15.600
+I (414132) paf_display: Render profile kind=3 work_ms=144.5 cue=15.600
+I (415304) paf_display: Lyric visit=54000 cue=16.900s rendered=16.904s delta_ms=4 uptime_us=414528391
+I (415304) paf_display: Lyric preparation 164.3 ms, cached=1 prelayout=1
+I (415308) paf_display: Render profile kind=2 work_ms=165.6 cue=16.900
+I (415476) paf_display: Render profile kind=3 work_ms=167.3 cue=16.900
+I (415707) paf_display: Render profile kind=1 work_ms=10.0 cue=16.900
+I (416707) paf_display: Lyric visit=54000 cue=18.200s rendered=18.217s delta_ms=17 uptime_us=415841419
+I (416741) paf_display: Lyric preparation 252.9 ms, cached=1 prelayout=1
+I (416741) paf_display: Render profile kind=2 work_ms=254.5 cue=18.200
+I (416878) paf_display: Render profile kind=3 work_ms=170.7 cue=18.200
+I (417777) paf_display: Lyric preparation 0.7 ms, cached=0 prelayout=0
+I (417839) paf_display: Render profile kind=3 work_ms=58.4 cue=19.500
+I (417904) paf_display: Render profile kind=1 work_ms=11.4 cue=19.500
+I (417936) paf_display: Render profile kind=1 work_ms=12.3 cue=19.500
+I (417944) paf_display: Render profile kind=1 work_ms=11.3 cue=19.500
+I (417944) paf_display: Render profile kind=1 work_ms=12.0 cue=19.500
+I (417949) paf_display: Render profile kind=1 work_ms=11.5 cue=19.500
+I (417980) paf_display: Render profile kind=1 work_ms=11.8 cue=19.500
+I (417980) paf_display: Render profile kind=1 work_ms=11.9 cue=19.500
+I (418012) paf_display: Render profile kind=1 work_ms=12.8 cue=19.500
+I (418045) paf_display: Render profile kind=1 work_ms=11.3 cue=19.500
+I (418077) paf_display: Render profile kind=1 work_ms=11.3 cue=19.500
+I (418077) paf_display: Render profile kind=1 work_ms=12.4 cue=19.500
+I (418105) paf_display: Render profile kind=1 work_ms=11.0 cue=19.500
+I (418105) paf_display: Render profile kind=1 work_ms=11.9 cue=19.500
+I (418139) paf_display: Render profile kind=1 work_ms=11.5 cue=19.500
+I (418139) paf_display: Render profile kind=1 work_ms=12.0 cue=19.500
+I (418151) paf_display: Render profile kind=1 work_ms=12.0 cue=19.500
+I (418151) paf_display: Render profile kind=1 work_ms=11.4 cue=19.500
+I (418157) paf_display: Render profile kind=1 work_ms=12.2 cue=19.500
+I (418163) paf_display: Render profile kind=1 work_ms=11.1 cue=19.500
+I (418191) paf_display: Render profile kind=1 work_ms=12.0 cue=19.500
+I (418224) paf_display: Render profile kind=1 work_ms=12.2 cue=19.500
+I (418231) paf_display: Render profile kind=1 work_ms=12.3 cue=19.500
+I (418232) paf_display: Render profile kind=1 work_ms=11.2 cue=19.500
+I (418238) paf_display: Render profile kind=1 work_ms=11.9 cue=19.500
+I (418259) paf_display: Render profile kind=1 work_ms=12.1 cue=19.500
+I (418272) paf_display: Render profile kind=1 work_ms=10.9 cue=19.500
+I (418273) paf_display: Render profile kind=1 work_ms=13.6 cue=19.500
+I (418308) paf_display: Render profile kind=1 work_ms=11.2 cue=19.500
+I (418308) paf_display: Render profile kind=1 work_ms=11.1 cue=19.500
+I (418314) paf_display: Render profile kind=1 work_ms=12.8 cue=19.500
+I (418320) paf_display: Render profile kind=1 work_ms=10.8 cue=19.500
+I (418326) paf_display: Render profile kind=1 work_ms=11.4 cue=19.500
+I (418332) paf_display: Render profile kind=1 work_ms=13.0 cue=19.500
+I (418355) paf_display: Render profile kind=1 work_ms=11.1 cue=19.500
+I (418385) paf_display: Render profile kind=1 work_ms=12.3 cue=19.500
+I (418385) paf_display: Render profile kind=1 work_ms=10.7 cue=19.500
+I (418416) paf_display: Render profile kind=1 work_ms=11.7 cue=19.500
+I (418893) esp_image: segment 0: paddr=00320020 vaddr=3c110020 size=6feb4h (458420) map
+I (418924) esp_image: segment 1: paddr=0038fedc vaddr=3fca3800 size=0013ch (   316)
+I (418924) esp_image: segment 2: paddr=00390020 vaddr=42000020 size=10a0ech (1089772) map
+I (419001) esp_image: segment 3: paddr=0049a114 vaddr=3fca393c size=05b24h ( 23332)
+I (419003) esp_image: segment 4: paddr=0049fc40 vaddr=40378000 size=1b784h (112516)
+I (419012) esp_image: segment 5: paddr=004bb3cc vaddr=500000a8 size=00020h (    32)
+I (419013) esp_image: segment 0: paddr=00320020 vaddr=3c110020 size=6feb4h (458420) map
+I (419052) esp_image: segment 1: paddr=0038fedc vaddr=3fca3800 size=0013ch (   316)
+I (419052) esp_image: segment 2: paddr=00390020 vaddr=42000020 size=10a0ech (1089772) map
+I (419132) esp_image: segment 3: paddr=0049a114 vaddr=3fca393c size=05b24h ( 23332)
+I (419134) esp_image: segment 4: paddr=0049fc40 vaddr=40378000 size=1b784h (112516)
+I (419144) esp_image: segment 5: paddr=004bb3cc vaddr=500000a8 size=00020h (    32)
+I (419150) paf_swarm_update: Verified peer firmware. Restarting.
+W (419150) waveshare_7b: Rebooting: Verified firmware update; restarting into the updated app
+I (419237) wifi:state: run -> init (0x0)
+I (419237) wifi:pm stop, total sleep time: 0 us / 415243069 us
+I (419237) wifi:<ba-del>idx:1, tid:0
+I (419238) wifi:<ba-del>idx:0, tid:6
+I (419242) wifi:new:<11,0>, old:<11,0>, ap:<255,255>, sta:<11,0>, prof:1, snd_ch_cfg:0x0
+W (419250) paf_network: Wi-Fi disconnected reason=8
+I (419280) wifi:flush txq
+I (419280) wifi:stop sw txq
+I (419280) wifi:lmac stop hw txq
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x2b (SPI_FAST_FLASH_BOOT)
+Saved PC:0x403840ed
+SPIWP:0xee
+mode:DOUT, clock div:1
+load:0x3fce2820,len:0x1668
+load:0x403c8700,len:0xec0
+load:0x403cb700,len:0x31f4
+entry 0x403c894c
+I (29) boot: ESP-IDF 5.5.3 2nd stage bootloader
+I (29) boot: compile time Dec 26 2026 17:46:16
+I (29) boot: Multicore bootloader
+I (30) boot: chip revision: v0.2
+I (32) boot: efuse block revision: v1.4
+I (36) qio_mode: Enabling default flash chip QIO
+I (40) boot.esp32s3: Boot SPI Speed : 80MHz
+I (44) boot.esp32s3: SPI Mode       : QIO
+I (48) boot.esp32s3: SPI Flash Size : 16MB
+I (52) boot: Enabling RNG early entropy source...
+I (56) boot: Partition Table:
+I (59) boot: ## Label            Usage          Type ST Offset   Length
+I (65) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (71) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (78) boot:  2 factory          factory app      00 00 00010000 00300000
+I (85) boot:  3 otadata          OTA data         01 00 00310000 00002000
+I (91) boot:  4 ota_0            OTA app          00 10 00320000 00300000
+I (98) boot:  5 ota_1            OTA app          00 11 00620000 00300000
+I (104) boot: End of partition table
+I (128) esp_image: segment 0: paddr=00320020 vaddr=3c110020 size=6feb4h (458420) map
+I (196) esp_image: segment 1: paddr=0038fedc vaddr=3fca3800 size=0013ch (   316) load
+I (197) esp_image: segment 2: paddr=00390020 vaddr=42000020 size=10a0ech (1089772) map
+I (362) esp_image: segment 3: paddr=0049a114 vaddr=3fca393c size=05b24h ( 23332) load
+I (367) esp_image: segment 4: paddr=0049fc40 vaddr=40378000 size=1b784h (112516) load
+I (388) esp_image: segment 5: paddr=004bb3cc vaddr=500000a8 size=00020h (    32) load
+I (399) boot: Loaded app from partition at offset 0x320000
+I (399) boot: Disabling RNG early entropy source...
+I (409) flash HPM: with HPM-DC support
+I (409) flash HPM: Enabling flash high speed mode by dummy
+I (409) MSPI Timing: Enter flash timing tuning
+I (411) octal_psram: vendor id    : 0x0d (AP)
+I (415) octal_psram: dev id       : 0x02 (generation 3)
+I (420) octal_psram: density      : 0x03 (64 Mbit)
+I (424) octal_psram: good-die     : 0x01 (Pass)
+I (429) octal_psram: Latency      : 0x01 (Fixed)
+I (433) octal_psram: VCC          : 0x01 (3V)
+I (437) octal_psram: SRF          : 0x01 (Fast Refresh)
+I (442) octal_psram: BurstType    : 0x01 (Hybrid Wrap)
+I (447) octal_psram: BurstLen     : 0x01 (32 Byte)
+I (451) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)
+I (457) octal_psram: DriveStrength: 0x00 (1/1)
+I (461) MSPI Timing: Enter psram timing tuning
+I (471) esp_psram: Found 8MB PSRAM device
+I (471) esp_psram: Speed: 120MHz
+I (491) mmu_psram: Read only data copied and mapped to SPIRAM
+I (553) mmu_psram: Instructions copied and mapped to SPIRAM
+I (553) cpu_start: Multicore app
+I (561) cpu_start: GPIO 44 and 43 are used as console UART I/O pins
+I (562) cpu_start: Pro cpu start user code
+I (562) cpu_start: cpu freq: 240000000 Hz
+I (564) app_init: Application information:
+I (568) app_init: Project name:     pafplayer_waveshare_7b
+I (573) app_init: App version:      1.0.54
+I (577) app_init: Compile time:     Dec 29 2026 04:10:30
+I (582) app_init: ELF file SHA256:  04b6e2ccf...
+I (586) app_init: ESP-IDF:          5.5.3
+I (590) efuse_init: Min chip rev:     v0.0
+I (594) efuse_init: Max chip rev:     v0.99
+I (598) efuse_init: Chip rev:         v0.2
+I (601) heap_init: Initializing. RAM available for dynamic allocation:
+I (608) heap_init: At 3FCB23E0 len 00037330 (220 KiB): RAM
+I (613) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (618) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+I (623) esp_psram: Adding pool of 6656K of PSRAM memory to heap allocator
+I (630) esp_psram: Adding pool of 0K of PSRAM memory gap generated due to end address alignment of drom to the heap allocator
+I (641) spi_flash: detected chip: generic
+I (644) spi_flash: flash io: qio
+I (648) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (654) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (661) main_task: Started on CPU0
+I (674) esp_psram: Reserving pool of 48K of internal memory for DMA/internal allocations
+I (674) main_task: Calling app_main()
+W (675) waveshare_7b: Device boot 3; reason: Verified firmware update; restarting into the updated app
+I (941) GT911: I2C address initialization procedure skipped - using default GT9xx setup
+I (942) GT911: TouchPad_ID:0x39,0x31,0x31
+I (942) GT911: TouchPad_Config_Version:91
+I (945) esp_lvgl:adapter: LVGL adapter initialized successfully
+W (994) esp_lvgl:touch: LV_USE_GESTURE_RECOGNITION is disabled; only single-point pointer events are available
+I (995) esp_lvgl:touch: Touch input device registered successfully (IRQ mode: enabled)
+I (1001) esp_lvgl:adapter: LVGL task started successfully
+I (1311) paf_display: Lyric preparation 114.3 ms, cached=0 prelayout=0 scale=256 future_scale=0 sync=0 jobs=0 cache=0
+I (1311) paf_display: Render profile kind=2 work_ms=114.4 cue=0.000
+I (1355) pp: pp rom version: e7ae62f
+I (1355) net80211: net80211 rom version: e7ae62f
+I (1356) wifi:wifi driver task: 3fce22bc, prio:23, stack:6656, core=0
+I (1360) wifi:wifi firmware version: 4df78f2
+I (1361) wifi:wifi certification version: v7.0
+I (1366) wifi:config NVS flash: enabled
+I (1369) wifi:config nano formatting: disabled
+I (1373) wifi:Init data frame dynamic rx buffer num: 32
+I (1378) wifi:Init static rx mgmt buffer num: 5
+I (1383) wifi:Init management short buffer num: 32
+I (1387) wifi:Init static tx buffer num: 16
+I (1392) wifi:Init tx cache buffer num: 32
+I (1395) wifi:Init static tx FG buffer num: 2
+I (1399) wifi:Init static rx buffer size: 1600
+I (1403) wifi:Init static rx buffer num: 16
+I (1407) wifi:Init dynamic rx buffer num: 32
+I (1411) paf_display: Render profile kind=3 work_ms=66.5 cue=0.000
+I (1412) wifi_init: rx ba win: 16
+I (1420) wifi_init: accept mbox: 6
+I (1423) wifi_init: tcpip mbox: 32
+I (1426) wifi_init: udp mbox: 6
+I (1429) wifi_init: tcp mbox: 6
+I (1432) wifi_init: tcp tx win: 5760
+I (1435) wifi_init: tcp rx win: 5760
+I (1438) wifi_init: tcp mss: 1440
+I (1441) wifi_init: WiFi/LWIP prefer SPIRAM
+I (1445) wifi_init: WiFi IRAM OP enabled
+I (1449) wifi_init: WiFi RX IRAM OP enabled
+I (1453) phy_init: phy_version 711,97bcf0a2,Aug 25 2025,19:04:10
+I (1517) wifi:mode : sta (28:84:85:ae:aa:8c)
+I (1517) wifi:enable tsf
+I (1519) wifi:Set ps type: 0, coexist: 0
+I (1519) paf_network: Playback network worker started
+I (1524) main_task: Returned from app_main()
+I (3990) wifi:new:<11,0>, old:<1,0>, ap:<255,255>, sta:<11,0>, prof:1, snd_ch_cfg:0x0
+I (3991) wifi:state: init -> auth (0xb0)
+I (3998) wifi:state: auth -> assoc (0x0)
+I (4013) wifi:state: assoc -> run (0x10)
+I (4026) wifi:connected with GoogleNest, aid = 3, channel 11, BW20, bssid = cc:f4:11:0c:bd:87
+I (4026) wifi:security: WPA2-PSK, phy: bgn, rssi: -31
+I (4028) wifi:pm start, type: 0
+I (4031) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (4039) wifi:set rx beacon pti, rx_bcn_pti: 0, bcn_timeout: 25000, mt_pti: 0, mt_time: 10000
+I (4048) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us
+I (4055) wifi:AP's beacon interval = 102400 us, DTIM period = 2
+I (4065) wifi:<ba-add>idx:0 (ifx:0, cc:f4:11:0c:bd:87), tid:6, ssn:2, winSize:64
+I (4234) wifi:<ba-add>idx:1 (ifx:0, cc:f4:11:0c:bd:87), tid:0, ssn:0, winSize:64
+I (5078) esp_netif_handlers: sta ip: 192.168.87.100, mask: 255.255.255.0, gw: 192.168.87.1
+I (5078) paf_network: Wi-Fi connected IP=192.168.87.100 gateway=192.168.87.1 player=192.168.87.72:666
+I (5710) paf_display: Cached song timeline: 200 cues
+I (6297) paf_display: Lyric visit=54000 cue=26.000s rendered=27.120s delta_ms=1120 uptime_us=5349668
+I (6298) paf_display: Lyric preparation 322.3 ms, cached=1 prelayout=0 scale=416 future_scale=0 sync=19 jobs=0 cache=165120
+I (6306) paf_display: Render profile kind=2 work_ms=587.3 cue=26.000
+I (6576) paf_display: Render profile kind=3 work_ms=277.7 cue=26.000
+I (6587) waveshare_7b: Backlight registers verified at full brightness
+I (6788) paf_display: Lyric visit=54000 cue=27.300s rendered=27.734s delta_ms=434 uptime_us=5971568
+I (6789) paf_display: Lyric preparation 192.0 ms, cached=1 prelayout=0 scale=352 future_scale=0 sync=18 jobs=0 cache=274816
+I (6797) paf_display: Render profile kind=2 work_ms=211.2 cue=27.300
+I (7111) paf_display: Render profile kind=3 work_ms=314.8 cue=27.300
+I (7187) paf_display: Render profile kind=3 work_ms=45.2 cue=27.300
+I (7263) paf_display: Render profile kind=3 work_ms=68.5 cue=27.300
+I (7340) paf_display: Render profile kind=3 work_ms=67.8 cue=27.300
+I (7417) paf_display: Render profile kind=3 work_ms=67.5 cue=27.300
+I (7492) paf_display: Render profile kind=3 work_ms=68.7 cue=27.300
+I (7759) paf_display: Lyric visit=54000 cue=28.600s rendered=28.628s delta_ms=28 uptime_us=6874944
+I (7760) paf_display: Lyric preparation 259.2 ms, cached=1 prelayout=0 scale=432 future_scale=0 sync=19 jobs=0 cache=326016
+I (7771) paf_display: Render profile kind=2 work_ms=266.3 cue=28.600
+I (8027) paf_display: Render profile kind=3 work_ms=266.5 cue=28.600
+I (8103) paf_display: Render profile kind=3 work_ms=40.7 cue=28.600
+I (8199) paf_display: Render profile kind=1 work_ms=88.5 cue=28.600
+I (8199) paf_display: Render profile kind=2 work_ms=94.5 cue=28.600
+I (8256) paf_display: Render profile kind=3 work_ms=54.5 cue=28.600
+I (8332) paf_display: Render profile kind=3 work_ms=73.2 cue=28.600
+I (8408) paf_display: Render profile kind=3 work_ms=58.2 cue=28.600
+I (8485) paf_display: Render profile kind=3 work_ms=74.7 cue=28.600
+I (8561) paf_display: Render profile kind=3 work_ms=73.6 cue=28.600
+I (8637) paf_display: Render profile kind=3 work_ms=74.4 cue=28.600
+I (8714) paf_display: Render profile kind=3 work_ms=73.4 cue=28.600
+I (8790) paf_display: Render profile kind=3 work_ms=74.3 cue=28.600
+I (8810) paf_display: Lyric preparation 0.4 ms, cached=0 prelayout=0 scale=256 future_scale=0 sync=0 jobs=0 cache=326016
+I (8867) paf_display: Render profile kind=3 work_ms=55.7 cue=29.900
+I (8895) paf_display: Render profile kind=1 work_ms=27.2 cue=29.900
+I (9554) paf_display: Render profile kind=3 work_ms=54.9 cue=29.900
+I (10097) paf_display: Lyric visit=54000 cue=31.200s rendered=31.205s delta_ms=5 uptime_us=9471371
+I (10097) paf_display: Lyric preparation 0.5 ms, cached=1 prelayout=1 scale=544 future_scale=544 sync=0 jobs=0 cache=325184
+I (10241) paf_display: Render profile kind=3 work_ms=143.5 cue=31.200
+I (10256) paf_display: Render profile kind=1 work_ms=13.8 cue=31.200
+I (10343) paf_display: Render profile kind=1 work_ms=25.0 cue=31.200
+I (10393) paf_display: Render profile kind=3 work_ms=48.7 cue=31.200
+I (10470) paf_display: Render profile kind=3 work_ms=64.7 cue=31.200
+I (10546) paf_display: Render profile kind=3 work_ms=67.2 cue=31.200
+I (10622) paf_display: Render profile kind=3 work_ms=67.4 cue=31.200
+I (10699) paf_display: Render profile kind=3 work_ms=68.7 cue=31.200
+I (10775) paf_display: Render profile kind=3 work_ms=69.3 cue=31.200
+I (10851) paf_display: Render profile kind=3 work_ms=73.8 cue=31.200
+I (10928) paf_display: Render profile kind=3 work_ms=73.4 cue=31.200
+I (11004) paf_display: Render profile kind=3 work_ms=73.5 cue=31.200
+I (11081) paf_display: Render profile kind=3 work_ms=74.6 cue=31.200
+I (11157) paf_display: Render profile kind=3 work_ms=73.5 cue=31.200
+I (11233) paf_display: Render profile kind=3 work_ms=74.0 cue=31.200
+I (11310) paf_display: Render profile kind=3 work_ms=74.4 cue=31.200
+I (11386) paf_display: Render profile kind=3 work_ms=73.4 cue=31.200
+I (11462) paf_display: Render profile kind=3 work_ms=74.2 cue=31.200
+I (11510) paf_display: Lyric visit=54000 cue=32.500s rendered=32.573s delta_ms=73 uptime_us=10839389
+I (11511) paf_display: Lyric preparation 46.6 ms, cached=1 prelayout=1 scale=304 future_scale=304 sync=6 jobs=0 cache=319936
+I (11519) paf_display: Render profile kind=2 work_ms=47.3 cue=32.500
+I (11691) paf_display: Render profile kind=3 work_ms=180.4 cue=32.500
+E (11760) HTTP_CLIENT: Incomlete data received, ret=0, 33120/213734 bytes
+W (11760) paf_network: GET http://192.168.87.72:36661/api/art?display=waveshare7b-canvas&index=0 result=ESP_ERR_HTTP_INCOMPLETE_DATA HTTP=200 bytes=33120 oversized_or_memory=0 complete=0
+I (11773) paf_display: Render profile kind=3 work_ms=49.7 cue=32.500
+I (11797) paf_display: Render profile kind=1 work_ms=27.0 cue=32.500
+I (11844) paf_display: Render profile kind=3 work_ms=45.7 cue=32.500
+I (11869) paf_display: Render profile kind=1 work_ms=23.1 cue=32.500
+I (11920) paf_display: Render profile kind=3 work_ms=50.6 cue=32.500
+I (11998) paf_display: Render profile kind=3 work_ms=67.7 cue=32.500
+I (12074) paf_display: Render profile kind=3 work_ms=72.7 cue=32.500
+I (12149) paf_display: Render profile kind=3 work_ms=74.3 cue=32.500
+I (12239) paf_display: Render profile kind=3 work_ms=74.6 cue=32.500
+I (12302) paf_display: Render profile kind=3 work_ms=73.2 cue=32.500
+I (12378) paf_display: Render profile kind=3 work_ms=74.4 cue=32.500
+I (12455) paf_display: Render profile kind=3 work_ms=73.1 cue=32.500
+I (12531) paf_display: Render profile kind=3 work_ms=73.7 cue=32.500
+I (12607) paf_display: Render profile kind=3 work_ms=74.5 cue=32.500
+W (12645) paf_network: GET http://192.168.87.72:36661/api/art result=ESP_OK HTTP=200 bytes=131040 oversized_or_memory=1 complete=1
+I (12684) paf_display: Render profile kind=3 work_ms=73.3 cue=32.500
+I (12760) paf_display: Render profile kind=3 work_ms=73.9 cue=32.500
+I (12763) paf_display: Lyric visit=54000 cue=33.800s rendered=33.871s delta_ms=71 uptime_us=12137391
+I (12764) paf_display: Lyric preparation 0.4 ms, cached=1 prelayout=1 scale=640 future_scale=640 sync=0 jobs=0 cache=321856
+I (12913) paf_display: Render profile kind=3 work_ms=149.1 cue=33.800
+I (12989) paf_display: Render profile kind=3 work_ms=40.6 cue=33.800
+I (13002) paf_display: Render profile kind=1 work_ms=11.3 cue=33.800
+I (13066) paf_display: Render profile kind=3 work_ms=62.9 cue=33.800
+I (13091) paf_display: Render profile kind=1 work_ms=23.9 cue=33.800
+I (13142) paf_display: Render profile kind=3 work_ms=49.8 cue=33.800
+I (13218) paf_display: Render profile kind=3 work_ms=67.9 cue=33.800
+W (13249) paf_network: GET http://192.168.87.72:36661/api/art?display=waveshare7b result=ESP_OK HTTP=200 bytes=130624 oversized_or_memory=1 complete=1
+W (13252) paf_network: Cover unavailable (130624 bytes), will retry
+W (13268) paf_network: GET http://192.168.87.72:36661/api/waveshare/next-art result=ESP_OK HTTP=404 bytes=330 oversized_or_memory=0 complete=1
+I (13296) paf_display: Render profile kind=3 work_ms=72.2 cue=33.800
+I (13371) paf_display: Render profile kind=3 work_ms=73.2 cue=33.800
+I (13447) paf_display: Render profile kind=3 work_ms=74.4 cue=33.800
+I (13524) paf_display: Render profile kind=3 work_ms=74.9 cue=33.800
+I (13600) paf_display: Render profile kind=3 work_ms=73.8 cue=33.800
+I (13688) paf_display: Render profile kind=3 work_ms=74.1 cue=33.800
+I (13753) paf_display: Render profile kind=3 work_ms=74.9 cue=33.800
+I (13829) paf_display: Render profile kind=3 work_ms=74.0 cue=33.800
+I (13905) paf_display: Render profile kind=3 work_ms=74.6 cue=33.800
+I (13982) paf_display: Render profile kind=3 work_ms=74.9 cue=33.800
+I (14058) paf_display: Render profile kind=3 work_ms=73.8 cue=33.800
+I (14060) paf_display: Lyric visit=54000 cue=35.100s rendered=35.172s delta_ms=72 uptime_us=13435391
+I (14088) paf_display: Lyric preparation 0.6 ms, cached=1 prelayout=1 scale=416 future_scale=416 sync=0 jobs=0 cache=324032
+I (14211) paf_display: Render profile kind=3 work_ms=149.6 cue=35.100
+I (14287) paf_display: Render profile kind=3 work_ms=43.5 cue=35.100
+I (14300) paf_display: Render profile kind=1 work_ms=12.1 cue=35.100
+I (14363) paf_display: Render profile kind=3 work_ms=60.7 cue=35.100
+I (14392) paf_display: Render profile kind=1 work_ms=27.2 cue=35.100
+I (14440) paf_display: Render profile kind=3 work_ms=47.4 cue=35.100
+I (14517) paf_display: Render profile kind=3 work_ms=68.0 cue=35.100
+I (14592) paf_display: Render profile kind=3 work_ms=73.6 cue=35.100
+I (14669) paf_display: Render profile kind=3 work_ms=72.4 cue=35.100
+I (14745) paf_display: Render profile kind=3 work_ms=73.7 cue=35.100
+I (14821) paf_display: Render profile kind=3 work_ms=74.6 cue=35.100
+I (14916) paf_display: Render profile kind=3 work_ms=74.0 cue=35.100
+I (14974) paf_display: Render profile kind=3 work_ms=74.3 cue=35.100
+I (15050) paf_display: Render profile kind=3 work_ms=74.3 cue=35.100
+I (15127) paf_display: Render profile kind=3 work_ms=73.6 cue=35.100
+I (15203) paf_display: Render profile kind=3 work_ms=74.5 cue=35.100
+I (15280) paf_display: Render profile kind=3 work_ms=74.7 cue=35.100
+I (15356) paf_display: Render profile kind=3 work_ms=73.3 cue=35.100
+I (15359) paf_display: Lyric visit=54000 cue=36.400s rendered=36.462s delta_ms=62 uptime_us=14733456
+I (15360) paf_display: Lyric preparation 0.4 ms, cached=1 prelayout=1 scale=416 future_scale=416 sync=0 jobs=0 cache=319552
+I (15509) paf_display: Render profile kind=3 work_ms=149.1 cue=36.400
+I (15616) paf_display: Render profile kind=1 work_ms=29.6 cue=36.400
+I (15663) paf_display: Render profile kind=3 work_ms=43.8 cue=36.400
+I (15687) paf_display: Render profile kind=1 work_ms=24.0 cue=36.400
+I (15738) paf_display: Render profile kind=3 work_ms=49.3 cue=36.400
+I (15815) paf_display: Render profile kind=3 work_ms=67.0 cue=36.400
+I (15890) paf_display: Render profile kind=3 work_ms=70.3 cue=36.400
+I (15967) paf_display: Render profile kind=3 work_ms=68.7 cue=36.400
+I (16043) paf_display: Render profile kind=3 work_ms=73.5 cue=36.400
+I (16128) paf_display: Render profile kind=3 work_ms=74.5 cue=36.400
+I (16196) paf_display: Render profile kind=3 work_ms=74.4 cue=36.400
+I (16272) paf_display: Render profile kind=3 work_ms=73.9 cue=36.400
+I (16348) paf_display: Render profile kind=3 work_ms=74.5 cue=36.400
+I (16425) paf_display: Render profile kind=3 work_ms=74.6 cue=36.400
+I (16501) paf_display: Render profile kind=3 work_ms=74.0 cue=36.400
+I (16577) paf_display: Render profile kind=3 work_ms=74.6 cue=36.400
+I (16654) paf_display: Render profile kind=3 work_ms=73.4 cue=36.400
+I (16657) paf_display: Lyric visit=54000 cue=37.700s rendered=37.756s delta_ms=56 uptime_us=16031242
+I (16658) paf_display: Lyric preparation 0.8 ms, cached=1 prelayout=1 scale=352 future_scale=352 sync=0 jobs=0 cache=315840
+I (16806) paf_display: Render profile kind=3 work_ms=149.2 cue=37.700
+I (16883) paf_display: Render profile kind=3 work_ms=46.9 cue=37.700
+I (16911) paf_display: Render profile kind=1 work_ms=27.2 cue=37.700
+I (16959) paf_display: Render profile kind=3 work_ms=46.2 cue=37.700
+I (16983) paf_display: Render profile kind=1 work_ms=23.2 cue=37.700
+I (17035) paf_display: Render profile kind=3 work_ms=51.2 cue=37.700
+I (17113) paf_display: Render profile kind=3 work_ms=66.8 cue=37.700
+I (17189) paf_display: Render profile kind=3 work_ms=67.4 cue=37.700
+I (17266) paf_display: Render profile kind=3 work_ms=70.1 cue=37.700
+I (17341) paf_display: Render profile kind=3 work_ms=73.1 cue=37.700
+I (17417) paf_display: Render profile kind=3 work_ms=72.7 cue=37.700
+I (17494) paf_display: Render profile kind=3 work_ms=74.5 cue=37.700
+I (17570) paf_display: Render profile kind=3 work_ms=73.7 cue=37.700
+I (17646) paf_display: Render profile kind=3 work_ms=74.3 cue=37.700
+I (17723) paf_display: Render profile kind=3 work_ms=74.6 cue=37.700
+I (17799) paf_display: Render profile kind=3 work_ms=73.3 cue=37.700
+I (17875) paf_display: Render profile kind=3 work_ms=74.3 cue=37.700
+I (17952) paf_display: Render profile kind=3 work_ms=74.6 cue=37.700
+I (18023) paf_display: Lyric visit=54000 cue=39.000s rendered=39.058s delta_ms=58 uptime_us=17329388
+I (18023) paf_display: Lyric preparation 68.7 ms, cached=1 prelayout=1 scale=544 future_scale=544 sync=4 jobs=0 cache=324800
+I (18032) paf_display: Render profile kind=2 work_ms=70.3 cue=39.000
+I (18193) paf_display: Render profile kind=3 work_ms=156.9 cue=39.000
+I (18257) paf_display: Render profile kind=3 work_ms=44.5 cue=39.000
+I (18279) paf_display: Render profile kind=1 work_ms=21.1 cue=39.000
+I (18333) paf_display: Render profile kind=3 work_ms=51.1 cue=39.000
+I (18361) paf_display: Render profile kind=1 work_ms=26.3 cue=39.000
+I (18410) paf_display: Render profile kind=3 work_ms=47.4 cue=39.000
+I (18486) paf_display: Render profile kind=3 work_ms=70.4 cue=39.000
+I (18562) paf_display: Render profile kind=3 work_ms=72.7 cue=39.000
+I (18642) paf_display: Render profile kind=3 work_ms=73.9 cue=39.000
+I (18715) paf_display: Render profile kind=3 work_ms=73.0 cue=39.000
+I (18791) paf_display: Render profile kind=3 work_ms=73.3 cue=39.000
+I (18874) paf_display: Render profile kind=3 work_ms=72.8 cue=39.000
+I (18944) paf_display: Render profile kind=3 work_ms=73.0 cue=39.000
+I (19023) paf_display: Render profile kind=3 work_ms=74.0 cue=39.000
+W (19080) paf_network: GET http://192.168.87.72:36661/api/art?display=waveshare7b-canvas&index=0 result=ESP_OK HTTP=200 bytes=131040 oversized_or_memory=1 complete=1
+I (19097) paf_display: Render profile kind=3 work_ms=71.5 cue=39.000
+I (19173) paf_display: Render profile kind=3 work_ms=73.2 cue=39.000
+I (19252) paf_display: Render profile kind=3 work_ms=74.0 cue=39.000
+I (19259) paf_display: Lyric preparation 1.0 ms, cached=0 prelayout=0 scale=256 future_scale=544 sync=0 jobs=0 cache=322240
+I (19326) paf_display: Render profile kind=3 work_ms=72.8 cue=40.300
+I (19479) paf_display: Render profile kind=3 work_ms=75.4 cue=40.300
+I (19784) paf_display: Render profile kind=3 work_ms=73.2 cue=40.300
+W (19892) paf_network: GET http://192.168.87.72:36661/api/art result=ESP_OK HTTP=200 bytes=130624 oversized_or_memory=1 complete=1
+W (20452) paf_network: GET http://192.168.87.72:36661/api/art?display=waveshare7b result=ESP_OK HTTP=200 bytes=131040 oversized_or_memory=1 complete=1
+W (20454) paf_network: Cover unavailable (131040 bytes), will retry
+I (20776) paf_display: Render profile kind=3 work_ms=45.1 cue=40.300
+I (21158) paf_display: Render profile kind=3 work_ms=64.6 cue=40.300
+I (22151) paf_display: Render profile kind=3 work_ms=49.0 cue=40.300
+I (22838) paf_display: Render profile kind=3 work_ms=60.0 cue=40.300
+I (23214) paf_display: Lyric preparation 0.3 ms, cached=0 prelayout=0 scale=256 future_scale=544 sync=0 jobs=0 cache=322240
+I (23312) paf_display: Render profile kind=3 work_ms=81.0 cue=40.300
+I (23525) paf_display: Render profile kind=3 work_ms=67.3 cue=40.300
+I (24517) paf_display: Render profile kind=3 work_ms=49.8 cue=40.300
+I (25204) paf_display: Render profile kind=3 work_ms=44.8 cue=40.300
+W (25373) paf_network: GET http://192.168.87.72:36661/api/waveshare/next-art result=ESP_OK HTTP=404 bytes=330 oversized_or_memory=0 complete=1
+I (25892) paf_display: Render profile kind=3 work_ms=59.3 cue=40.300
+I (26579) paf_display: Render profile kind=3 work_ms=70.1 cue=40.300
+W (26733) paf_network: GET http://192.168.87.72:36661/api/art?display=waveshare7b-canvas&index=0 result=ESP_OK HTTP=200 bytes=130208 oversized_or_memory=1 complete=1
+I (27266) paf_display: Render profile kind=3 work_ms=75.1 cue=40.300
+W (27456) paf_network: GET http://192.168.87.72:36661/api/art result=ESP_OK HTTP=200 bytes=131040 oversized_or_memory=1 complete=1
+I (27571) paf_display: Render profile kind=3 work_ms=43.2 cue=40.300
+W (28087) paf_network: GET http://192.168.87.72:36661/api/art?display=waveshare7b result=ESP_OK HTTP=200 bytes=131040 oversized_or_memory=1 complete=1
+W (28089) paf_network: Cover unavailable (131040 bytes), will retry
+I (28258) paf_display: Render profile kind=3 work_ms=49.6 cue=40.300
+I (28640) paf_display: Render profile kind=3 work_ms=65.4 cue=40.300
+I (29633) paf_display: Render profile kind=3 work_ms=49.9 cue=40.300
+I (30320) paf_display: Render profile kind=3 work_ms=54.8 cue=40.300
+I (31007) paf_display: Render profile kind=3 work_ms=63.9 cue=40.300
+I (31704) paf_display: Render profile kind=3 work_ms=70.3 cue=40.300
+I (32381) paf_display: Render profile kind=3 work_ms=75.3 cue=40.300
+I (32686) paf_display: Render profile kind=3 work_ms=48.7 cue=40.300
+I (33391) paf_display: Render profile kind=3 work_ms=59.7 cue=40.300
+I (34061) paf_display: Render profile kind=3 work_ms=59.8 cue=40.300
+I (34748) paf_display: Render profile kind=3 work_ms=70.1 cue=40.300
+W (35038) paf_network: GET http://192.168.87.72:36661/api/art?display=waveshare7b-canvas&index=0 result=ESP_OK HTTP=200 bytes=130624 oversized_or_memory=1 complete=1
+I (35216) paf_display: Lyric visit=54000 cue=56.300s rendered=56.304s delta_ms=4 uptime_us=34590385
+I (35216) paf_display: Lyric preparation 0.5 ms, cached=1 prelayout=1 scale=544 future_scale=544 sync=0 jobs=0 cache=322240
+I (35358) paf_display: Render profile kind=3 work_ms=142.1 cue=56.300
+I (35374) paf_display: Render profile kind=1 work_ms=14.3 cue=56.300
+I (35465) paf_display: Render profile kind=1 work_ms=27.8 cue=56.300
+I (35511) paf_display: Render profile kind=3 work_ms=44.9 cue=56.300
+I (35587) paf_display: Render profile kind=3 work_ms=64.3 cue=56.300
+I (35667) paf_display: Render profile kind=3 work_ms=66.7 cue=56.300
+I (35740) paf_display: Render profile kind=3 work_ms=67.3 cue=56.300
+I (35817) paf_display: Render profile kind=3 work_ms=69.1 cue=56.300
+I (35893) paf_display: Render profile kind=3 work_ms=68.4 cue=56.300
+I (35969) paf_display: Render profile kind=3 work_ms=73.4 cue=56.300
+I (36046) paf_display: Render profile kind=3 work_ms=74.5 cue=56.300
+I (36122) paf_display: Render profile kind=3 work_ms=73.1 cue=56.300
+I (36198) paf_display: Render profile kind=3 work_ms=74.3 cue=56.300
+I (36275) paf_display: Render profile kind=3 work_ms=74.5 cue=56.300
+I (36351) paf_display: Render profile kind=3 work_ms=73.5 cue=56.300
+I (36427) paf_display: Render profile kind=3 work_ms=73.5 cue=56.300
+W (36449) paf_network: GET http://192.168.87.72:36661/api/art result=ESP_OK HTTP=200 bytes=130816 oversized_or_memory=1 complete=1
+I (36504) paf_display: Render profile kind=3 work_ms=74.3 cue=56.300
+I (36580) paf_display: Render profile kind=3 work_ms=73.4 cue=56.300
+I (36628) paf_display: Lyric visit=54000 cue=57.600s rendered=57.671s delta_ms=71 uptime_us=35957391
+I (36628) paf_display: Lyric preparation 46.5 ms, cached=1 prelayout=1 scale=304 future_scale=304 sync=6 jobs=0 cache=319936
+I (36637) paf_display: Render profile kind=2 work_ms=47.1 cue=57.600
+I (36809) paf_display: Render profile kind=3 work_ms=180.2 cue=57.600
+I (36885) paf_display: Render profile kind=3 work_ms=48.8 cue=57.600
+I (36913) paf_display: Render profile kind=1 work_ms=27.1 cue=57.600
+I (36962) paf_display: Render profile kind=3 work_ms=46.6 cue=57.600
+I (36984) paf_display: Render profile kind=1 work_ms=20.6 cue=57.600
+I (37038) paf_display: Render profile kind=3 work_ms=53.0 cue=57.600
+I (37114) paf_display: Render profile kind=3 work_ms=67.8 cue=57.600
+I (37192) paf_display: Render profile kind=3 work_ms=73.0 cue=57.600
+I (37268) paf_display: Render profile kind=3 work_ms=73.9 cue=57.600
+I (37343) paf_display: Render profile kind=3 work_ms=74.3 cue=57.600
+I (37421) paf_display: Render profile kind=3 work_ms=74.8 cue=57.600
+I (37498) paf_display: Render profile kind=3 work_ms=73.3 cue=57.600
+I (37572) paf_display: Render profile kind=3 work_ms=73.9 cue=57.600
+I (37649) paf_display: Render profile kind=3 work_ms=73.5 cue=57.600
+I (37725) paf_display: Render profile kind=3 work_ms=74.3 cue=57.600
+I (37801) paf_display: Render profile kind=3 work_ms=74.6 cue=57.600
+W (37872) paf_network: GET http://192.168.87.72:36661/api/art?display=waveshare7b result=ESP_OK HTTP=200 bytes=131040 oversized_or_memory=1 complete=1
+W (37874) paf_network: Cover unavailable (131040 bytes), will retry
+I (37882) paf_display: Render profile kind=3 work_ms=73.2 cue=57.600
+I (37886) paf_display: Lyric visit=54000 cue=58.900s rendered=58.969s delta_ms=69 uptime_us=37255390
+I (37895) paf_display: Lyric preparation 0.5 ms, cached=1 prelayout=1 scale=640 future_scale=640 sync=0 jobs=0 cache=321856
+W (37899) paf_network: GET http://192.168.87.72:36661/api/waveshare/next-art result=ESP_OK HTTP=404 bytes=330 oversized_or_memory=0 complete=1
+I (38030) paf_display: Render profile kind=3 work_ms=148.5 cue=58.900
+I (38107) paf_display: Render profile kind=3 work_ms=45.6 cue=58.900
+I (38120) paf_display: Render profile kind=1 work_ms=11.4 cue=58.900
+I (38183) paf_display: Render profile kind=3 work_ms=61.7 cue=58.900
+I (38204) paf_display: Render profile kind=1 work_ms=20.2 cue=58.900
+I (38274) paf_display: Render profile kind=3 work_ms=54.4 cue=58.900
+I (38337) paf_display: Render profile kind=3 work_ms=67.6 cue=58.900
+I (38412) paf_display: Render profile kind=3 work_ms=72.4 cue=58.900
+I (38489) paf_display: Render profile kind=3 work_ms=74.3 cue=58.900
+I (38565) paf_display: Render profile kind=3 work_ms=73.5 cue=58.900
+I (38646) paf_display: Render profile kind=3 work_ms=74.6 cue=58.900
+I (38718) paf_display: Render profile kind=3 work_ms=74.7 cue=58.900
+I (38794) paf_display: Render profile kind=3 work_ms=74.0 cue=58.900
+I (38870) paf_display: Render profile kind=3 work_ms=73.9 cue=58.900
+I (38947) paf_display: Render profile kind=3 work_ms=74.9 cue=58.900
+I (39023) paf_display: Render profile kind=3 work_ms=74.3 cue=58.900
+I (39099) paf_display: Render profile kind=3 work_ms=74.6 cue=58.900
+I (39176) paf_display: Render profile kind=3 work_ms=74.9 cue=58.900
+I (39178) paf_display: Lyric visit=54000 cue=60.200s rendered=60.260s delta_ms=60 uptime_us=38553390
+I (39180) paf_display: Lyric preparation 0.7 ms, cached=1 prelayout=1 scale=416 future_scale=416 sync=0 jobs=0 cache=324032
+I (39328) paf_display: Render profile kind=3 work_ms=149.2 cue=60.200
+I (39405) paf_display: Render profile kind=3 work_ms=44.9 cue=60.200
+I (39418) paf_display: Render profile kind=1 work_ms=12.1 cue=60.200
+I (39482) paf_display: Render profile kind=3 work_ms=60.6 cue=60.200
+I (39514) paf_display: Render profile kind=1 work_ms=31.5 cue=60.200
+I (39514) paf_display: Render profile kind=2 work_ms=31.9 cue=60.200
+I (39557) paf_display: Render profile kind=3 work_ms=42.4 cue=60.200
+I (39635) paf_display: Render profile kind=3 work_ms=68.5 cue=60.200
+I (39710) paf_display: Render profile kind=3 work_ms=73.3 cue=60.200
+I (39786) paf_display: Render profile kind=3 work_ms=73.0 cue=60.200
+I (39863) paf_display: Render profile kind=3 work_ms=73.6 cue=60.200
+I (39939) paf_display: Render profile kind=3 work_ms=73.2 cue=60.200
+I (40015) paf_display: Render profile kind=3 work_ms=74.7 cue=60.200
+I (40092) paf_display: Render profile kind=3 work_ms=73.6 cue=60.200
+I (40168) paf_display: Render profile kind=3 work_ms=74.3 cue=60.200
+I (40245) paf_display: Render profile kind=3 work_ms=74.5 cue=60.200
+I (40321) paf_display: Render profile kind=3 work_ms=73.7 cue=60.200
+I (40397) paf_display: Render profile kind=3 work_ms=73.5 cue=60.200
+I (40474) paf_display: Render profile kind=3 work_ms=75.0 cue=60.200
+I (40477) paf_display: Lyric visit=54000 cue=61.500s rendered=61.561s delta_ms=61 uptime_us=39851388
+I (40478) paf_display: Lyric preparation 0.4 ms, cached=1 prelayout=1 scale=416 future_scale=416 sync=0 jobs=0 cache=319552
+I (40626) paf_display: Render profile kind=3 work_ms=148.6 cue=61.500
+I (40735) paf_display: Render profile kind=1 work_ms=30.5 cue=61.500
+I (40735) paf_display: Render profile kind=2 work_ms=30.7 cue=61.500
+I (40779) paf_display: Render profile kind=3 work_ms=42.4 cue=61.500
+I (40802) paf_display: Render profile kind=1 work_ms=21.6 cue=61.500
+I (40855) paf_display: Render profile kind=3 work_ms=51.9 cue=61.500
+I (40933) paf_display: Render profile kind=3 work_ms=67.8 cue=61.500
+I (41008) paf_display: Render profile kind=3 work_ms=69.7 cue=61.500
+I (41084) paf_display: Render profile kind=3 work_ms=68.7 cue=61.500
+I (41161) paf_display: Render profile kind=3 work_ms=74.8 cue=61.500
+I (41237) paf_display: Render profile kind=3 work_ms=73.4 cue=61.500
+I (41313) paf_display: Render profile kind=3 work_ms=74.4 cue=61.500
+I (41390) paf_display: Render profile kind=3 work_ms=74.7 cue=61.500
+I (41466) paf_display: Render profile kind=3 work_ms=74.0 cue=61.500
+I (41553) paf_display: Render profile kind=3 work_ms=74.6 cue=61.500
+I (41619) paf_display: Render profile kind=3 work_ms=73.1 cue=61.500
+I (41695) paf_display: Render profile kind=3 work_ms=73.7 cue=61.500
+I (41771) paf_display: Render profile kind=3 work_ms=74.6 cue=61.500
+I (41773) paf_display: Lyric visit=54000 cue=62.800s rendered=62.864s delta_ms=64 uptime_us=41148388
+I (41776) paf_display: Lyric preparation 0.6 ms, cached=1 prelayout=1 scale=352 future_scale=352 sync=0 jobs=0 cache=315840
+I (41924) paf_display: Render profile kind=3 work_ms=149.9 cue=62.800
+I (42000) paf_display: Render profile kind=3 work_ms=45.3 cue=62.800
+I (42029) paf_display: Render profile kind=1 work_ms=26.9 cue=62.800
+I (42077) paf_display: Render profile kind=3 work_ms=45.8 cue=62.800
+I (42102) paf_display: Render profile kind=1 work_ms=23.9 cue=62.800
+I (42156) paf_display: Render profile kind=3 work_ms=49.8 cue=62.800
+I (42230) paf_display: Render profile kind=3 work_ms=67.6 cue=62.800
+I (42307) paf_display: Render profile kind=3 work_ms=67.0 cue=62.800
+I (42383) paf_display: Render profile kind=3 work_ms=72.8 cue=62.800
+I (42459) paf_display: Render profile kind=3 work_ms=74.4 cue=62.800
+I (42535) paf_display: Render profile kind=3 work_ms=73.4 cue=62.800
+I (42611) paf_display: Render profile kind=3 work_ms=73.8 cue=62.800
+I (42688) paf_display: Render profile kind=3 work_ms=74.6 cue=62.800
+I (42764) paf_display: Render profile kind=3 work_ms=73.7 cue=62.800
+I (42840) paf_display: Render profile kind=3 work_ms=74.3 cue=62.800
+I (42917) paf_display: Render profile kind=3 work_ms=74.3 cue=62.800
+I (42993) paf_display: Render profile kind=3 work_ms=73.8 cue=62.800
+I (43069) paf_display: Render profile kind=3 work_ms=74.4 cue=62.800
+I (43072) paf_display: Lyric visit=54000 cue=64.100s rendered=64.174s delta_ms=74 uptime_us=42446390
+I (43073) paf_display: Lyric preparation 0.6 ms, cached=1 prelayout=1 scale=432 future_scale=432 sync=0 jobs=0 cache=326016
+I (43222) paf_display: Render profile kind=3 work_ms=149.3 cue=64.100
+I (43298) paf_display: Render profile kind=3 work_ms=48.2 cue=64.100
+I (43320) paf_display: Render profile kind=1 work_ms=20.9 cue=64.100
+I (43375) paf_display: Render profile kind=3 work_ms=52.7 cue=64.100
+I (43426) paf_display: Render profile kind=1 work_ms=29.5 cue=64.100
+I (43453) paf_display: Render profile kind=3 work_ms=44.6 cue=64.100
+I (43527) paf_display: Render profile kind=3 work_ms=67.2 cue=64.100
+I (43605) paf_display: Render profile kind=3 work_ms=68.2 cue=64.100
+I (43681) paf_display: Render profile kind=3 work_ms=69.8 cue=64.100
+I (43756) paf_display: Render profile kind=3 work_ms=74.4 cue=64.100
+I (43833) paf_display: Render profile kind=3 work_ms=74.7 cue=64.100
+I (43909) paf_display: Render profile kind=3 work_ms=72.8 cue=64.100
+I (43985) paf_display: Render profile kind=3 work_ms=74.0 cue=64.100
+I (44062) paf_display: Render profile kind=3 work_ms=73.3 cue=64.100
+I (44138) paf_display: Render profile kind=3 work_ms=74.2 cue=64.100
+I (44214) paf_display: Render profile kind=3 work_ms=73.4 cue=64.100
+I (44291) paf_display: Render profile kind=3 work_ms=73.3 cue=64.100
+I (44293) paf_display: Lyric preparation 0.4 ms, cached=0 prelayout=0 scale=256 future_scale=544 sync=0 jobs=0 cache=325056
+I (44367) paf_display: Render profile kind=3 work_ms=73.5 cue=65.400
+W (44583) paf_network: GET http://192.168.87.72:36661/api/art?display=waveshare7b-canvas&index=0 result=ESP_OK HTTP=200 bytes=130208 oversized_or_memory=1 complete=1
+I (44596) paf_display: Render profile kind=3 work_ms=57.1 cue=65.400
+W (45080) paf_network: GET http://192.168.87.72:36661/api/art result=ESP_OK HTTP=200 bytes=130208 oversized_or_memory=1 complete=1
+I (45589) paf_display: Render profile kind=3 work_ms=50.2 cue=65.400
+I (45592) paf_display: Lyric visit=54000 cue=66.700s rendered=66.700s delta_ms=0 uptime_us=44966390
+I (45593) paf_display: Lyric preparation 0.5 ms, cached=1 prelayout=1 scale=544 future_scale=544 sync=0 jobs=0 cache=325184
+W (45680) paf_network: GET http://192.168.87.72:36661/api/art?display=waveshare7b result=ESP_OK HTTP=200 bytes=130400 oversized_or_memory=1 complete=1
+W (45683) paf_network: Cover unavailable (130400 bytes), will retry
+I (45741) paf_display: Render profile kind=3 work_ms=148.9 cue=66.700
+I (45756) paf_display: Render profile kind=1 work_ms=14.1 cue=66.700
+I (45844) paf_display: Render profile kind=1 work_ms=24.8 cue=66.700
+I (45894) paf_display: Render profile kind=3 work_ms=48.4 cue=66.700
+I (45970) paf_display: Render profile kind=3 work_ms=64.2 cue=66.700
+I (46048) paf_display: Render profile kind=3 work_ms=67.1 cue=66.700
+I (46123) paf_display: Render profile kind=3 work_ms=67.3 cue=66.700
+I (46199) paf_display: Render profile kind=3 work_ms=69.2 cue=66.700
+I (46276) paf_display: Render profile kind=3 work_ms=69.1 cue=66.700
+I (46352) paf_display: Render profile kind=3 work_ms=73.7 cue=66.700
+I (46430) paf_display: Render profile kind=3 work_ms=74.4 cue=66.700
+I (46505) paf_display: Render profile kind=3 work_ms=73.4 cue=66.700
+I (46581) paf_display: Render profile kind=3 work_ms=74.3 cue=66.700
+I (46658) paf_display: Render profile kind=3 work_ms=74.0 cue=66.700
+I (46734) paf_display: Render profile kind=3 work_ms=73.4 cue=66.700
+I (46810) paf_display: Render profile kind=3 work_ms=74.0 cue=66.700
+I (46887) paf_display: Render profile kind=3 work_ms=74.7 cue=66.700
+I (46963) paf_display: Render profile kind=3 work_ms=73.4 cue=66.700
+I (47011) paf_display: Lyric visit=54000 cue=68.000s rendered=68.057s delta_ms=57 uptime_us=46340068
+I (47011) paf_display: Lyric preparation 46.8 ms, cached=1 prelayout=1 scale=304 future_scale=304 sync=6 jobs=0 cache=319936
+I (47020) paf_display: Render profile kind=2 work_ms=47.5 cue=68.000
+I (47192) paf_display: Render profile kind=3 work_ms=180.0 cue=68.000
+I (47270) paf_display: Render profile kind=3 work_ms=50.0 cue=68.000
+I (47296) paf_display: Render profile kind=1 work_ms=25.3 cue=68.000
+I (47345) paf_display: Render profile kind=3 work_ms=47.0 cue=68.000
+I (47367) paf_display: Render profile kind=1 work_ms=20.9 cue=68.000
+I (47421) paf_display: Render profile kind=3 work_ms=52.3 cue=68.000
+I (47497) paf_display: Render profile kind=3 work_ms=67.9 cue=68.000
+I (47574) paf_display: Render profile kind=3 work_ms=73.4 cue=68.000
+I (47650) paf_display: Render profile kind=3 work_ms=73.4 cue=68.000
+I (47726) paf_display: Render profile kind=3 work_ms=72.9 cue=68.000
+I (47803) paf_display: Render profile kind=3 work_ms=74.6 cue=68.000
+I (47879) paf_display: Render profile kind=3 work_ms=73.8 cue=68.000
+I (47955) paf_display: Render profile kind=3 work_ms=74.2 cue=68.000
+I (48032) paf_display: Render profile kind=3 work_ms=74.7 cue=68.000
+I (48108) paf_display: Render profile kind=3 work_ms=73.9 cue=68.000
+I (48184) paf_display: Render profile kind=3 work_ms=74.5 cue=68.000
+I (48261) paf_display: Render profile kind=3 work_ms=73.5 cue=68.000
+I (48264) paf_display: Lyric visit=54000 cue=69.300s rendered=69.367s delta_ms=67 uptime_us=47638388
+I (48265) paf_display: Lyric preparation 0.4 ms, cached=1 prelayout=1 scale=640 future_scale=640 sync=0 jobs=0 cache=321856
+I (48414) paf_display: Render profile kind=3 work_ms=148.8 cue=69.300
+I (48504) paf_display: Render profile kind=3 work_ms=44.5 cue=69.300
+I (48504) paf_display: Render profile kind=1 work_ms=12.3 cue=69.300
+I (48566) paf_display: Render profile kind=3 work_ms=60.5 cue=69.300
+I (48588) paf_display: Render profile kind=1 work_ms=20.4 cue=69.300
+I (48643) paf_display: Render profile kind=3 work_ms=54.0 cue=69.300
+I (48720) paf_display: Render profile kind=3 work_ms=67.2 cue=69.300
+I (48795) paf_display: Render profile kind=3 work_ms=72.5 cue=69.300
+I (48872) paf_display: Render profile kind=3 work_ms=73.4 cue=69.300
+I (48948) paf_display: Render profile kind=3 work_ms=74.0 cue=69.300
+I (49024) paf_display: Render profile kind=3 work_ms=74.0 cue=69.300
+I (49101) paf_display: Render profile kind=3 work_ms=74.7 cue=69.300
+I (49177) paf_display: Render profile kind=3 work_ms=74.2 cue=69.300
+I (49253) paf_display: Render profile kind=3 work_ms=74.6 cue=69.300
+I (49330) paf_display: Render profile kind=3 work_ms=74.9 cue=69.300
+I (49406) paf_display: Render profile kind=3 work_ms=73.5 cue=69.300
+I (49482) paf_display: Render profile kind=3 work_ms=74.6 cue=69.300
+I (49559) paf_display: Render profile kind=3 work_ms=75.0 cue=69.300
+I (49561) paf_display: Lyric visit=54000 cue=70.600s rendered=70.659s delta_ms=59 uptime_us=48936390
+I (49563) paf_display: Lyric preparation 0.7 ms, cached=1 prelayout=1 scale=416 future_scale=416 sync=0 jobs=0 cache=324032
+I (49711) paf_display: Render profile kind=3 work_ms=149.6 cue=70.600
+I (49801) paf_display: Render profile kind=1 work_ms=11.9 cue=70.600
+I (49864) paf_display: Render profile kind=3 work_ms=60.7 cue=70.600
+I (49892) paf_display: Render profile kind=1 work_ms=26.4 cue=70.600
+I (49940) paf_display: Render profile kind=3 work_ms=47.4 cue=70.600
+I (50018) paf_display: Render profile kind=3 work_ms=68.6 cue=70.600
+I (50093) paf_display: Render profile kind=3 work_ms=73.0 cue=70.600
+I (50169) paf_display: Render profile kind=3 work_ms=73.0 cue=70.600
+W (50181) paf_network: GET http://192.168.87.72:36661/api/waveshare/next-art result=ESP_OK HTTP=404 bytes=330 oversized_or_memory=0 complete=1
+I (50246) paf_display: Render profile kind=3 work_ms=72.9 cue=70.600
+I (50322) paf_display: Render profile kind=3 work_ms=74.3 cue=70.600
+I (50398) paf_display: Render profile kind=3 work_ms=74.4 cue=70.600
+I (50475) paf_display: Render profile kind=3 work_ms=73.6 cue=70.600
+I (50553) paf_display: Render profile kind=3 work_ms=74.5 cue=70.600
+I (50628) paf_display: Render profile kind=3 work_ms=74.6 cue=70.600
+I (50704) paf_display: Render profile kind=3 work_ms=73.4 cue=70.600
+I (50780) paf_display: Render profile kind=3 work_ms=73.8 cue=70.600
+I (50857) paf_display: Render profile kind=3 work_ms=74.8 cue=70.600
+I (50860) paf_display: Lyric visit=54000 cue=71.900s rendered=71.954s delta_ms=54 uptime_us=50234390
+I (50861) paf_display: Lyric preparation 0.4 ms, cached=1 prelayout=1 scale=416 future_scale=416 sync=0 jobs=0 cache=319552
+I (51009) paf_display: Render profile kind=3 work_ms=148.9 cue=71.900
+I (51120) paf_display: Render profile kind=1 work_ms=30.4 cue=71.900
+I (51120) paf_display: Render profile kind=2 work_ms=30.6 cue=71.900
+I (51163) paf_display: Render profile kind=3 work_ms=42.3 cue=71.900
+I (51192) paf_display: Render profile kind=1 work_ms=25.5 cue=71.900
+I (51238) paf_display: Render profile kind=3 work_ms=48.2 cue=71.900
+I (51316) paf_display: Render profile kind=3 work_ms=68.0 cue=71.900
+I (51392) paf_display: Render profile kind=3 work_ms=69.7 cue=71.900
+I (51467) paf_display: Render profile kind=3 work_ms=73.1 cue=71.900
+I (51546) paf_display: Render profile kind=3 work_ms=74.5 cue=71.900
+W (51567) paf_network: GET http://192.168.87.72:36661/api/art?display=waveshare7b-canvas&index=0 result=ESP_OK HTTP=200 bytes=130624 oversized_or_memory=1 complete=1
+I (51620) paf_display: Render profile kind=3 work_ms=73.7 cue=71.900
+I (51696) paf_display: Render profile kind=3 work_ms=74.2 cue=71.900
+I (51777) paf_display: Render profile kind=3 work_ms=74.6 cue=71.900
+I (51851) paf_display: Render profile kind=3 work_ms=73.8 cue=71.900
+I (51926) paf_display: Render profile kind=3 work_ms=74.4 cue=71.900
+I (52004) paf_display: Render profile kind=3 work_ms=74.8 cue=71.900
+I (52078) paf_display: Render profile kind=3 work_ms=73.2 cue=71.900
+I (52155) paf_display: Render profile kind=3 work_ms=74.3 cue=71.900
+I (52156) paf_display: Lyric visit=54000 cue=73.200s rendered=73.246s delta_ms=46 uptime_us=51530936
+I (52159) paf_display: Lyric preparation 0.6 ms, cached=1 prelayout=1 scale=352 future_scale=352 sync=0 jobs=0 cache=315840
+W (52190) paf_network: GET http://192.168.87.72:36661/api/art result=ESP_OK HTTP=200 bytes=131040 oversized_or_memory=1 complete=1
+I (52307) paf_display: Render profile kind=3 work_ms=150.2 cue=73.200
+I (52383) paf_display: Render profile kind=3 work_ms=44.2 cue=73.200
+I (52419) paf_display: Render profile kind=1 work_ms=33.3 cue=73.200
+I (52422) paf_display: Render profile kind=2 work_ms=33.6 cue=73.200
+I (52485) paf_display: Render profile kind=1 work_ms=23.4 cue=73.200
+I (52536) paf_display: Render profile kind=3 work_ms=49.9 cue=73.200
+I (52615) paf_display: Render profile kind=3 work_ms=67.7 cue=73.200
+I (52689) paf_display: Render profile kind=3 work_ms=67.3 cue=73.200
+I (52766) paf_display: Render profile kind=3 work_ms=73.1 cue=73.200
+W (52819) paf_network: GET http://192.168.87.72:36661/api/art?display=waveshare7b result=ESP_OK HTTP=200 bytes=130624 oversized_or_memory=1 complete=1
+W (52822) paf_network: Cover unavailable (130624 bytes), will retry
+I (52843) paf_display: Render profile kind=3 work_ms=72.8 cue=73.200
+I (52918) paf_display: Render profile kind=3 work_ms=73.5 cue=73.200
+I (52994) paf_display: Render profile kind=3 work_ms=73.8 cue=73.200
+I (53071) paf_display: Render profile kind=3 work_ms=74.6 cue=73.200
+I (53147) paf_display: Render profile kind=3 work_ms=73.3 cue=73.200
+I (53223) paf_display: Render profile kind=3 work_ms=74.2 cue=73.200
+I (53300) paf_display: Render profile kind=3 work_ms=74.5 cue=73.200
+I (53376) paf_display: Render profile kind=3 work_ms=73.7 cue=73.200
+I (53452) paf_display: Render profile kind=3 work_ms=73.9 cue=73.200
+I (53455) paf_display: Lyric visit=54000 cue=74.500s rendered=74.545s delta_ms=45 uptime_us=52829390
+I (53456) paf_display: Lyric preparation 0.7 ms, cached=1 prelayout=1 scale=432 future_scale=432 sync=0 jobs=0 cache=326016
+I (53621) paf_display: Render profile kind=3 work_ms=149.5 cue=74.500
+I (53681) paf_display: Render profile kind=3 work_ms=45.4 cue=74.500
+I (53703) paf_display: Render profile kind=1 work_ms=20.6 cue=74.500
+I (53758) paf_display: Render profile kind=3 work_ms=53.0 cue=74.500
+I (53786) paf_display: Render profile kind=1 work_ms=26.7 cue=74.500
+I (53834) paf_display: Render profile kind=3 work_ms=47.0 cue=74.500
+I (53910) paf_display: Render profile kind=3 work_ms=67.7 cue=74.500
+I (53988) paf_display: Render profile kind=3 work_ms=68.9 cue=74.500
+I (54063) paf_display: Render profile kind=3 work_ms=69.9 cue=74.500
+I (54139) paf_display: Render profile kind=3 work_ms=70.8 cue=74.500
+I (54216) paf_display: Render profile kind=3 work_ms=74.4 cue=74.500
+I (54292) paf_display: Render profile kind=3 work_ms=73.5 cue=74.500
+I (54368) paf_display: Render profile kind=3 work_ms=74.5 cue=74.500
+I (54445) paf_display: Render profile kind=3 work_ms=73.5 cue=74.500
+I (54521) paf_display: Render profile kind=3 work_ms=73.3 cue=74.500
+I (54597) paf_display: Render profile kind=3 work_ms=74.9 cue=74.500
+I (54674) paf_display: Render profile kind=3 work_ms=73.5 cue=74.500
+I (54750) paf_display: Render profile kind=3 work_ms=73.9 cue=74.500
+I (54752) paf_display: Lyric preparation 0.4 ms, cached=0 prelayout=0 scale=256 future_scale=544 sync=0 jobs=0 cache=325056
+I (54831) paf_display: Render profile kind=3 work_ms=73.9 cue=75.800
+I (55132) paf_display: Render profile kind=3 work_ms=58.3 cue=75.800
+I (55819) paf_display: Render profile kind=3 work_ms=65.5 cue=75.800
+I (56007) paf_display: Lyric visit=54000 cue=77.100s rendered=77.102s delta_ms=2 uptime_us=55381371
+I (56007) paf_display: Lyric preparation 0.7 ms, cached=1 prelayout=1 scale=544 future_scale=544 sync=0 jobs=0 cache=325184
+I (56124) paf_display: Render profile kind=3 work_ms=117.0 cue=77.100
+I (56139) paf_display: Render profile kind=1 work_ms=13.8 cue=77.100
+I (56227) paf_display: Render profile kind=1 work_ms=24.8 cue=77.100
+I (56277) paf_display: Render profile kind=3 work_ms=48.8 cue=77.100
+I (56353) paf_display: Render profile kind=3 work_ms=64.4 cue=77.100
+I (56430) paf_display: Render profile kind=3 work_ms=68.2 cue=77.100
+I (56506) paf_display: Render profile kind=3 work_ms=67.1 cue=77.100
+I (56582) paf_display: Render profile kind=3 work_ms=69.0 cue=77.100
+I (56659) paf_display: Render profile kind=3 work_ms=69.0 cue=77.100
+I (56735) paf_display: Render profile kind=3 work_ms=73.8 cue=77.100
+I (56812) paf_display: Render profile kind=3 work_ms=74.3 cue=77.100
+I (56888) paf_display: Render profile kind=3 work_ms=73.1 cue=77.100
+I (56964) paf_display: Render profile kind=3 work_ms=74.3 cue=77.100
+I (57041) paf_display: Render profile kind=3 work_ms=74.4 cue=77.100
+I (57117) paf_display: Render profile kind=3 work_ms=73.6 cue=77.100
+I (57193) paf_display: Render profile kind=3 work_ms=73.8 cue=77.100
+I (57270) paf_display: Render profile kind=3 work_ms=74.5 cue=77.100
+I (57346) paf_display: Render profile kind=3 work_ms=73.1 cue=77.100
+I (57394) paf_display: Lyric visit=54000 cue=78.400s rendered=78.439s delta_ms=39 uptime_us=56723455
+I (57395) paf_display: Lyric preparation 46.6 ms, cached=1 prelayout=1 scale=304 future_scale=304 sync=6 jobs=0 cache=319936
+I (57403) paf_display: Render profile kind=2 work_ms=47.5 cue=78.400
+I (57575) paf_display: Render profile kind=3 work_ms=179.9 cue=78.400
+I (57651) paf_display: Render profile kind=3 work_ms=49.1 cue=78.400
+I (57677) paf_display: Render profile kind=1 work_ms=25.2 cue=78.400
+I (57735) paf_display: Render profile kind=3 work_ms=48.4 cue=78.400
+I (57751) paf_display: Render profile kind=1 work_ms=21.9 cue=78.400
+I (57804) paf_display: Render profile kind=3 work_ms=51.9 cue=78.400
+I (57880) paf_display: Render profile kind=3 work_ms=67.5 cue=78.400
+I (57958) paf_display: Render profile kind=3 work_ms=73.3 cue=78.400
+I (58033) paf_display: Render profile kind=3 work_ms=73.5 cue=78.400
+I (58110) paf_display: Render profile kind=3 work_ms=73.8 cue=78.400
+I (58186) paf_display: Render profile kind=3 work_ms=73.2 cue=78.400
+I (58262) paf_display: Render profile kind=3 work_ms=73.4 cue=78.400
+I (58338) paf_display: Render profile kind=3 work_ms=74.4 cue=78.400
+I (58415) paf_display: Render profile kind=3 work_ms=74.6 cue=78.400
+I (58493) paf_display: Render profile kind=3 work_ms=74.3 cue=78.400
+I (58567) paf_display: Render profile kind=3 work_ms=73.8 cue=78.400
+I (58644) paf_display: Render profile kind=3 work_ms=73.4 cue=78.400
+I (58647) paf_display: Lyric visit=54000 cue=79.700s rendered=79.737s delta_ms=37 uptime_us=58021390
+I (58648) paf_display: Lyric preparation 0.4 ms, cached=1 prelayout=1 scale=640 future_scale=640 sync=0 jobs=0 cache=321856
+I (58802) paf_display: Render profile kind=3 work_ms=148.8 cue=79.700
+I (58873) paf_display: Render profile kind=3 work_ms=42.2 cue=79.700
+I (58887) paf_display: Render profile kind=1 work_ms=12.2 cue=79.700
+I (58949) paf_display: Render profile kind=3 work_ms=60.9 cue=79.700
+I (58979) paf_display: Render profile kind=1 work_ms=24.3 cue=79.700
+I (59026) paf_display: Render profile kind=3 work_ms=49.2 cue=79.700
+I (59103) paf_display: Render profile kind=3 work_ms=67.3 cue=79.700
+W (59161) paf_network: GET http://192.168.87.72:36661/api/art?display=waveshare7b-canvas&index=0 result=ESP_OK HTTP=200 bytes=130624 oversized_or_memory=1 complete=1
+I (59179) paf_display: Render profile kind=3 work_ms=72.3 cue=79.700
+I (59255) paf_display: Render profile kind=3 work_ms=73.9 cue=79.700
+I (59331) paf_display: Render profile kind=3 work_ms=73.3 cue=79.700
+I (59407) paf_display: Render profile kind=3 work_ms=74.4 cue=79.700
+I (59484) paf_display: Render profile kind=3 work_ms=74.9 cue=79.700
+I (59564) paf_display: Render profile kind=3 work_ms=74.1 cue=79.700
+I (59636) paf_display: Render profile kind=3 work_ms=73.6 cue=79.700
+I (59713) paf_display: Render profile kind=3 work_ms=74.9 cue=79.700
+I (59789) paf_display: Render profile kind=3 work_ms=73.8 cue=79.700
+W (59795) paf_network: GET http://192.168.87.72:36661/api/art result=ESP_OK HTTP=200 bytes=131040 oversized_or_memory=1 complete=1
+I (59865) paf_display: Render profile kind=3 work_ms=74.0 cue=79.700
+I (59944) paf_display: Render profile kind=3 work_ms=75.2 cue=79.700
+I (59945) paf_display: Lyric visit=54000 cue=81.000s rendered=81.035s delta_ms=35 uptime_us=59319390
+I (59949) paf_display: Lyric preparation 0.7 ms, cached=1 prelayout=1 scale=416 future_scale=416 sync=0 jobs=0 cache=324032
+I (60094) paf_display: Render profile kind=3 work_ms=149.4 cue=81.000
+I (60171) paf_display: Render profile kind=3 work_ms=43.4 cue=81.000
+I (60190) paf_display: Render profile kind=1 work_ms=15.4 cue=81.000
+I (60248) paf_display: Render profile kind=3 work_ms=58.1 cue=81.000
+I (60277) paf_display: Render profile kind=1 work_ms=28.4 cue=81.000
+I (60323) paf_display: Render profile kind=3 work_ms=45.4 cue=81.000
+W (60356) paf_network: GET http://192.168.87.72:36661/api/art?display=waveshare7b result=ESP_OK HTTP=200 bytes=130624 oversized_or_memory=1 complete=1
+W (60358) paf_network: Cover unavailable (130624 bytes), will retry
+I (60401) paf_display: Render profile kind=3 work_ms=68.6 cue=81.000
+I (60476) paf_display: Render profile kind=3 work_ms=73.2 cue=81.000
+I (60552) paf_display: Render profile kind=3 work_ms=72.8 cue=81.000
+I (60629) paf_display: Render profile kind=3 work_ms=70.0 cue=81.000
+I (60705) paf_display: Render profile kind=3 work_ms=74.2 cue=81.000
+I (60781) paf_display: Render profile kind=3 work_ms=75.0 cue=81.000
+I (60858) paf_display: Render profile kind=3 work_ms=73.5 cue=81.000
+I (60934) paf_display: Render profile kind=3 work_ms=73.7 cue=81.000
+I (61010) paf_display: Render profile kind=3 work_ms=74.6 cue=81.000
+I (61087) paf_display: Render profile kind=3 work_ms=73.7 cue=81.000
+I (61171) paf_display: Render profile kind=3 work_ms=74.5 cue=81.000
+I (61240) paf_display: Render profile kind=3 work_ms=74.6 cue=81.000
+I (61243) paf_display: Lyric visit=54000 cue=82.300s rendered=82.342s delta_ms=42 uptime_us=60617454
+I (61244) paf_display: Lyric preparation 0.4 ms, cached=1 prelayout=1 scale=416 future_scale=416 sync=0 jobs=0 cache=319552
+I (61392) paf_display: Render profile kind=3 work_ms=148.5 cue=82.300
+I (61469) paf_display: Render profile kind=3 work_ms=40.3 cue=82.300
+I (61501) paf_display: Render profile kind=1 work_ms=31.0 cue=82.300
+I (61502) paf_display: Render profile kind=2 work_ms=31.3 cue=82.300
+I (61546) paf_display: Render profile kind=3 work_ms=42.2 cue=82.300
+I (61571) paf_display: Render profile kind=1 work_ms=24.7 cue=82.300
+I (61621) paf_display: Render profile kind=3 work_ms=49.1 cue=82.300
+I (61698) paf_display: Render profile kind=3 work_ms=67.9 cue=82.300
+I (61774) paf_display: Render profile kind=3 work_ms=69.5 cue=82.300
+I (61850) paf_display: Render profile kind=3 work_ms=68.3 cue=82.300
+I (61927) paf_display: Render profile kind=3 work_ms=67.8 cue=82.300
+I (62003) paf_display: Render profile kind=3 work_ms=73.3 cue=82.300
+I (62079) paf_display: Render profile kind=3 work_ms=73.8 cue=82.300
+I (62156) paf_display: Render profile kind=3 work_ms=74.8 cue=82.300
+I (62232) paf_display: Render profile kind=3 work_ms=73.9 cue=82.300
+I (62309) paf_display: Render profile kind=3 work_ms=73.9 cue=82.300
+W (62372) paf_network: GET http://192.168.87.72:36661/api/waveshare/next-art result=ESP_OK HTTP=404 bytes=330 oversized_or_memory=0 complete=1
+I (62385) paf_display: Render profile kind=3 work_ms=75.1 cue=82.300
+I (62461) paf_display: Render profile kind=3 work_ms=74.0 cue=82.300
+I (62537) paf_display: Render profile kind=3 work_ms=74.5 cue=82.300
+I (62539) paf_display: Lyric visit=54000 cue=83.600s rendered=83.627s delta_ms=27 uptime_us=61914164
+I (62542) paf_display: Lyric preparation 0.6 ms, cached=1 prelayout=1 scale=352 future_scale=352 sync=0 jobs=0 cache=315840
+I (62693) paf_display: Render profile kind=3 work_ms=150.2 cue=83.600
+I (62794) paf_display: Render profile kind=1 work_ms=26.2 cue=83.600
+I (62843) paf_display: Render profile kind=3 work_ms=47.5 cue=83.600
+I (62868) paf_display: Render profile kind=1 work_ms=23.3 cue=83.600
+I (62919) paf_display: Render profile kind=3 work_ms=50.3 cue=83.600
+I (62996) paf_display: Render profile kind=3 work_ms=67.2 cue=83.600
+I (63080) paf_display: Render profile kind=3 work_ms=67.7 cue=83.600
+I (63149) paf_display: Render profile kind=3 work_ms=73.1 cue=83.600
+I (63224) paf_display: Render profile kind=3 work_ms=73.2 cue=83.600
+I (63301) paf_display: Render profile kind=3 work_ms=73.3 cue=83.600
+I (63377) paf_display: Render profile kind=3 work_ms=73.7 cue=83.600
+I (63454) paf_display: Render profile kind=3 work_ms=74.5 cue=83.600
+I (63530) paf_display: Render profile kind=3 work_ms=73.7 cue=83.600
+I (63606) paf_display: Render profile kind=3 work_ms=74.2 cue=83.600
+I (63683) paf_display: Render profile kind=3 work_ms=74.3 cue=83.600
+I (63759) paf_display: Render profile kind=3 work_ms=73.7 cue=83.600
+I (63835) paf_display: Render profile kind=3 work_ms=74.4 cue=83.600
+I (63838) paf_display: Lyric visit=54000 cue=84.900s rendered=84.910s delta_ms=10 uptime_us=63212455
+I (63839) paf_display: Lyric preparation 0.6 ms, cached=1 prelayout=1 scale=432 future_scale=432 sync=0 jobs=0 cache=326016
+I (63988) paf_display: Render profile kind=3 work_ms=149.3 cue=84.900
+I (64064) paf_display: Render profile kind=3 work_ms=48.2 cue=84.900
+I (64086) paf_display: Render profile kind=1 work_ms=20.6 cue=84.900
+I (64158) paf_display: Render profile kind=3 work_ms=53.6 cue=84.900
+I (64171) paf_display: Render profile kind=1 work_ms=28.6 cue=84.900
+I (64217) paf_display: Render profile kind=3 work_ms=44.9 cue=84.900
+I (64293) paf_display: Render profile kind=3 work_ms=67.7 cue=84.900
+I (64371) paf_display: Render profile kind=3 work_ms=68.9 cue=84.900
+I (64446) paf_display: Render profile kind=3 work_ms=70.0 cue=84.900
+I (64522) paf_display: Render profile kind=3 work_ms=70.6 cue=84.900
+I (64599) paf_display: Render profile kind=3 work_ms=74.7 cue=84.900
+I (64675) paf_display: Render profile kind=3 work_ms=73.5 cue=84.900
+I (64751) paf_display: Render profile kind=3 work_ms=74.2 cue=84.900
+I (64828) paf_display: Render profile kind=3 work_ms=74.9 cue=84.900
+I (64904) paf_display: Render profile kind=3 work_ms=74.0 cue=84.900
+I (64980) paf_display: Render profile kind=3 work_ms=74.5 cue=84.900
+I (65057) paf_display: Render profile kind=3 work_ms=73.8 cue=84.900
+I (65133) paf_display: Render profile kind=3 work_ms=74.2 cue=84.900
+I (65135) paf_display: Lyric preparation 0.4 ms, cached=0 prelayout=0 scale=256 future_scale=544 sync=0 jobs=0 cache=325056
+I (65210) paf_display: Render profile kind=3 work_ms=74.0 cue=86.200
+I (65362) paf_display: Render profile kind=3 work_ms=49.7 cue=86.200
+I (66049) paf_display: Render profile kind=3 work_ms=73.5 cue=86.200
+W (66132) paf_network: GET http://192.168.87.72:36661/api/art?display=waveshare7b-canvas&index=0 result=ESP_OK HTTP=200 bytes=130624 oversized_or_memory=1 complete=1
+I (66428) paf_display: Lyric visit=54000 cue=87.500s rendered=87.504s delta_ms=4 uptime_us=65802371
+I (66428) paf_display: Lyric preparation 0.6 ms, cached=1 prelayout=1 scale=544 future_scale=544 sync=0 jobs=0 cache=325184
+I (66587) paf_display: Render profile kind=3 work_ms=155.3 cue=87.500
+W (66592) paf_network: GET http://192.168.87.72:36661/api/art result=ESP_OK HTTP=200 bytes=130624 oversized_or_memory=1 complete=1
+I (66601) paf_display: Render profile kind=1 work_ms=15.3 cue=87.500
+I (66695) paf_display: Render profile kind=1 work_ms=29.2 cue=87.500
+I (66739) paf_display: Render profile kind=3 work_ms=43.4 cue=87.500

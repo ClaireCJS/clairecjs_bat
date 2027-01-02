@@ -1,0 +1,2 @@
+18 inbox tests PASS; 5 appearance/migration tests PASS; GUI smoke test PASS.
+SHA256 fa2e6e43f12e6bfea5a26b07c087ee32bbbb8f11faa52e2fd472b9589af02caf

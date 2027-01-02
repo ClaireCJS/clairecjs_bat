@@ -1,5 +1,17 @@
 # PAFPlayer changelog
 
+## V847 — January 2, 2027
+
+Add interactive FFmpeg self-bootstrapping: when `ffmpeg.exe` or `ffplay.exe` is missing at interactive startup (or when running `PAFPlayer --setup-ffmpeg` with no arguments), PAFPlayer asks the user for consent, resolves the latest official Windows x64 LGPL-2.1+ shared build from `BtbN/FFmpeg-Builds` (`checksums.sha256`), verifies its SHA-256 digest and archive paths, installs privately into `runtime/support/ffmpeg/` without modifying `PATH`, and continues playback. Custom `PAFPlayer --setup-ffmpeg HTTPS-ZIP-URL EXPECTED-SHA256` remains supported. [Release notes](../releases/PAFPlayer_v847_ffmpeg_self_bootstrap_release_notes.md).
+
+## V846 — January 2, 2027
+
+Replace GPL `mutagen` completely with TagLib 2.3.2 (`runtime/support/taglib/tag_c.dll`, static TagLib core elected under MPL-1.1 + static zlib 1.4 + `/MT`) loaded dynamically via `ctypes` (`src/PAFPlayer_taglib.py`, bundled into `PAFPlayer.py`). Migrated `src/PAFPlayer_playlist_window.py` and all direct `PAFPlayer.py` call sites (playlist history fallback, ReplayGain fallback, MP3 duration reconciliation, Alt+3 raw ID3v2 frame browser, V32 embedded lyrics read/write, front-cover extraction, readiness checks, and tests). Added reproducible DLL builder (`tools/build_taglib_dll.py`), `THIRD-PARTY-NOTICES.md`, proprietary All Rights Reserved `LICENSE`, FFmpeg LGPL/GPL redistribution compliance docs, and `tests/test_taglib_metadata.py`. [Release notes](../releases/PAFPlayer_v846_taglib_and_licensing_release_notes.md).
+
+## V845 — January 2, 2027
+
+Remove the `squeezing` Emojimaxx substitution. [Release notes](../releases/PAFPlayer_v845_remove_squeezing_emojimaxx.md).
+
 ## V844 — January 1, 2027
 
 Apply the current root Emojimaxx TODO entries: remove the listed ambiguous substitutions, use paired theater masks for `masks`, and add the Christmas-tree `tannenbaum` mapping. [Release notes](../releases/PAFPlayer_v844_emojimaxx_cleanup_release_notes.md).

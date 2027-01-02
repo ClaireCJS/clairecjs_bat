@@ -1,0 +1,1016 @@
+RESET 1
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0x2b (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DOUT, clock div:1
+load:0x3fce2820,len:0x1668
+load:0x403c8700,len:0xec0
+load:0x403cb700,len:0x31f4
+entry 0x403c894c
+I (26) boot: ESP-IDF 5.5.3 2nd stage bootloader
+I (26) boot: compile time Dec 26 2026 17:46:16
+I (26) boot: Multicore bootloader
+I (26) boot: chip revision: v0.2
+I (29) boot: efuse block revision: v1.4
+I (32) qio_mode: Enabling default flash chip QIO
+I (37) boot.esp32s3: Boot SPI Speed : 80MHz
+I (41) boot.esp32s3: SPI Mode       : QIO
+I (44) boot.esp32s3: SPI Flash Size : 16MB
+I (48) boot: Enabling RNG early entropy source...
+I (53) boot: Partition Table:
+I (55) boot: ## Label            Usage          Type ST Offset   Length
+I (62) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (68) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (75) boot:  2 factory          factory app      00 00 00010000 00300000
+I (81) boot:  3 otadata          OTA data         01 00 00310000 00002000
+I (88) boot:  4 ota_0            OTA app          00 10 00320000 00300000
+I (94) boot:  5 ota_1            OTA app          00 11 00620000 00300000
+I (101) boot: End of partition table
+I (104) esp_image: segment 0: paddr=00320020 vaddr=3c110020 size=6ff44h (458564) map
+I (180) esp_image: segment 1: paddr=0038ff6c vaddr=3fca3800 size=000ach (   172) load
+I (180) esp_image: segment 2: paddr=00390020 vaddr=42000020 size=10a468h (1090664) map
+I (345) esp_image: segment 3: paddr=0049a490 vaddr=3fca38ac size=05bb4h ( 23476) load
+I (350) esp_image: segment 4: paddr=004a004c vaddr=40378000 size=1b784h (112516) load
+I (371) esp_image: segment 5: paddr=004bb7d8 vaddr=500000a8 size=00020h (    32) load
+I (382) boot: Loaded app from partition at offset 0x320000
+I (383) boot: Disabling RNG early entropy source...
+I (393) flash HPM: with HPM-DC support
+I (393) flash HPM: Enabling flash high speed mode by dummy
+I (393) MSPI Timing: Enter flash timing tuning
+I (395) octal_psram: vendor id    : 0x0d (AP)
+I (398) octal_psram: dev id       : 0x02 (generation 3)
+I (403) octal_psram: density      : 0x03 (64 Mbit)
+I (408) octal_psram: good-die     : 0x01 (Pass)
+I (412) octal_psram: Latency      : 0x01 (Fixed)
+I (417) octal_psram: VCC          : 0x01 (3V)
+I (421) octal_psram: SRF          : 0x01 (Fast Refresh)
+I (426) octal_psram: BurstType    : 0x01 (Hybrid Wrap)
+I (430) octal_psram: BurstLen     : 0x01 (32 Byte)
+I (435) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)
+I (440) octal_psram: DriveStrength: 0x00 (1/1)
+I (444) MSPI Timing: Enter psram timing tuning
+I (454) esp_psram: Found 8MB PSRAM device
+I (455) esp_psram: Speed: 120MHz
+I (475) mmu_psram: Read only data copied and mapped to SPIRAM
+I (536) mmu_psram: Instructions copied and mapped to SPIRAM
+I (537) cpu_start: Multicore app
+I (545) cpu_start: GPIO 44 and 43 are used as console UART I/O pins
+I (545) cpu_start: Pro cpu start user code
+I (545) cpu_start: cpu freq: 240000000 Hz
+I (547) app_init: Application information:
+I (551) app_init: Project name:     pafplayer_waveshare_7b
+I (556) app_init: App version:      1.0.58
+I (560) app_init: Compile time:     Dec 29 2026 10:33:57
+I (565) app_init: ELF file SHA256:  5b12b6102...
+I (570) app_init: ESP-IDF:          5.5.3
+I (573) efuse_init: Min chip rev:     v0.0
+I (577) efuse_init: Max chip rev:     v0.99
+I (581) efuse_init: Chip rev:         v0.2
+I (585) heap_init: Initializing. RAM available for dynamic allocation:
+I (591) heap_init: At 3FCB2448 len 000372C8 (220 KiB): RAM
+I (596) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (601) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+I (607) esp_psram: Adding pool of 6656K of PSRAM memory to heap allocator
+I (614) spi_flash: detected chip: generic
+I (617) spi_flash: flash io: qio
+I (620) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (626) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (633) main_task: Started on CPU0
+I (657) esp_psram: Reserving pool of 48K of internal memory for DMA/internal allocations
+I (657) main_task: Calling app_main()
+W (657) waveshare_7b: Device boot 1; reason: Power on
+I (919) GT911: I2C address initialization procedure skipped - using default GT9xx setup
+I (920) GT911: TouchPad_ID:0x39,0x31,0x31
+I (920) GT911: TouchPad_Config_Version:91
+I (923) esp_lvgl:adapter: LVGL adapter initialized successfully
+W (972) esp_lvgl:touch: LV_USE_GESTURE_RECOGNITION is disabled; only single-point pointer events are available
+I (972) esp_lvgl:touch: Touch input device registered successfully (IRQ mode: enabled)
+I (979) esp_lvgl:adapter: LVGL task started successfully
+I (1294) paf_display: Lyric preparation 119.5 ms, cached=0 prelayout=0 scale=256 future_scale=0 sync=0 jobs=0 cache=0
+I (1294) paf_display: Render profile kind=2 work_ms=119.6 cue=0.000
+I (1338) pp: pp rom version: e7ae62f
+I (1338) net80211: net80211 rom version: e7ae62f
+I (1339) wifi:wifi driver task: 3fce22ec, prio:23, stack:6656, core=0
+I (1343) wifi:wifi firmware version: 4df78f2
+I (1344) wifi:wifi certification version: v7.0
+I (1349) wifi:config NVS flash: enabled
+I (1352) wifi:config nano formatting: disabled
+I (1356) wifi:Init data frame dynamic rx buffer num: 32
+I (1361) wifi:Init static rx mgmt buffer num: 5
+I (1365) wifi:Init management short buffer num: 32
+I (1370) wifi:Init static tx buffer num: 16
+I (1374) wifi:Init tx cache buffer num: 32
+I (1378) wifi:Init static tx FG buffer num: 2
+I (1382) wifi:Init static rx buffer size: 1600
+I (1386) wifi:Init static rx buffer num: 16
+I (1390) wifi:Init dynamic rx buffer num: 32
+I (1394) paf_display: Render profile kind=3 work_ms=61.5 cue=0.000
+I (1397) wifi_init: rx ba win: 16
+I (1403) wifi_init: accept mbox: 6
+I (1406) wifi_init: tcpip mbox: 32
+I (1409) wifi_init: udp mbox: 6
+I (1412) wifi_init: tcp mbox: 6
+I (1415) wifi_init: tcp tx win: 5760
+I (1418) wifi_init: tcp rx win: 5760
+I (1421) wifi_init: tcp mss: 1440
+I (1424) wifi_init: WiFi/LWIP prefer SPIRAM
+I (1428) wifi_init: WiFi IRAM OP enabled
+I (1432) wifi_init: WiFi RX IRAM OP enabled
+I (1436) phy_init: phy_version 711,97bcf0a2,Aug 25 2025,19:04:10
+I (1488) wifi:mode : sta (28:84:85:ae:aa:8c)
+I (1488) wifi:enable tsf
+I (1489) wifi:Set ps type: 0, coexist: 0
+I (1490) paf_network: Playback network worker started
+I (1495) main_task: Returned from app_main()
+I (3961) wifi:new:<11,0>, old:<1,0>, ap:<255,255>, sta:<11,0>, prof:1, snd_ch_cfg:0x0
+I (3962) wifi:state: init -> auth (0xb0)
+I (3981) wifi:state: auth -> assoc (0x0)
+I (3993) wifi:state: assoc -> run (0x10)
+I (4051) wifi:connected with GoogleNest, aid = 3, channel 11, BW20, bssid = cc:f4:11:0c:bd:87
+I (4051) wifi:security: WPA2-PSK, phy: bgn, rssi: -29
+I (4053) wifi:pm start, type: 0
+I (4056) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (4064) wifi:set rx beacon pti, rx_bcn_pti: 0, bcn_timeout: 25000, mt_pti: 0, mt_time: 10000
+I (4075) wifi:<ba-add>idx:0 (ifx:0, cc:f4:11:0c:bd:87), tid:6, ssn:2, winSize:64
+I (4100) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us
+I (4101) wifi:AP's beacon interval = 102400 us, DTIM period = 2
+I (4197) wifi:<ba-add>idx:1 (ifx:0, cc:f4:11:0c:bd:87), tid:0, ssn:0, winSize:64
+I (5090) esp_netif_handlers: sta ip: 192.168.87.100, mask: 255.255.255.0, gw: 192.168.87.1
+I (5090) paf_network: Wi-Fi connected IP=192.168.87.100 gateway=192.168.87.1 player=192.168.87.72:666
+I (5710) paf_display: Cached song timeline: 1 cues
+I (5922) paf_display: Lyric preparation 0.2 ms, cached=0 prelayout=0 scale=256 future_scale=0 sync=0 jobs=0 cache=0
+I (5922) paf_display: Render profile kind=2 work_ms=211.5 cue=0.000
+I (6020) paf_display: Render profile kind=3 work_ms=97.5 cue=0.000
+I (6172) paf_display: Render profile kind=3 work_ms=66.6 cue=0.000
+I (6249) paf_network: Loaded reverse Emojimaxx atlas
+I (6558) waveshare_7b: Backlight registers verified at full brightness
+I (7061) paf_display: Render profile kind=3 work_ms=47.8 cue=0.000
+I (7241) paf_display: Render profile kind=3 work_ms=57.1 cue=0.000
+I (7242) paf_display: Displaying cover 1024x600 visit=225
+I (7526) paf_display: Render profile kind=3 work_ms=74.8 cue=0.000
+I (7526) paf_display: Render profile kind=3 work_ms=73.2 cue=0.000
+I (7529) paf_display: Render profile kind=3 work_ms=72.6 cue=0.000
+I (7547) paf_display: Render profile kind=3 work_ms=73.7 cue=0.000
+I (7623) paf_display: Render profile kind=3 work_ms=72.1 cue=0.000
+I (7699) paf_display: Render profile kind=3 work_ms=72.8 cue=0.000
+I (7776) paf_display: Render profile kind=3 work_ms=73.5 cue=0.000
+I (7852) paf_display: Render profile kind=3 work_ms=72.8 cue=0.000
+I (7939) paf_display: Render profile kind=3 work_ms=72.9 cue=0.000
+I (8005) paf_display: Render profile kind=3 work_ms=72.9 cue=0.000
+I (8081) paf_display: Render profile kind=3 work_ms=72.7 cue=0.000
+I (8157) paf_display: Render profile kind=3 work_ms=72.9 cue=0.000
+I (8234) paf_display: Render profile kind=3 work_ms=73.7 cue=0.000
+I (8310) paf_display: Render profile kind=3 work_ms=72.6 cue=0.000
+I (8386) paf_display: Render profile kind=3 work_ms=72.8 cue=0.000
+I (8463) paf_display: Render profile kind=3 work_ms=72.6 cue=0.000
+I (8539) paf_display: Render profile kind=3 work_ms=72.9 cue=0.000
+I (8616) paf_display: Render profile kind=3 work_ms=73.0 cue=0.000
+I (8692) paf_display: Render profile kind=3 work_ms=72.6 cue=0.000
+I (8692) waveshare_7b: Cold-cache startup complete; scanout 30 MHz
+RESET 2
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0x2b (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DOUT, clock div:1
+load:0x3fce2820,len:0x1668
+load:0x403c8700,len:0xec0
+load:0x403cb700,len:0x31f4
+entry 0x403c894c
+I (26) boot: ESP-IDF 5.5.3 2nd stage bootloader
+I (26) boot: compile time Dec 26 2026 17:46:16
+I (26) boot: Multicore bootloader
+I (26) boot: chip revision: v0.2
+I (29) boot: efuse block revision: v1.4
+I (32) qio_mode: Enabling default flash chip QIO
+I (37) boot.esp32s3: Boot SPI Speed : 80MHz
+I (41) boot.esp32s3: SPI Mode       : QIO
+I (44) boot.esp32s3: SPI Flash Size : 16MB
+I (48) boot: Enabling RNG early entropy source...
+I (53) boot: Partition Table:
+I (55) boot: ## Label            Usage          Type ST Offset   Length
+I (62) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (68) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (75) boot:  2 factory          factory app      00 00 00010000 00300000
+I (81) boot:  3 otadata          OTA data         01 00 00310000 00002000
+I (88) boot:  4 ota_0            OTA app          00 10 00320000 00300000
+I (94) boot:  5 ota_1            OTA app          00 11 00620000 00300000
+I (101) boot: End of partition table
+I (104) esp_image: segment 0: paddr=00320020 vaddr=3c110020 size=6ff44h (458564) map
+I (180) esp_image: segment 1: paddr=0038ff6c vaddr=3fca3800 size=000ach (   172) load
+I (180) esp_image: segment 2: paddr=00390020 vaddr=42000020 size=10a468h (1090664) map
+I (345) esp_image: segment 3: paddr=0049a490 vaddr=3fca38ac size=05bb4h ( 23476) load
+I (350) esp_image: segment 4: paddr=004a004c vaddr=40378000 size=1b784h (112516) load
+I (371) esp_image: segment 5: paddr=004bb7d8 vaddr=500000a8 size=00020h (    32) load
+I (382) boot: Loaded app from partition at offset 0x320000
+I (383) boot: Disabling RNG early entropy source...
+I (393) flash HPM: with HPM-DC support
+I (393) flash HPM: Enabling flash high speed mode by dummy
+I (393) MSPI Timing: Enter flash timing tuning
+I (395) octal_psram: vendor id    : 0x0d (AP)
+I (398) octal_psram: dev id       : 0x02 (generation 3)
+I (403) octal_psram: density      : 0x03 (64 Mbit)
+I (408) octal_psram: good-die     : 0x01 (Pass)
+I (412) octal_psram: Latency      : 0x01 (Fixed)
+I (417) octal_psram: VCC          : 0x01 (3V)
+I (421) octal_psram: SRF          : 0x01 (Fast Refresh)
+I (426) octal_psram: BurstType    : 0x01 (Hybrid Wrap)
+I (430) octal_psram: BurstLen     : 0x01 (32 Byte)
+I (435) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)
+I (440) octal_psram: DriveStrength: 0x00 (1/1)
+I (444) MSPI Timing: Enter psram timing tuning
+I (455) esp_psram: Found 8MB PSRAM device
+I (455) esp_psram: Speed: 120MHz
+I (475) mmu_psram: Read only data copied and mapped to SPIRAM
+I (536) mmu_psram: Instructions copied and mapped to SPIRAM
+I (537) cpu_start: Multicore app
+I (545) cpu_start: GPIO 44 and 43 are used as console UART I/O pins
+I (545) cpu_start: Pro cpu start user code
+I (545) cpu_start: cpu freq: 240000000 Hz
+I (547) app_init: Application information:
+I (551) app_init: Project name:     pafplayer_waveshare_7b
+I (556) app_init: App version:      1.0.58
+I (560) app_init: Compile time:     Dec 29 2026 10:33:57
+I (565) app_init: ELF file SHA256:  5b12b6102...
+I (570) app_init: ESP-IDF:          5.5.3
+I (573) efuse_init: Min chip rev:     v0.0
+I (577) efuse_init: Max chip rev:     v0.99
+I (581) efuse_init: Chip rev:         v0.2
+I (585) heap_init: Initializing. RAM available for dynamic allocation:
+I (591) heap_init: At 3FCB2448 len 000372C8 (220 KiB): RAM
+I (596) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (602) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+I (607) esp_psram: Adding pool of 6656K of PSRAM memory to heap allocator
+I (614) spi_flash: detected chip: generic
+I (617) spi_flash: flash io: qio
+I (620) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (626) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (633) main_task: Started on CPU0
+I (657) esp_psram: Reserving pool of 48K of internal memory for DMA/internal allocations
+I (657) main_task: Calling app_main()
+W (657) waveshare_7b: Device boot 1; reason: Power on
+I (919) GT911: I2C address initialization procedure skipped - using default GT9xx setup
+I (920) GT911: TouchPad_ID:0x39,0x31,0x31
+I (920) GT911: TouchPad_Config_Version:91
+I (923) esp_lvgl:adapter: LVGL adapter initialized successfully
+W (972) esp_lvgl:touch: LV_USE_GESTURE_RECOGNITION is disabled; only single-point pointer events are available
+I (972) esp_lvgl:touch: Touch input device registered successfully (IRQ mode: enabled)
+I (979) esp_lvgl:adapter: LVGL task started successfully
+I (1294) paf_display: Lyric preparation 119.5 ms, cached=0 prelayout=0 scale=256 future_scale=0 sync=0 jobs=0 cache=0
+I (1294) paf_display: Render profile kind=2 work_ms=119.6 cue=0.000
+I (1338) pp: pp rom version: e7ae62f
+I (1338) net80211: net80211 rom version: e7ae62f
+I (1339) wifi:wifi driver task: 3fce22ec, prio:23, stack:6656, core=0
+I (1343) wifi:wifi firmware version: 4df78f2
+I (1344) wifi:wifi certification version: v7.0
+I (1349) wifi:config NVS flash: enabled
+I (1352) wifi:config nano formatting: disabled
+I (1356) wifi:Init data frame dynamic rx buffer num: 32
+I (1361) wifi:Init static rx mgmt buffer num: 5
+I (1365) wifi:Init management short buffer num: 32
+I (1370) wifi:Init static tx buffer num: 16
+I (1374) wifi:Init tx cache buffer num: 32
+I (1378) wifi:Init static tx FG buffer num: 2
+I (1382) wifi:Init static rx buffer size: 1600
+I (1386) wifi:Init static rx buffer num: 16
+I (1390) wifi:Init dynamic rx buffer num: 32
+I (1394) paf_display: Render profile kind=3 work_ms=61.5 cue=0.000
+I (1397) wifi_init: rx ba win: 16
+I (1403) wifi_init: accept mbox: 6
+I (1406) wifi_init: tcpip mbox: 32
+I (1409) wifi_init: udp mbox: 6
+I (1412) wifi_init: tcp mbox: 6
+I (1415) wifi_init: tcp tx win: 5760
+I (1418) wifi_init: tcp rx win: 5760
+I (1421) wifi_init: tcp mss: 1440
+I (1424) wifi_init: WiFi/LWIP prefer SPIRAM
+I (1428) wifi_init: WiFi IRAM OP enabled
+I (1432) wifi_init: WiFi RX IRAM OP enabled
+I (1436) phy_init: phy_version 711,97bcf0a2,Aug 25 2025,19:04:10
+I (1494) wifi:mode : sta (28:84:85:ae:aa:8c)
+I (1494) wifi:enable tsf
+I (1495) wifi:Set ps type: 0, coexist: 0
+I (1495) paf_network: Playback network worker started
+I (1500) main_task: Returned from app_main()
+I (3966) wifi:new:<11,0>, old:<1,0>, ap:<255,255>, sta:<11,0>, prof:1, snd_ch_cfg:0x0
+I (3967) wifi:state: init -> auth (0xb0)
+I (3994) wifi:state: auth -> assoc (0x0)
+I (4004) wifi:state: assoc -> run (0x10)
+I (4014) wifi:connected with GoogleNest, aid = 3, channel 11, BW20, bssid = cc:f4:11:0c:bd:87
+I (4014) wifi:security: WPA2-PSK, phy: bgn, rssi: -30
+I (4016) wifi:pm start, type: 0
+I (4019) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (4027) wifi:set rx beacon pti, rx_bcn_pti: 0, bcn_timeout: 25000, mt_pti: 0, mt_time: 10000
+I (4039) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us
+I (4043) wifi:AP's beacon interval = 102400 us, DTIM period = 2
+I (4049) wifi:<ba-add>idx:0 (ifx:0, cc:f4:11:0c:bd:87), tid:6, ssn:2, winSize:64
+I (4996) wifi:<ba-add>idx:1 (ifx:0, cc:f4:11:0c:bd:87), tid:0, ssn:0, winSize:64
+I (5066) esp_netif_handlers: sta ip: 192.168.87.100, mask: 255.255.255.0, gw: 192.168.87.1
+I (5066) paf_network: Wi-Fi connected IP=192.168.87.100 gateway=192.168.87.1 player=192.168.87.72:666
+I (5636) paf_display: Cached song timeline: 1 cues
+I (5847) paf_display: Lyric preparation 0.2 ms, cached=0 prelayout=0 scale=256 future_scale=0 sync=0 jobs=0 cache=0
+I (5848) paf_display: Render profile kind=2 work_ms=211.2 cue=0.000
+I (5943) paf_display: Render profile kind=3 work_ms=95.5 cue=0.000
+I (6020) paf_display: Render profile kind=3 work_ms=59.2 cue=0.000
+I (6272) paf_network: Loaded reverse Emojimaxx atlas
+I (6563) waveshare_7b: Backlight registers verified at full brightness
+I (7019) paf_display: Render profile kind=3 work_ms=42.1 cue=0.000
+I (7090) paf_display: Render profile kind=3 work_ms=52.2 cue=0.000
+I (7090) paf_display: Displaying cover 1024x600 visit=225
+I (7348) paf_display: Render profile kind=3 work_ms=73.9 cue=0.000
+I (7351) paf_display: Render profile kind=3 work_ms=73.3 cue=0.000
+I (7354) paf_display: Render profile kind=3 work_ms=73.1 cue=0.000
+I (7396) paf_display: Render profile kind=3 work_ms=72.6 cue=0.000
+I (7470) paf_display: Render profile kind=3 work_ms=72.3 cue=0.000
+I (7547) paf_display: Render profile kind=3 work_ms=73.1 cue=0.000
+I (7623) paf_display: Render profile kind=3 work_ms=72.7 cue=0.000
+I (7699) paf_display: Render profile kind=3 work_ms=72.9 cue=0.000
+I (7776) paf_display: Render profile kind=3 work_ms=73.2 cue=0.000
+I (7852) paf_display: Render profile kind=3 work_ms=72.8 cue=0.000
+I (7928) paf_display: Render profile kind=3 work_ms=73.0 cue=0.000
+I (8005) paf_display: Render profile kind=3 work_ms=73.2 cue=0.000
+I (8083) paf_display: Render profile kind=3 work_ms=72.9 cue=0.000
+I (8157) paf_display: Render profile kind=3 work_ms=72.4 cue=0.000
+I (8234) paf_display: Render profile kind=3 work_ms=72.7 cue=0.000
+I (8310) paf_display: Render profile kind=3 work_ms=72.7 cue=0.000
+I (8386) paf_display: Render profile kind=3 work_ms=73.2 cue=0.000
+I (8463) paf_display: Render profile kind=3 work_ms=72.4 cue=0.000
+I (8539) paf_display: Render profile kind=3 work_ms=72.8 cue=0.000
+I (8539) waveshare_7b: Cold-cache startup complete; scanout 30 MHz
+RESET 3
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0x2b (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DOUT, clock div:1
+load:0x3fce2820,len:0x1668
+load:0x403c8700,len:0xec0
+load:0x403cb700,len:0x31f4
+entry 0x403c894c
+I (26) boot: ESP-IDF 5.5.3 2nd stage bootloader
+I (26) boot: compile time Dec 26 2026 17:46:16
+I (26) boot: Multicore bootloader
+I (26) boot: chip revision: v0.2
+I (29) boot: efuse block revision: v1.4
+I (32) qio_mode: Enabling default flash chip QIO
+I (37) boot.esp32s3: Boot SPI Speed : 80MHz
+I (41) boot.esp32s3: SPI Mode       : QIO
+I (44) boot.esp32s3: SPI Flash Size : 16MB
+I (48) boot: Enabling RNG early entropy source...
+I (53) boot: Partition Table:
+I (55) boot: ## Label            Usage          Type ST Offset   Length
+I (62) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (68) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (75) boot:  2 factory          factory app      00 00 00010000 00300000
+I (81) boot:  3 otadata          OTA data         01 00 00310000 00002000
+I (88) boot:  4 ota_0            OTA app          00 10 00320000 00300000
+I (94) boot:  5 ota_1            OTA app          00 11 00620000 00300000
+I (101) boot: End of partition table
+I (104) esp_image: segment 0: paddr=00320020 vaddr=3c110020 size=6ff44h (458564) map
+I (180) esp_image: segment 1: paddr=0038ff6c vaddr=3fca3800 size=000ach (   172) load
+I (180) esp_image: segment 2: paddr=00390020 vaddr=42000020 size=10a468h (1090664) map
+I (345) esp_image: segment 3: paddr=0049a490 vaddr=3fca38ac size=05bb4h ( 23476) load
+I (350) esp_image: segment 4: paddr=004a004c vaddr=40378000 size=1b784h (112516) load
+I (371) esp_image: segment 5: paddr=004bb7d8 vaddr=500000a8 size=00020h (    32) load
+I (382) boot: Loaded app from partition at offset 0x320000
+I (383) boot: Disabling RNG early entropy source...
+I (393) flash HPM: with HPM-DC support
+I (393) flash HPM: Enabling flash high speed mode by dummy
+I (393) MSPI Timing: Enter flash timing tuning
+I (395) octal_psram: vendor id    : 0x0d (AP)
+I (398) octal_psram: dev id       : 0x02 (generation 3)
+I (403) octal_psram: density      : 0x03 (64 Mbit)
+I (408) octal_psram: good-die     : 0x01 (Pass)
+I (412) octal_psram: Latency      : 0x01 (Fixed)
+I (417) octal_psram: VCC          : 0x01 (3V)
+I (421) octal_psram: SRF          : 0x01 (Fast Refresh)
+I (426) octal_psram: BurstType    : 0x01 (Hybrid Wrap)
+I (430) octal_psram: BurstLen     : 0x01 (32 Byte)
+I (435) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)
+I (440) octal_psram: DriveStrength: 0x00 (1/1)
+I (444) MSPI Timing: Enter psram timing tuning
+I (455) esp_psram: Found 8MB PSRAM device
+I (455) esp_psram: Speed: 120MHz
+I (475) mmu_psram: Read only data copied and mapped to SPIRAM
+I (536) mmu_psram: Instructions copied and mapped to SPIRAM
+I (537) cpu_start: Multicore app
+I (545) cpu_start: GPIO 44 and 43 are used as console UART I/O pins
+I (545) cpu_start: Pro cpu start user code
+I (545) cpu_start: cpu freq: 240000000 Hz
+I (547) app_init: Application information:
+I (551) app_init: Project name:     pafplayer_waveshare_7b
+I (556) app_init: App version:      1.0.58
+I (560) app_init: Compile time:     Dec 29 2026 10:33:57
+I (565) app_init: ELF file SHA256:  5b12b6102...
+I (570) app_init: ESP-IDF:          5.5.3
+I (573) efuse_init: Min chip rev:     v0.0
+I (577) efuse_init: Max chip rev:     v0.99
+I (581) efuse_init: Chip rev:         v0.2
+I (585) heap_init: Initializing. RAM available for dynamic allocation:
+I (591) heap_init: At 3FCB2448 len 000372C8 (220 KiB): RAM
+I (596) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (602) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+I (607) esp_psram: Adding pool of 6656K of PSRAM memory to heap allocator
+I (614) spi_flash: detected chip: generic
+I (617) spi_flash: flash io: qio
+I (620) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (626) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (633) main_task: Started on CPU0
+I (657) esp_psram: Reserving pool of 48K of internal memory for DMA/internal allocations
+I (657) main_task: Calling app_main()
+W (657) waveshare_7b: Device boot 1; reason: Power on
+I (919) GT911: I2C address initialization procedure skipped - using default GT9xx setup
+I (920) GT911: TouchPad_ID:0x39,0x31,0x31
+I (920) GT911: TouchPad_Config_Version:91
+I (923) esp_lvgl:adapter: LVGL adapter initialized successfully
+W (972) esp_lvgl:touch: LV_USE_GESTURE_RECOGNITION is disabled; only single-point pointer events are available
+I (972) esp_lvgl:touch: Touch input device registered successfully (IRQ mode: enabled)
+I (979) esp_lvgl:adapter: LVGL task started successfully
+I (1294) paf_display: Lyric preparation 119.5 ms, cached=0 prelayout=0 scale=256 future_scale=0 sync=0 jobs=0 cache=0
+I (1294) paf_display: Render profile kind=2 work_ms=119.6 cue=0.000
+I (1338) pp: pp rom version: e7ae62f
+I (1338) net80211: net80211 rom version: e7ae62f
+I (1339) wifi:wifi driver task: 3fce22ec, prio:23, stack:6656, core=0
+I (1343) wifi:wifi firmware version: 4df78f2
+I (1344) wifi:wifi certification version: v7.0
+I (1349) wifi:config NVS flash: enabled
+I (1352) wifi:config nano formatting: disabled
+I (1356) wifi:Init data frame dynamic rx buffer num: 32
+I (1361) wifi:Init static rx mgmt buffer num: 5
+I (1365) wifi:Init management short buffer num: 32
+I (1370) wifi:Init static tx buffer num: 16
+I (1374) wifi:Init tx cache buffer num: 32
+I (1378) wifi:Init static tx FG buffer num: 2
+I (1382) wifi:Init static rx buffer size: 1600
+I (1386) wifi:Init static rx buffer num: 16
+I (1390) wifi:Init dynamic rx buffer num: 32
+I (1394) paf_display: Render profile kind=3 work_ms=61.5 cue=0.000
+I (1397) wifi_init: rx ba win: 16
+I (1403) wifi_init: accept mbox: 6
+I (1406) wifi_init: tcpip mbox: 32
+I (1409) wifi_init: udp mbox: 6
+I (1412) wifi_init: tcp mbox: 6
+I (1415) wifi_init: tcp tx win: 5760
+I (1418) wifi_init: tcp rx win: 5760
+I (1421) wifi_init: tcp mss: 1440
+I (1424) wifi_init: WiFi/LWIP prefer SPIRAM
+I (1428) wifi_init: WiFi IRAM OP enabled
+I (1432) wifi_init: WiFi RX IRAM OP enabled
+I (1436) phy_init: phy_version 711,97bcf0a2,Aug 25 2025,19:04:10
+I (1482) wifi:mode : sta (28:84:85:ae:aa:8c)
+I (1482) wifi:enable tsf
+I (1484) wifi:Set ps type: 0, coexist: 0
+I (1484) paf_network: Playback network worker started
+I (1489) main_task: Returned from app_main()
+I (3955) wifi:new:<11,0>, old:<1,0>, ap:<255,255>, sta:<11,0>, prof:1, snd_ch_cfg:0x0
+I (3955) wifi:state: init -> auth (0xb0)
+I (3987) wifi:state: auth -> assoc (0x0)
+I (3993) wifi:state: assoc -> run (0x10)
+I (4004) wifi:connected with GoogleNest, aid = 3, channel 11, BW20, bssid = cc:f4:11:0c:bd:87
+I (4005) wifi:security: WPA2-PSK, phy: bgn, rssi: -29
+I (4006) wifi:pm start, type: 0
+I (4009) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (4017) wifi:set rx beacon pti, rx_bcn_pti: 0, bcn_timeout: 25000, mt_pti: 0, mt_time: 10000
+I (4029) wifi:<ba-add>idx:0 (ifx:0, cc:f4:11:0c:bd:87), tid:6, ssn:2, winSize:64
+I (4063) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us
+I (4064) wifi:AP's beacon interval = 102400 us, DTIM period = 2
+I (4198) wifi:<ba-add>idx:1 (ifx:0, cc:f4:11:0c:bd:87), tid:0, ssn:0, winSize:64
+I (5041) esp_netif_handlers: sta ip: 192.168.87.100, mask: 255.255.255.0, gw: 192.168.87.1
+I (5041) paf_network: Wi-Fi connected IP=192.168.87.100 gateway=192.168.87.1 player=192.168.87.72:666
+I (5627) paf_display: Cached song timeline: 1 cues
+I (5837) paf_display: Lyric preparation 0.5 ms, cached=0 prelayout=0 scale=256 future_scale=0 sync=0 jobs=0 cache=0
+I (5838) paf_display: Render profile kind=2 work_ms=210.3 cue=0.000
+I (5952) paf_display: Render profile kind=3 work_ms=41.2 cue=0.000
+I (6029) paf_network: Loaded reverse Emojimaxx atlas
+I (6172) paf_display: Render profile kind=3 work_ms=52.0 cue=0.000
+I (6552) waveshare_7b: Backlight registers verified at full brightness
+I (6790) paf_display: Render profile kind=3 work_ms=67.1 cue=0.000
+I (7242) paf_display: Displaying cover 1024x600 visit=225
+I (7247) paf_display: Render profile kind=3 work_ms=42.8 cue=0.000
+I (7521) paf_display: Render profile kind=3 work_ms=74.7 cue=0.000
+I (7524) paf_display: Render profile kind=3 work_ms=73.2 cue=0.000
+I (7527) paf_display: Render profile kind=3 work_ms=72.8 cue=0.000
+I (7548) paf_display: Render profile kind=3 work_ms=73.2 cue=0.000
+I (7623) paf_display: Render profile kind=3 work_ms=72.0 cue=0.000
+I (7699) paf_display: Render profile kind=3 work_ms=73.1 cue=0.000
+I (7776) paf_display: Render profile kind=3 work_ms=73.2 cue=0.000
+I (7852) paf_display: Render profile kind=3 work_ms=72.8 cue=0.000
+I (7928) paf_display: Render profile kind=3 work_ms=72.9 cue=0.000
+I (8005) paf_display: Render profile kind=3 work_ms=73.5 cue=0.000
+I (8093) paf_display: Render profile kind=3 work_ms=73.1 cue=0.000
+I (8157) paf_display: Render profile kind=3 work_ms=72.4 cue=0.000
+I (8234) paf_display: Render profile kind=3 work_ms=72.4 cue=0.000
+I (8310) paf_display: Render profile kind=3 work_ms=72.8 cue=0.000
+I (8386) paf_display: Render profile kind=3 work_ms=72.9 cue=0.000
+I (8463) paf_display: Render profile kind=3 work_ms=72.6 cue=0.000
+I (8539) paf_display: Render profile kind=3 work_ms=72.8 cue=0.000
+I (8615) paf_display: Render profile kind=3 work_ms=72.9 cue=0.000
+I (8692) paf_display: Render profile kind=3 work_ms=72.6 cue=0.000
+I (8692) waveshare_7b: Cold-cache startup complete; scanout 30 MHz
+I (23671) paf_display: Lyric preparation 69.1 ms, cached=0 prelayout=0 scale=256 future_scale=0 sync=0 jobs=0 cache=0
+I (23672) paf_display: Render profile kind=2 work_ms=70.3 cue=0.000
+I (23720) paf_display: Render profile kind=3 work_ms=47.7 cue=0.000
+I (23965) paf_display: Cached song timeline: 0 cues
+I (24166) paf_display: Lyric preparation 0.4 ms, cached=0 prelayout=1 scale=256 future_scale=0 sync=0 jobs=0 cache=0
+I (24166) paf_display: Render profile kind=2 work_ms=200.9 cue=0.000
+I (24239) paf_display: Render profile kind=3 work_ms=69.3 cue=0.000
+I (25237) paf_display: Displaying cover 1024x592 visit=226
+I (25607) paf_display: Lyric visit=226 cue=0.050s rendered=1.457s delta_ms=1407 uptime_us=24629464
+I (25607) paf_display: Lyric preparation 369.0 ms, cached=1 prelayout=0 scale=608 future_scale=0 sync=14 jobs=0 cache=230976
+I (25616) paf_display: Render profile kind=2 work_ms=395.9 cue=0.050
+I (25864) paf_display: Render profile kind=3 work_ms=188.4 cue=0.050
+I (25864) paf_display: Lyric refresh-complete cue=0.050 raw_delta_ms=1967.5 advance_ms=0.0 intrinsic_ms=1967.5 render_ms=560.1
+I (25888) paf_display: Render profile kind=3 work_ms=43.1 cue=0.050
+I (25989) paf_display: Render profile kind=1 work_ms=93.5 cue=0.050
+I (25990) paf_display: Render profile kind=2 work_ms=100.4 cue=0.050
+I (26040) paf_display: Render profile kind=3 work_ms=45.8 cue=0.050
+I (26089) paf_display: Render profile kind=1 work_ms=46.4 cue=0.050
+I (26089) paf_display: Render profile kind=2 work_ms=46.9 cue=0.050
+I (26425) paf_display: Render profile kind=1 work_ms=75.5 cue=0.050
+I (26425) paf_display: Render profile kind=2 work_ms=76.0 cue=0.050
+I (26426) paf_display: Render profile kind=3 work_ms=40.6 cue=0.050
+I (26590) paf_display: Render profile kind=3 work_ms=49.6 cue=0.050
+RESET 4
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0x2b (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DOUT, clock div:1
+load:0x3fce2820,len:0x1668
+load:0x403c8700,len:0xec0
+load:0x403cb700,len:0x31f4
+entry 0x403c894c
+I (26) boot: ESP-IDF 5.5.3 2nd stage bootloader
+I (26) boot: compile time Dec 26 2026 17:46:16
+I (26) boot: Multicore bootloader
+I (26) boot: chip revision: v0.2
+I (29) boot: efuse block revision: v1.4
+I (32) qio_mode: Enabling default flash chip QIO
+I (37) boot.esp32s3: Boot SPI Speed : 80MHz
+I (41) boot.esp32s3: SPI Mode       : QIO
+I (44) boot.esp32s3: SPI Flash Size : 16MB
+I (48) boot: Enabling RNG early entropy source...
+I (53) boot: Partition Table:
+I (55) boot: ## Label            Usage          Type ST Offset   Length
+I (62) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (68) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (75) boot:  2 factory          factory app      00 00 00010000 00300000
+I (81) boot:  3 otadata          OTA data         01 00 00310000 00002000
+I (88) boot:  4 ota_0            OTA app          00 10 00320000 00300000
+I (94) boot:  5 ota_1            OTA app          00 11 00620000 00300000
+I (101) boot: End of partition table
+I (104) esp_image: segment 0: paddr=00320020 vaddr=3c110020 size=6ff44h (458564) map
+I (180) esp_image: segment 1: paddr=0038ff6c vaddr=3fca3800 size=000ach (   172) load
+I (180) esp_image: segment 2: paddr=00390020 vaddr=42000020 size=10a468h (1090664) map
+I (345) esp_image: segment 3: paddr=0049a490 vaddr=3fca38ac size=05bb4h ( 23476) load
+I (350) esp_image: segment 4: paddr=004a004c vaddr=40378000 size=1b784h (112516) load
+I (371) esp_image: segment 5: paddr=004bb7d8 vaddr=500000a8 size=00020h (    32) load
+I (382) boot: Loaded app from partition at offset 0x320000
+I (383) boot: Disabling RNG early entropy source...
+I (393) flash HPM: with HPM-DC support
+I (393) flash HPM: Enabling flash high speed mode by dummy
+I (393) MSPI Timing: Enter flash timing tuning
+I (395) octal_psram: vendor id    : 0x0d (AP)
+I (398) octal_psram: dev id       : 0x02 (generation 3)
+I (403) octal_psram: density      : 0x03 (64 Mbit)
+I (408) octal_psram: good-die     : 0x01 (Pass)
+I (412) octal_psram: Latency      : 0x01 (Fixed)
+I (417) octal_psram: VCC          : 0x01 (3V)
+I (421) octal_psram: SRF          : 0x01 (Fast Refresh)
+I (426) octal_psram: BurstType    : 0x01 (Hybrid Wrap)
+I (430) octal_psram: BurstLen     : 0x01 (32 Byte)
+I (435) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)
+I (440) octal_psram: DriveStrength: 0x00 (1/1)
+I (444) MSPI Timing: Enter psram timing tuning
+I (455) esp_psram: Found 8MB PSRAM device
+I (455) esp_psram: Speed: 120MHz
+I (475) mmu_psram: Read only data copied and mapped to SPIRAM
+I (536) mmu_psram: Instructions copied and mapped to SPIRAM
+I (537) cpu_start: Multicore app
+I (545) cpu_start: GPIO 44 and 43 are used as console UART I/O pins
+I (545) cpu_start: Pro cpu start user code
+I (545) cpu_start: cpu freq: 240000000 Hz
+I (547) app_init: Application information:
+I (551) app_init: Project name:     pafplayer_waveshare_7b
+I (556) app_init: App version:      1.0.58
+I (560) app_init: Compile time:     Dec 29 2026 10:33:57
+I (565) app_init: ELF file SHA256:  5b12b6102...
+I (570) app_init: ESP-IDF:          5.5.3
+I (573) efuse_init: Min chip rev:     v0.0
+I (577) efuse_init: Max chip rev:     v0.99
+I (581) efuse_init: Chip rev:         v0.2
+I (585) heap_init: Initializing. RAM available for dynamic allocation:
+I (591) heap_init: At 3FCB2448 len 000372C8 (220 KiB): RAM
+I (596) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (602) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+I (607) esp_psram: Adding pool of 6656K of PSRAM memory to heap allocator
+I (614) spi_flash: detected chip: generic
+I (617) spi_flash: flash io: qio
+I (620) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (626) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (633) main_task: Started on CPU0
+I (657) esp_psram: Reserving pool of 48K of internal memory for DMA/internal allocations
+I (657) main_task: Calling app_main()
+W (657) waveshare_7b: Device boot 1; reason: Power on
+I (919) GT911: I2C address initialization procedure skipped - using default GT9xx setup
+I (920) GT911: TouchPad_ID:0x39,0x31,0x31
+I (920) GT911: TouchPad_Config_Version:91
+I (923) esp_lvgl:adapter: LVGL adapter initialized successfully
+W (972) esp_lvgl:touch: LV_USE_GESTURE_RECOGNITION is disabled; only single-point pointer events are available
+I (972) esp_lvgl:touch: Touch input device registered successfully (IRQ mode: enabled)
+I (979) esp_lvgl:adapter: LVGL task started successfully
+I (1294) paf_display: Lyric preparation 119.5 ms, cached=0 prelayout=0 scale=256 future_scale=0 sync=0 jobs=0 cache=0
+I (1294) paf_display: Render profile kind=2 work_ms=119.6 cue=0.000
+I (1338) pp: pp rom version: e7ae62f
+I (1338) net80211: net80211 rom version: e7ae62f
+I (1339) wifi:wifi driver task: 3fce22ec, prio:23, stack:6656, core=0
+I (1343) wifi:wifi firmware version: 4df78f2
+I (1344) wifi:wifi certification version: v7.0
+I (1349) wifi:config NVS flash: enabled
+I (1352) wifi:config nano formatting: disabled
+I (1356) wifi:Init data frame dynamic rx buffer num: 32
+I (1361) wifi:Init static rx mgmt buffer num: 5
+I (1365) wifi:Init management short buffer num: 32
+I (1370) wifi:Init static tx buffer num: 16
+I (1374) wifi:Init tx cache buffer num: 32
+I (1378) wifi:Init static tx FG buffer num: 2
+I (1382) wifi:Init static rx buffer size: 1600
+I (1386) wifi:Init static rx buffer num: 16
+I (1390) wifi:Init dynamic rx buffer num: 32
+I (1394) paf_display: Render profile kind=3 work_ms=61.5 cue=0.000
+I (1397) wifi_init: rx ba win: 16
+I (1403) wifi_init: accept mbox: 6
+I (1406) wifi_init: tcpip mbox: 32
+I (1409) wifi_init: udp mbox: 6
+I (1412) wifi_init: tcp mbox: 6
+I (1415) wifi_init: tcp tx win: 5760
+I (1418) wifi_init: tcp rx win: 5760
+I (1421) wifi_init: tcp mss: 1440
+I (1424) wifi_init: WiFi/LWIP prefer SPIRAM
+I (1428) wifi_init: WiFi IRAM OP enabled
+I (1432) wifi_init: WiFi RX IRAM OP enabled
+I (1436) phy_init: phy_version 711,97bcf0a2,Aug 25 2025,19:04:10
+I (1491) wifi:mode : sta (28:84:85:ae:aa:8c)
+I (1491) wifi:enable tsf
+I (1492) wifi:Set ps type: 0, coexist: 0
+I (1492) paf_network: Playback network worker started
+I (1498) main_task: Returned from app_main()
+I (3964) wifi:new:<11,0>, old:<1,0>, ap:<255,255>, sta:<11,0>, prof:1, snd_ch_cfg:0x0
+I (3964) wifi:state: init -> auth (0xb0)
+I (3979) wifi:state: auth -> assoc (0x0)
+I (3995) wifi:state: assoc -> run (0x10)
+I (4005) wifi:connected with GoogleNest, aid = 3, channel 11, BW20, bssid = cc:f4:11:0c:bd:87
+I (4005) wifi:security: WPA2-PSK, phy: bgn, rssi: -30
+I (4007) wifi:pm start, type: 0
+I (4010) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (4018) wifi:set rx beacon pti, rx_bcn_pti: 0, bcn_timeout: 25000, mt_pti: 0, mt_time: 10000
+I (4041) wifi:<ba-add>idx:0 (ifx:0, cc:f4:11:0c:bd:87), tid:6, ssn:2, winSize:64
+I (4084) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us
+I (4084) wifi:AP's beacon interval = 102400 us, DTIM period = 2
+I (4209) wifi:<ba-add>idx:1 (ifx:0, cc:f4:11:0c:bd:87), tid:0, ssn:0, winSize:64
+I (5138) esp_netif_handlers: sta ip: 192.168.87.100, mask: 255.255.255.0, gw: 192.168.87.1
+I (5138) paf_network: Wi-Fi connected IP=192.168.87.100 gateway=192.168.87.1 player=192.168.87.72:666
+I (5672) paf_display: Cached song timeline: 42 cues
+I (6419) paf_display: Lyric visit=226 cue=0.050s rendered=11.527s delta_ms=11477 uptime_us=5405005
+I (6419) paf_display: Lyric preparation 406.8 ms, cached=1 prelayout=0 scale=640 future_scale=0 sync=14 jobs=0 cache=253504
+I (6428) paf_display: Render profile kind=2 work_ms=746.8 cue=0.050
+I (6561) waveshare_7b: Backlight registers verified at full brightness
+I (6630) paf_display: Render profile kind=3 work_ms=210.7 cue=0.050
+I (6631) paf_display: Lyric refresh-complete cue=0.050 raw_delta_ms=12095.7 advance_ms=0.0 intrinsic_ms=12095.7 render_ms=618.8
+I (6796) paf_display: Render profile kind=1 work_ms=81.9 cue=0.050
+I (6796) paf_display: Render profile kind=2 work_ms=87.6 cue=0.050
+I (6860) paf_display: Render profile kind=3 work_ms=62.9 cue=0.050
+I (7159) paf_display: Lyric preparation 297.3 ms, cached=1 prelayout=0 scale=608 future_scale=0 sync=14 jobs=0 cache=447488
+I (7159) paf_display: Render profile kind=2 work_ms=298.0 cue=0.050
+I (7318) paf_display: Render profile kind=3 work_ms=157.9 cue=0.050
+I (7365) paf_display: Render profile kind=1 work_ms=45.2 cue=0.050
+I (7365) paf_display: Render profile kind=2 work_ms=45.6 cue=0.050
+I (7470) paf_display: Render profile kind=3 work_ms=75.8 cue=0.050
+I (7814) paf_display: Render profile kind=1 work_ms=69.7 cue=0.050
+I (7814) paf_display: Render profile kind=2 work_ms=70.0 cue=0.050
+I (7815) paf_display: Render profile kind=3 work_ms=72.7 cue=0.050
+I (7821) paf_display: Render profile kind=3 work_ms=74.0 cue=0.050
+I (7826) paf_display: Render profile kind=3 work_ms=74.7 cue=0.050
+I (7853) paf_display: Render profile kind=3 work_ms=73.8 cue=0.050
+I (7929) paf_display: Render profile kind=3 work_ms=73.6 cue=0.050
+I (8005) paf_display: Render profile kind=3 work_ms=73.2 cue=0.050
+I (8081) paf_display: Render profile kind=3 work_ms=73.5 cue=0.050
+I (8157) paf_display: Render profile kind=3 work_ms=74.5 cue=0.050
+I (8234) paf_display: Render profile kind=3 work_ms=68.8 cue=0.050
+I (8310) paf_display: Render profile kind=3 work_ms=67.5 cue=0.050
+I (8386) paf_display: Render profile kind=3 work_ms=65.5 cue=0.050
+I (8463) paf_display: Render profile kind=3 work_ms=67.4 cue=0.050
+I (8539) paf_display: Render profile kind=3 work_ms=67.7 cue=0.050
+I (8616) paf_display: Render profile kind=3 work_ms=69.5 cue=0.050
+I (8692) paf_display: Render profile kind=3 work_ms=67.3 cue=0.050
+I (8769) paf_display: Render profile kind=3 work_ms=67.9 cue=0.050
+I (8845) paf_display: Render profile kind=3 work_ms=67.8 cue=0.050
+I (8921) paf_display: Render profile kind=3 work_ms=69.0 cue=0.050
+I (8997) paf_display: Render profile kind=3 work_ms=61.6 cue=0.050
+I (9074) paf_display: Render profile kind=3 work_ms=60.8 cue=0.050
+I (9150) paf_display: Render profile kind=3 work_ms=61.0 cue=0.050
+I (9226) paf_display: Render profile kind=3 work_ms=56.1 cue=0.050
+I (9303) paf_display: Render profile kind=3 work_ms=52.2 cue=0.050
+I (9379) paf_display: Render profile kind=3 work_ms=55.9 cue=0.050
+I (9455) paf_display: Render profile kind=3 work_ms=68.9 cue=0.050
+I (9532) paf_display: Render profile kind=3 work_ms=66.4 cue=0.050
+I (9608) paf_display: Render profile kind=3 work_ms=55.8 cue=0.050
+I (9614) paf_display: Lyric preparation 0.5 ms, cached=0 prelayout=0 scale=256 future_scale=544 sync=0 jobs=0 cache=452608
+I (9684) paf_display: Render profile kind=3 work_ms=70.1 cue=15.050
+I (10065) paf_network: Loaded reverse Emojimaxx atlas
+I (10301) paf_display: Render profile kind=3 work_ms=67.5 cue=15.050
+I (11110) paf_display: Render profile kind=3 work_ms=69.6 cue=15.050
+I (11159) paf_display: Displaying cover 1024x592 visit=226
+I (11429) paf_display: Render profile kind=3 work_ms=51.4 cue=15.050
+I (11429) paf_display: Render profile kind=3 work_ms=73.3 cue=15.050
+I (11432) paf_display: Render profile kind=3 work_ms=72.4 cue=15.050
+I (11441) paf_display: Render profile kind=3 work_ms=73.0 cue=15.050
+I (11517) paf_display: Render profile kind=3 work_ms=70.9 cue=15.050
+I (11593) paf_display: Render profile kind=3 work_ms=72.5 cue=15.050
+I (11669) paf_display: Render profile kind=3 work_ms=72.6 cue=15.050
+I (11746) paf_display: Render profile kind=3 work_ms=73.1 cue=15.050
+I (11823) paf_display: Render profile kind=3 work_ms=72.7 cue=15.050
+I (11898) paf_display: Render profile kind=3 work_ms=72.7 cue=15.050
+I (11975) paf_display: Render profile kind=3 work_ms=73.2 cue=15.050
+I (12051) paf_display: Render profile kind=3 work_ms=72.5 cue=15.050
+I (12127) paf_display: Render profile kind=3 work_ms=72.8 cue=15.050
+I (12204) paf_display: Render profile kind=3 work_ms=73.2 cue=15.050
+I (12280) paf_display: Render profile kind=3 work_ms=72.6 cue=15.050
+I (12356) paf_display: Render profile kind=3 work_ms=72.8 cue=15.050
+I (12433) paf_display: Render profile kind=3 work_ms=72.9 cue=15.050
+I (12509) paf_display: Render profile kind=3 work_ms=72.7 cue=15.050
+I (12585) paf_display: Render profile kind=3 work_ms=72.8 cue=15.050
+I (12585) waveshare_7b: Cold-cache startup complete; scanout 30 MHz
+I (18851) paf_display: Lyric visit=226 cue=24.260s rendered=24.288s delta_ms=28 uptime_us=18243366
+I (18852) paf_display: Lyric preparation 0.7 ms, cached=1 prelayout=1 scale=464 future_scale=464 sync=0 jobs=0 cache=454912
+I (18971) paf_display: Render profile kind=3 work_ms=119.2 cue=24.260
+I (18971) paf_display: Lyric refresh-complete cue=24.260 raw_delta_ms=148.7 advance_ms=0.0 intrinsic_ms=148.7 render_ms=120.9
+I (19057) paf_display: Render profile kind=1 work_ms=24.0 cue=24.260
+I (19090) paf_display: Render profile kind=1 work_ms=25.9 cue=24.260
+I (22821) paf_display: Lyric visit=226 cue=28.260s rendered=28.263s delta_ms=3 uptime_us=22213431
+I (22822) paf_display: Lyric preparation 0.5 ms, cached=1 prelayout=1 scale=416 future_scale=416 sync=0 jobs=0 cache=433792
+I (22941) paf_display: Render profile kind=3 work_ms=119.0 cue=28.260
+I (22941) paf_display: Lyric refresh-complete cue=28.260 raw_delta_ms=123.6 advance_ms=0.0 intrinsic_ms=123.6 render_ms=120.8
+I (23028) paf_display: Render profile kind=1 work_ms=24.8 cue=28.260
+I (23086) paf_display: Render profile kind=1 work_ms=21.7 cue=28.260
+I (28806) paf_display: Lyric visit=226 cue=34.240s rendered=34.256s delta_ms=16 uptime_us=28198435
+I (28807) paf_display: Lyric preparation 0.6 ms, cached=1 prelayout=1 scale=416 future_scale=416 sync=0 jobs=0 cache=454400
+I (28957) paf_display: Render profile kind=3 work_ms=150.2 cue=34.240
+I (28957) paf_display: Lyric refresh-complete cue=34.240 raw_delta_ms=167.5 advance_ms=0.0 intrinsic_ms=167.5 render_ms=151.8
+I (29047) paf_display: Render profile kind=1 work_ms=27.6 cue=34.240
+I (29105) paf_display: Render profile kind=1 work_ms=24.9 cue=34.240
+RESET 5
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0x2b (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DOUT, clock div:1
+load:0x3fce2820,len:0x1668
+load:0x403c8700,len:0xec0
+load:0x403cb700,len:0x31f4
+entry 0x403c894c
+I (26) boot: ESP-IDF 5.5.3 2nd stage bootloader
+I (26) boot: compile time Dec 26 2026 17:46:16
+I (26) boot: Multicore bootloader
+I (26) boot: chip revision: v0.2
+I (29) boot: efuse block revision: v1.4
+I (32) qio_mode: Enabling default flash chip QIO
+I (37) boot.esp32s3: Boot SPI Speed : 80MHz
+I (41) boot.esp32s3: SPI Mode       : QIO
+I (44) boot.esp32s3: SPI Flash Size : 16MB
+I (48) boot: Enabling RNG early entropy source...
+I (53) boot: Partition Table:
+I (55) boot: ## Label            Usage          Type ST Offset   Length
+I (62) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (68) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (75) boot:  2 factory          factory app      00 00 00010000 00300000
+I (81) boot:  3 otadata          OTA data         01 00 00310000 00002000
+I (88) boot:  4 ota_0            OTA app          00 10 00320000 00300000
+I (94) boot:  5 ota_1            OTA app          00 11 00620000 00300000
+I (101) boot: End of partition table
+I (104) esp_image: segment 0: paddr=00320020 vaddr=3c110020 size=6ff44h (458564) map
+I (180) esp_image: segment 1: paddr=0038ff6c vaddr=3fca3800 size=000ach (   172) load
+I (180) esp_image: segment 2: paddr=00390020 vaddr=42000020 size=10a468h (1090664) map
+I (345) esp_image: segment 3: paddr=0049a490 vaddr=3fca38ac size=05bb4h ( 23476) load
+I (350) esp_image: segment 4: paddr=004a004c vaddr=40378000 size=1b784h (112516) load
+I (371) esp_image: segment 5: paddr=004bb7d8 vaddr=500000a8 size=00020h (    32) load
+I (382) boot: Loaded app from partition at offset 0x320000
+I (383) boot: Disabling RNG early entropy source...
+I (393) flash HPM: with HPM-DC support
+I (393) flash HPM: Enabling flash high speed mode by dummy
+I (393) MSPI Timing: Enter flash timing tuning
+I (395) octal_psram: vendor id    : 0x0d (AP)
+I (398) octal_psram: dev id       : 0x02 (generation 3)
+I (403) octal_psram: density      : 0x03 (64 Mbit)
+I (408) octal_psram: good-die     : 0x01 (Pass)
+I (412) octal_psram: Latency      : 0x01 (Fixed)
+I (417) octal_psram: VCC          : 0x01 (3V)
+I (421) octal_psram: SRF          : 0x01 (Fast Refresh)
+I (426) octal_psram: BurstType    : 0x01 (Hybrid Wrap)
+I (430) octal_psram: BurstLen     : 0x01 (32 Byte)
+I (435) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)
+I (440) octal_psram: DriveStrength: 0x00 (1/1)
+I (444) MSPI Timing: Enter psram timing tuning
+I (454) esp_psram: Found 8MB PSRAM device
+I (455) esp_psram: Speed: 120MHz
+I (475) mmu_psram: Read only data copied and mapped to SPIRAM
+I (536) mmu_psram: Instructions copied and mapped to SPIRAM
+I (537) cpu_start: Multicore app
+I (545) cpu_start: GPIO 44 and 43 are used as console UART I/O pins
+I (545) cpu_start: Pro cpu start user code
+I (545) cpu_start: cpu freq: 240000000 Hz
+I (547) app_init: Application information:
+I (551) app_init: Project name:     pafplayer_waveshare_7b
+I (556) app_init: App version:      1.0.58
+I (560) app_init: Compile time:     Dec 29 2026 10:33:57
+I (565) app_init: ELF file SHA256:  5b12b6102...
+I (570) app_init: ESP-IDF:          5.5.3
+I (573) efuse_init: Min chip rev:     v0.0
+I (577) efuse_init: Max chip rev:     v0.99
+I (581) efuse_init: Chip rev:         v0.2
+I (585) heap_init: Initializing. RAM available for dynamic allocation:
+I (591) heap_init: At 3FCB2448 len 000372C8 (220 KiB): RAM
+I (596) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (601) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+I (607) esp_psram: Adding pool of 6656K of PSRAM memory to heap allocator
+I (614) spi_flash: detected chip: generic
+I (617) spi_flash: flash io: qio
+I (620) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (626) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (633) main_task: Started on CPU0
+I (657) esp_psram: Reserving pool of 48K of internal memory for DMA/internal allocations
+I (657) main_task: Calling app_main()
+W (657) waveshare_7b: Device boot 1; reason: Power on
+I (919) GT911: I2C address initialization procedure skipped - using default GT9xx setup
+I (920) GT911: TouchPad_ID:0x39,0x31,0x31
+I (920) GT911: TouchPad_Config_Version:91
+I (923) esp_lvgl:adapter: LVGL adapter initialized successfully
+W (972) esp_lvgl:touch: LV_USE_GESTURE_RECOGNITION is disabled; only single-point pointer events are available
+I (972) esp_lvgl:touch: Touch input device registered successfully (IRQ mode: enabled)
+I (979) esp_lvgl:adapter: LVGL task started successfully
+I (1294) paf_display: Lyric preparation 119.5 ms, cached=0 prelayout=0 scale=256 future_scale=0 sync=0 jobs=0 cache=0
+I (1294) paf_display: Render profile kind=2 work_ms=119.6 cue=0.000
+I (1338) pp: pp rom version: e7ae62f
+I (1338) net80211: net80211 rom version: e7ae62f
+I (1339) wifi:wifi driver task: 3fce22ec, prio:23, stack:6656, core=0
+I (1343) wifi:wifi firmware version: 4df78f2
+I (1344) wifi:wifi certification version: v7.0
+I (1349) wifi:config NVS flash: enabled
+I (1352) wifi:config nano formatting: disabled
+I (1356) wifi:Init data frame dynamic rx buffer num: 32
+I (1361) wifi:Init static rx mgmt buffer num: 5
+I (1365) wifi:Init management short buffer num: 32
+I (1370) wifi:Init static tx buffer num: 16
+I (1374) wifi:Init tx cache buffer num: 32
+I (1378) wifi:Init static tx FG buffer num: 2
+I (1382) wifi:Init static rx buffer size: 1600
+I (1386) wifi:Init static rx buffer num: 16
+I (1390) wifi:Init dynamic rx buffer num: 32
+I (1394) paf_display: Render profile kind=3 work_ms=61.5 cue=0.000
+I (1397) wifi_init: rx ba win: 16
+I (1403) wifi_init: accept mbox: 6
+I (1406) wifi_init: tcpip mbox: 32
+I (1409) wifi_init: udp mbox: 6
+I (1412) wifi_init: tcp mbox: 6
+I (1415) wifi_init: tcp tx win: 5760
+I (1418) wifi_init: tcp rx win: 5760
+I (1421) wifi_init: tcp mss: 1440
+I (1424) wifi_init: WiFi/LWIP prefer SPIRAM
+I (1428) wifi_init: WiFi IRAM OP enabled
+I (1432) wifi_init: WiFi RX IRAM OP enabled
+I (1436) phy_init: phy_version 711,97bcf0a2,Aug 25 2025,19:04:10
+I (1482) wifi:mode : sta (28:84:85:ae:aa:8c)
+I (1482) wifi:enable tsf
+I (1484) wifi:Set ps type: 0, coexist: 0
+I (1484) paf_network: Playback network worker started
+I (1489) main_task: Returned from app_main()
+I (3955) wifi:new:<11,0>, old:<1,0>, ap:<255,255>, sta:<11,0>, prof:1, snd_ch_cfg:0x0
+I (3955) wifi:state: init -> auth (0xb0)
+I (3970) wifi:state: auth -> assoc (0x0)
+I (3982) wifi:state: assoc -> run (0x10)
+I (3998) wifi:connected with GoogleNest, aid = 3, channel 11, BW20, bssid = cc:f4:11:0c:bd:87
+I (3998) wifi:security: WPA2-PSK, phy: bgn, rssi: -30
+I (4000) wifi:pm start, type: 0
+I (4003) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (4011) wifi:set rx beacon pti, rx_bcn_pti: 0, bcn_timeout: 25000, mt_pti: 0, mt_time: 10000
+I (4035) wifi:<ba-add>idx:0 (ifx:0, cc:f4:11:0c:bd:87), tid:6, ssn:2, winSize:64
+I (4048) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us
+I (4048) wifi:AP's beacon interval = 102400 us, DTIM period = 2
+I (4995) wifi:<ba-add>idx:1 (ifx:0, cc:f4:11:0c:bd:87), tid:0, ssn:0, winSize:64
+I (5104) esp_netif_handlers: sta ip: 192.168.87.100, mask: 255.255.255.0, gw: 192.168.87.1
+I (5104) paf_network: Wi-Fi connected IP=192.168.87.100 gateway=192.168.87.1 player=192.168.87.72:666
+I (5602) paf_display: Cached song timeline: 42 cues
+I (6257) paf_display: Lyric visit=226 cue=40.960s rendered=41.550s delta_ms=590 uptime_us=5327607
+I (6257) paf_display: Lyric preparation 321.6 ms, cached=1 prelayout=0 scale=544 future_scale=0 sync=12 jobs=0 cache=171904
+I (6265) paf_display: Render profile kind=2 work_ms=654.8 cue=40.960
+I (6478) paf_display: Render profile kind=3 work_ms=220.0 cue=40.960
+I (6478) paf_display: Lyric refresh-complete cue=40.960 raw_delta_ms=1133.9 advance_ms=0.0 intrinsic_ms=1133.9 render_ms=543.5
+I (6552) waveshare_7b: Backlight registers verified at full brightness
+I (6638) paf_display: Render profile kind=1 work_ms=78.1 cue=40.960
+I (6638) paf_display: Render profile kind=2 work_ms=82.9 cue=40.960
+I (6707) paf_display: Render profile kind=3 work_ms=67.9 cue=40.960
+I (6763) paf_display: Render profile kind=1 work_ms=50.8 cue=40.960
+I (6764) paf_display: Render profile kind=2 work_ms=55.3 cue=40.960
+I (6948) paf_display: Render profile kind=1 work_ms=56.9 cue=40.960
+I (6948) paf_display: Render profile kind=2 work_ms=57.4 cue=40.960
+I (6949) paf_display: Render profile kind=3 work_ms=66.9 cue=40.960
+I (7012) paf_display: Render profile kind=3 work_ms=73.9 cue=40.960
+I (7089) paf_display: Render profile kind=3 work_ms=74.0 cue=40.960
+I (7165) paf_display: Render profile kind=3 work_ms=72.5 cue=40.960
+I (7241) paf_display: Render profile kind=3 work_ms=69.1 cue=40.960
+I (7318) paf_display: Render profile kind=3 work_ms=55.9 cue=40.960
+I (7394) paf_display: Render profile kind=3 work_ms=73.7 cue=40.960
+I (7470) paf_display: Render profile kind=3 work_ms=74.4 cue=40.960
+I (7547) paf_display: Render profile kind=3 work_ms=74.5 cue=40.960
+I (7623) paf_display: Render profile kind=3 work_ms=56.7 cue=40.960
+I (7699) paf_display: Render profile kind=3 work_ms=74.5 cue=40.960
+I (7776) paf_display: Render profile kind=3 work_ms=65.8 cue=40.960
+I (7852) paf_display: Render profile kind=3 work_ms=67.6 cue=40.960
+I (7928) paf_display: Render profile kind=3 work_ms=67.8 cue=40.960
+I (8005) paf_display: Render profile kind=3 work_ms=59.6 cue=40.960
+I (8081) paf_display: Render profile kind=3 work_ms=56.5 cue=40.960
+I (8157) paf_display: Render profile kind=3 work_ms=56.2 cue=40.960
+I (8234) paf_display: Render profile kind=3 work_ms=54.5 cue=40.960
+I (8310) paf_display: Render profile kind=3 work_ms=60.8 cue=40.960
+I (8386) paf_display: Render profile kind=3 work_ms=74.0 cue=40.960
+I (8463) paf_display: Render profile kind=3 work_ms=73.4 cue=40.960
+I (8539) paf_display: Render profile kind=3 work_ms=74.3 cue=40.960
+I (8616) paf_display: Render profile kind=3 work_ms=74.4 cue=40.960
+I (8692) paf_display: Render profile kind=3 work_ms=73.5 cue=40.960
+I (8768) paf_display: Render profile kind=3 work_ms=74.3 cue=40.960
+I (8845) paf_display: Render profile kind=3 work_ms=68.8 cue=40.960
+I (8921) paf_display: Render profile kind=3 work_ms=68.4 cue=40.960
+I (8997) paf_display: Render profile kind=3 work_ms=56.1 cue=40.960
+I (9074) paf_display: Render profile kind=3 work_ms=70.6 cue=40.960
+I (9150) paf_display: Render profile kind=3 work_ms=52.6 cue=40.960
+I (9226) paf_display: Render profile kind=3 work_ms=55.2 cue=40.960
+I (9303) paf_display: Render profile kind=3 work_ms=55.7 cue=40.960
+I (9379) paf_display: Render profile kind=3 work_ms=52.2 cue=40.960
+I (9455) paf_display: Render profile kind=3 work_ms=59.5 cue=40.960
+I (9532) paf_display: Render profile kind=3 work_ms=58.7 cue=40.960
+I (9608) paf_display: Render profile kind=3 work_ms=63.6 cue=40.960
+I (9684) paf_display: Render profile kind=3 work_ms=56.1 cue=40.960
+I (9761) paf_display: Render profile kind=3 work_ms=55.8 cue=40.960
+I (9837) paf_display: Render profile kind=3 work_ms=74.0 cue=40.960
+I (9913) paf_display: Render profile kind=3 work_ms=74.3 cue=40.960
+I (9992) paf_display: Render profile kind=3 work_ms=75.0 cue=40.960
+I (10070) paf_display: Render profile kind=3 work_ms=73.5 cue=40.960
+I (10102) paf_network: Loaded reverse Emojimaxx atlas
+I (10145) paf_display: Render profile kind=3 work_ms=74.5 cue=40.960
+I (10288) paf_display: Lyric visit=226 cue=40.960s rendered=45.745s delta_ms=4785 uptime_us=9537375
+I (10292) paf_display: Lyric preparation 142.2 ms, cached=1 prelayout=0 scale=416 future_scale=544 sync=12 jobs=0 cache=360896
+I (10304) paf_display: Render profile kind=2 work_ms=142.4 cue=40.960
+I (10376) paf_display: Render profile kind=3 work_ms=84.6 cue=40.960
+I (10376) paf_display: Lyric refresh-complete cue=40.960 raw_delta_ms=5012.5 advance_ms=0.0 int
+rinsic_ms=5012.5 render_ms=227.4
+I (11052) paf_display: Render profile kind=3 work_ms=49.4 cue=40.960
+I (11052) paf_display: Render profile kind=3 work_ms=71.5 cue=40.960
+I (11057) paf_display: Render profile kind=3 work_ms=72.8 cue=40.960
+I (11062) paf_display: Render profile kind=3 work_ms=72.2 cue=40.960
+I (11068) paf_display: Render profile kind=3 work_ms=72.9 cue=40.960
+I (11076) paf_display: Render profile kind=3 work_ms=74.7 cue=40.960
+I (11093) paf_display: Render profile kind=3 work_ms=73.5 cue=40.960
+I (11093) paf_display: Render profile kind=3 work_ms=73.9 cue=40.960
+I (11098) paf_display: Render profile kind=3 work_ms=74.5 cue=40.960
+I (11135) paf_display: Render profile kind=3 work_ms=73.9 cue=40.960
+I (11136) paf_display: Displaying cover 1024x592 visit=226
+I (11375) paf_display: Render profile kind=3 work_ms=72.6 cue=40.960
+I (11378) paf_display: Render profile kind=3 work_ms=72.9 cue=40.960
+I (11381) paf_display: Render profile kind=3 work_ms=72.2 cue=40.960
+I (11440) paf_display: Render profile kind=3 work_ms=72.2 cue=40.960
+I (11517) paf_display: Render profile kind=3 work_ms=72.6 cue=40.960
+I (11593) paf_display: Render profile kind=3 work_ms=72.3 cue=40.960
+I (11669) paf_display: Render profile kind=3 work_ms=72.4 cue=40.960
+I (11746) paf_display: Render profile kind=3 work_ms=72.8 cue=40.960
+I (11822) paf_display: Render profile kind=3 work_ms=71.0 cue=40.960
+I (11898) paf_display: Render profile kind=3 work_ms=72.5 cue=40.960
+I (11975) paf_display: Render profile kind=3 work_ms=72.8 cue=40.960
+I (12051) paf_display: Render profile kind=3 work_ms=72.5 cue=40.960
+I (12127) paf_display: Render profile kind=3 work_ms=72.8 cue=40.960
+I (12204) paf_display: Render profile kind=3 work_ms=73.2 cue=40.960
+I (12280) paf_display: Render profile kind=3 work_ms=72.4 cue=40.960
+I (12356) paf_display: Render profile kind=3 work_ms=72.6 cue=40.960
+I (12433) paf_display: Render profile kind=3 work_ms=72.4 cue=40.960
+I (12509) paf_display: Render profile kind=3 work_ms=72.6 cue=40.960
+I (12511) paf_display: Lyric visit=226 cue=48.050s rendered=48.092s delta_ms=42 uptime_us=11903431
+I (12513) paf_display: Lyric preparation 0.4 ms, cached=1 prelayout=1 scale=416 future_scale=416 sync=0 jobs=0 cache=412160
+I (12662) paf_display: Render profile kind=3 work_ms=149.4 cue=48.050
+I (12662) waveshare_7b: Cold-cache startup complete; scanout 30 MHz
+I (12662) paf_display: Lyric refresh-complete cue=48.050 raw_delta_ms=194.0 advance_ms=0.0 intrinsic_ms=194.0 render_ms=151.7
+I (12754) paf_display: Render profile kind=1 work_ms=27.0 cue=48.050
+I (12819) paf_display: Render profile kind=1 work_ms=30.6 cue=48.050
+I (12819) paf_display: Render profile kind=2 work_ms=30.9 cue=48.050
+I (16087) paf_display: Lyric visit=226 cue=51.660s rendered=51.684s delta_ms=24 uptime_us=15479384
+I (16088) paf_display: Lyric preparation 0.5 ms, cached=1 prelayout=1 scale=464 future_scale=464 sync=0 jobs=0 cache=449664
+I (16238) paf_display: Render profile kind=3 work_ms=149.8 cue=51.660
+I (16238) paf_display: Lyric refresh-complete cue=51.660 raw_delta_ms=176.1 advance_ms=0.0 intrinsic_ms=176.1 render_ms=151.7
+I (16324) paf_display: Render profile kind=1 work_ms=23.7 cue=51.660
+I (16359) paf_display: Render profile kind=1 work_ms=28.2 cue=51.660
+I (27601) paf_display: Lyric visit=226 cue=63.180s rendered=63.211s delta_ms=31 uptime_us=26992381
+I (27601) paf_display: Lyric preparation 0.6 ms, cached=1 prelayout=1 scale=416 future_scale=416 sync=0 jobs=0 cache=450752
+I (27751) paf_display: Render profile kind=3 work_ms=149.5 cue=63.180
+I (27751) paf_display: Lyric refresh-complete cue=63.180 raw_delta_ms=182.4 advance_ms=0.0 intrinsic_ms=182.4 render_ms=151.6
+I (27845) paf_display: Render profile kind=1 work_ms=31.8 cue=63.180
+I (27845) paf_display: Render profile kind=2 work_ms=32.1 cue=63.180
+I (27900) paf_display: Render profile kind=1 work_ms=25.4 cue=63.180

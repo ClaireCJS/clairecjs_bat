@@ -101,11 +101,11 @@ rem Count the files in the new folder as we enter it:
 
 
 rem Set the window title to the folder name, while keeping track of the last couple titles:
-        if "%CD_PARAMS%" ne "" (
+        if "%CD_PARAMS%" eq "" goto :NoCdParams
             if defined LAST_TITLE (set LAST_TITLE_2=%LAST_TITLE%)
             set        LAST_TITLE=%_wintitle
             title %CD_PARAMS%
-        )
+        :NoCdParams
 
 
 

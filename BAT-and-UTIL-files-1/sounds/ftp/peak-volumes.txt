@@ -1,0 +1,15 @@
+NOTE: run-peak-volume-reports to create reports.
+normalize -n --fractions -v *.wav
+0.129195     1.000000     1.944253   SGCTC-Mayonnaise2.wav
+0.130087     1.000000     1.930925   SGCTC-Mayonnaise3.wav
+0.131691     0.385827     1.907407   klaxon.wav
+0.281286     0.980041     0.892999   on_connect.wav
+0.131691     0.385827     1.907407   on_directory_removed.wav
+0.131691     0.385827     1.907407   on_disabled.wav
+0.309898     0.937008     0.810554   on_disconnect.wav
+0.131691     0.385827     1.907407   on_file_banned.wav
+0.131691     0.385827     1.907407   on_file_deleted.wav
+0.309898     0.937008     0.810554   on_server_stopped.wav
+0.319172     0.980011     0.787000   on_upload.wav
+0.309898     0.937008     0.810554   on_user_disconnect.wav
+0.309898     0.937008     0.810554   pac-man dies.wav

@@ -1,0 +1,55 @@
+*** WANTED! ***     *** WANTED! ***     *** WANTED! ***     *** WANTED! ***
+              Please refer to WANTED.TXT for full wanted list!!
+*** WANTED! ***     *** WANTED! ***     *** WANTED! ***     *** WANTED! ***
+
+Hello, %UIP.  It is %SERVERDATE %SERVERTIME.     
+
+*** LATEST NEWS: ***
+20050520: 300G added. New Total: 1.63 Terabytes (1669.5G) (1,792,600,997,888) 
+20050206: 'Magic' up again (3rd time's the charm) (250G), 250G Live/Movies drive back online, MANY MANY MANY dead links fixed, everything should be available now again
+20050117: Fixed lots of links to harddrives that have been moved. Still recoving from 200411 technical problems. 4 of 5 computers functional. 1 harddrive out, still. Total now 1156G (1.13T), Yay! Over a terabyte!
+20041218: Been pretty busy, but got a new computer (#5) with 140G harddrive in it, while comp #4 (wife's 2nd) has been down for a few weeks. 
+20040415: WHOA!!!! Beavis & Butt-head IS AIRING AGAIN!!!  I will encode as many as possible.  High quality xvid with stereo sound AND videos included -- you can't buy that.
+20040414: 250G drive added.  about-to-be-burned will eventually migrate there.
+20040322: After a good month of downtime, we got things working with the router. USE PASSIVE MODE NOW!!  (I hate routers.)
+20040320: New router added. Can get this message but no directory listing.
+20040320: 120G still not replaced yet arrrrrrgh.  Still only at 680G.
+20031117: 120G recovery complete, reformatting.
+20031001: 120G (new) crashed. Server down several weeks for recovery quarantine. Recovery still ongoing.
+20030906: Just added 120G. Total now 782G.  (Removed 40G.)  Restructured site and re-verified that everything works.
+20030605: Just added 120G. Total now 705G.  Stuff moving alot... guess things are.  
+20030522: Just added 120G. Total now 585G.  Yay.  No more 480G daily-space-crisis hell.
+200305xx: If you need to contact me, ICQ 3630258 - get Trillian from www.trillian.cc
+20010204: Sever created on original port of 666. SOMEDAY I WILL GO BACK TO THIS PORT. You've been warned.
+
+*** DOWNLOAD HINTS: ***
+1) TURN PASSIVE MODE OFF!!!!!!   I got a router, it sucks.
+2) Set retry delay to 120s -- or be banned for 20 minutes.
+3) Set retries to 99999.  Five 9s, not four. Seriously. Trust me. This comes in to play more than I'd care to admit.
+4) Set option to NOT remove non-existant files from queue - on a normal server, a file not existing means it's not there. On mine, it means they are on another computer that is rebooting/crashed/broken. A file not existing for a moment doesn't mean it wont be there later. Persist and perservere.
+5) USE QUEUE FILES!!! Queue what you want, save the queue file, run it, and re-load it and **** re-run it **** (should be near-instant) to verify completion!  This is the only way to be sure you downloaded 100% of your queue to 100% completion. With subsets of these files disappearing at times, being at the end of your queue MEANS NOTHING.
+
+*** ORDER OF DELETION OF FILES -- SO YOU KNOW WHAT TO GET FIRST ***
+1) Stuff in "ABOUT-TO-BE-BURNED" often gets their folders renamed (NEXT/INCOMPLETE->READY->BURNED->DONE) which will mess you up.  Some of it gets deleted immediately upon burning, whereas the best (and unwatched) stuff I archive elsewhere.  Check here first and frequently, I can't delete files that are locked so if you're downloading it, you're possibly safe :) Feel free to contact me but I will likely only respond to SecureIM-enabled(encrypted) IMs (Get Trillian.)
+2) Stuff in "READY-TO-DELETE" gets deleted once it is watched, or is stuff I mean to archive forever.  Larger files get deletion priority.  Much of it has stayed for years and will continue to do so, especially my favorites, the rarest items, and those favorite shows which I choose to support.
+3) In general, stuff I have not encoded personally will go offline before my own personal encodes do, but as I encode less and less these days (2005), this does not come into play very much.
+4) Currently airing shows go offline before no-longer-airing shows.  I try to keep the unreleased and rare stuff.  You can get South Park, Family Guy, and Simpsons elsewhere, but I have plenty of stuff no one else does.  I value unique-ness and stability over trendiness.
+
+
+* SEARCH ENGINE #1: http://clint1.dsl.patriot.net/Media/Query/chk.asp   (local, accepts regular expressions, untested for a long time but I hear it still works)
+* SEARCH ENGINE #2: http://www.acm.vt.edu/~clint/cgi/media/query.pl     (remote/often old, wider search, not always functional/low maintenence, more well-integrated with my life)
+
+* RATIOS: (NOTE: THIS WHOLE SECTION BASICALLY DOES NOT APPLY ANYMORE [2004]) For now, my encodes are completely free. EVEN IF YOU HAVE A RATIO, you can download all the encodes you want. However if you download too much and are not a server I may disable your account.  Let me know if you cannot download something because it's not marked free, but is supposed to be.  If you are not serving my encodes your bandwidth may be capped to allocate more bandwidth to people who are serving.
+
+=======================================================================================
+Users:         [%CNOW/%MAXUSERS] (%C24H in past 24 hours) 
+OS/Uptime:     %OSVER, up %SERVERDAYS days, %SERVERHOURS hours.
+Server:        %SERVERVERSION
+Processor/RAM: %PCPROC, %PCRAM Kb 
+Over all sessions, users have   uploaded %SERVERMBUP MB to server.
+Over all sessions, users have downloaded %SERVERMBDOWN MB from server.
+Over all sessions, total transferred is  %SERVERMBALL MB.
+This     session,  users have   uploaded %SESSIONMBUP MB.
+This     session,  users have downloaded %SESSIONMBDOWN MB.
+This     session,  total transferred is  %SESSIONMBALL MB.
+=======================================================================================

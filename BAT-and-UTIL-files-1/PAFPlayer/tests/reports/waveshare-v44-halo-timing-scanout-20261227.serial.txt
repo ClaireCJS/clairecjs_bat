@@ -1,0 +1,455 @@
+I (42901) paf_swarm_update: Peer update queued
+I (43015) paf_display: Cached song timeline: 200 cues
+I (43106) paf_display: Lyric visit=44000 cue=3.900s rendered=5.106s delta_ms=1206 uptime_us=42495480
+I (43107) paf_display: Lyric preparation 5.4 ms, cached=1 prelayout=0
+I (43671) paf_display: Lyric visit=44000 cue=5.200s rendered=5.662s delta_ms=462 uptime_us=43051439
+I (43671) paf_display: Lyric preparation 13.3 ms, cached=1 prelayout=0
+I (44720) paf_display: Lyric visit=44000 cue=6.500s rendered=6.700s delta_ms=200 uptime_us=44089353
+I (44721) paf_display: Lyric preparation 24.8 ms, cached=1 prelayout=0
+I (45889) paf_display: Lyric visit=44000 cue=7.800s rendered=7.891s delta_ms=91 uptime_us=45280391
+I (45889) paf_display: Lyric preparation 1.8 ms, cached=1 prelayout=1
+I (47108) paf_display: Lyric preparation 0.7 ms, cached=0 prelayout=0
+W (47871) paf_network: Cover unavailable (159709 bytes), will retry
+W (47918) paf_network: GET http://192.168.87.72:36661/api/waveshare/next-art result=ESP_OK HTTP=404 bytes=330 oversized_or_memory=0 complete=1
+I (48431) paf_display: Lyric visit=44000 cue=10.400s rendered=10.402s delta_ms=2 uptime_us=47791372
+I (48431) paf_display: Lyric preparation 1.7 ms, cached=1 prelayout=1
+I (49708) paf_display: Lyric visit=44000 cue=11.700s rendered=11.709s delta_ms=9 uptime_us=49098386
+I (49721) paf_display: Lyric preparation 3.3 ms, cached=1 prelayout=1
+I (51019) paf_display: Lyric visit=44000 cue=13.000s rendered=13.022s delta_ms=22 uptime_us=50411382
+I (51019) paf_display: Lyric preparation 0.8 ms, cached=1 prelayout=1
+I (52300) paf_display: Lyric visit=44000 cue=14.300s rendered=14.304s delta_ms=4 uptime_us=51693383
+I (52301) paf_display: Lyric preparation 1.4 ms, cached=1 prelayout=1
+I (53615) paf_display: Lyric visit=44000 cue=15.600s rendered=15.618s delta_ms=18 uptime_us=53007382
+I (53615) paf_display: Lyric preparation 1.0 ms, cached=1 prelayout=1
+I (54928) paf_display: Lyric visit=44000 cue=16.900s rendered=16.931s delta_ms=31 uptime_us=54320303
+I (54929) paf_display: Lyric preparation 2.4 ms, cached=1 prelayout=1
+I (56235) paf_display: Lyric visit=44000 cue=18.200s rendered=18.213s delta_ms=13 uptime_us=55602498
+I (56308) paf_display: Lyric preparation 1.9 ms, cached=1 prelayout=1
+I (57528) paf_display: Lyric preparation 0.6 ms, cached=0 prelayout=0
+I (58802) paf_display: Lyric visit=44000 cue=20.800s rendered=20.804s delta_ms=4 uptime_us=58193372
+I (58802) paf_display: Lyric preparation 1.9 ms, cached=1 prelayout=1
+I (60131) paf_display: Lyric visit=44000 cue=22.100s rendered=22.122s delta_ms=22 uptime_us=59511413
+I (60131) paf_display: Lyric preparation 3.5 ms, cached=1 prelayout=1
+I (61410) paf_display: Lyric visit=44000 cue=23.400s rendered=23.405s delta_ms=5 uptime_us=60794399
+I (61452) paf_display: Lyric preparation 0.8 ms, cached=1 prelayout=1
+I (62714) paf_display: Lyric visit=44000 cue=24.700s rendered=24.718s delta_ms=18 uptime_us=62107395
+I (62714) paf_display: Lyric preparation 1.3 ms, cached=1 prelayout=1
+I (64007) paf_display: Lyric visit=44000 cue=26.000s rendered=26.001s delta_ms=1 uptime_us=63390336
+I (64022) paf_display: Lyric preparation 1.0 ms, cached=1 prelayout=1
+I (65338) paf_display: Lyric visit=44000 cue=27.300s rendered=27.314s delta_ms=14 uptime_us=64703388
+I (65338) paf_display: Lyric preparation 2.4 ms, cached=1 prelayout=1
+I (66631) paf_display: Lyric visit=44000 cue=28.600s rendered=28.627s delta_ms=27 uptime_us=66016386
+I (66631) paf_display: Lyric preparation 1.8 ms, cached=1 prelayout=1
+I (67962) paf_display: Lyric preparation 0.5 ms, cached=0 prelayout=0
+I (69201) paf_display: Lyric visit=44000 cue=31.200s rendered=31.203s delta_ms=3 uptime_us=68592389
+I (69201) paf_display: Lyric preparation 1.9 ms, cached=1 prelayout=1
+I (69483) esp_image: segment 0: paddr=00620020 vaddr=3c110020 size=6fb04h (457476) map
+I (69516) esp_image: segment 1: paddr=0068fb2c vaddr=3fca3700 size=004ech (  1260)
+I (69517) esp_image: segment 2: paddr=00690020 vaddr=42000020 size=108478h (1082488) map
+I (69598) esp_image: segment 3: paddr=007984a0 vaddr=3fca3bec size=05714h ( 22292)
+I (69600) esp_image: segment 4: paddr=0079dbbc vaddr=40378000 size=1b658h (112216)
+I (69610) esp_image: segment 5: paddr=007b921c vaddr=50000000 size=00020h (    32)
+I (69610) esp_image: segment 0: paddr=00620020 vaddr=3c110020 size=6fb04h (457476) map
+I (69649) esp_image: segment 1: paddr=0068fb2c vaddr=3fca3700 size=004ech (  1260)
+I (69649) esp_image: segment 2: paddr=00690020 vaddr=42000020 size=108478h (1082488) map
+I (69731) esp_image: segment 3: paddr=007984a0 vaddr=3fca3bec size=05714h ( 22292)
+I (69734) esp_image: segment 4: paddr=0079dbbc vaddr=40378000 size=1b658h (112216)
+I (69744) esp_image: segment 5: paddr=007b921c vaddr=50000000 size=00020h (    32)
+I (69749) paf_swarm_update: Verified peer firmware. Restarting.
+I (69750) wifi:state: run -> init (0x0)
+I (69752) wifi:pm stop, total sleep time: 0 us / 65795654 us
+I (69758) wifi:<ba-del>idx:1, tid:0
+I (69761) wifi:<ba-del>idx:0, tid:6
+I (69764) wifi:new:<6,0>, old:<6,0>, ap:<255,255>, sta:<6,0>, prof:1, snd_ch_cfg:0x0
+W (69772) paf_network: Wi-Fi disconnected reason=8
+I (69802) wifi:flush txq
+I (69802) wifi:stop sw txq
+I (69802) wifi:lmac stop hw txq
+x�ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x2b (SPI_FAST_FLASH_BOOT)
+Saved PC:0x403840b1
+SPIWP:0xee
+mode:DOUT, clock div:1
+load:0x3fce2820,len:0x1668
+load:0x403c8700,len:0xec0
+load:0x403cb700,len:0x31f4
+entry 0x403c894c
+I (29) boot: ESP-IDF 5.5.3 2nd stage bootloader
+I (29) boot: compile time Dec 26 2026 17:46:16
+I (29) boot: Multicore bootloader
+I (30) boot: chip revision: v0.2
+I (32) boot: efuse block revision: v1.4
+I (36) qio_mode: Enabling default flash chip QIO
+I (40) boot.esp32s3: Boot SPI Speed : 80MHz
+I (44) boot.esp32s3: SPI Mode       : QIO
+I (48) boot.esp32s3: SPI Flash Size : 16MB
+I (52) boot: Enabling RNG early entropy source...
+I (56) boot: Partition Table:
+I (59) boot: ## Label            Usage          Type ST Offset   Length
+I (65) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (71) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (78) boot:  2 factory          factory app      00 00 00010000 00300000
+I (85) boot:  3 otadata          OTA data         01 00 00310000 00002000
+I (91) boot:  4 ota_0            OTA app          00 10 00320000 00300000
+I (98) boot:  5 ota_1            OTA app          00 11 00620000 00300000
+I (104) boot: End of partition table
+I (127) esp_image: segment 0: paddr=00620020 vaddr=3c110020 size=6fb04h (457476) map
+I (195) esp_image: segment 1: paddr=0068fb2c vaddr=3fca3700 size=004ech (  1260) load
+I (195) esp_image: segment 2: paddr=00690020 vaddr=42000020 size=108478h (1082488) map
+I (359) esp_image: segment 3: paddr=007984a0 vaddr=3fca3bec size=05714h ( 22292) load
+I (364) esp_image: segment 4: paddr=0079dbbc vaddr=40378000 size=1b658h (112216) load
+I (385) esp_image: segment 5: paddr=007b921c vaddr=50000000 size=00020h (    32) load
+I (396) boot: Loaded app from partition at offset 0x620000
+I (396) boot: Disabling RNG early entropy source...
+I (406) flash HPM: with HPM-DC support
+I (407) flash HPM: Enabling flash high speed mode by dummy
+I (407) MSPI Timing: Enter flash timing tuning
+I (409) octal_psram: vendor id    : 0x0d (AP)
+I (412) octal_psram: dev id       : 0x02 (generation 3)
+I (417) octal_psram: density      : 0x03 (64 Mbit)
+I (422) octal_psram: good-die     : 0x01 (Pass)
+I (426) octal_psram: Latency      : 0x01 (Fixed)
+I (430) octal_psram: VCC          : 0x01 (3V)
+I (434) octal_psram: SRF          : 0x01 (Fast Refresh)
+I (439) octal_psram: BurstType    : 0x01 (Hybrid Wrap)
+I (444) octal_psram: BurstLen     : 0x01 (32 Byte)
+I (449) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)
+I (454) octal_psram: DriveStrength: 0x00 (1/1)
+I (458) MSPI Timing: Enter psram timing tuning
+I (468) esp_psram: Found 8MB PSRAM device
+I (468) esp_psram: Speed: 120MHz
+I (489) mmu_psram: Read only data copied and mapped to SPIRAM
+I (550) mmu_psram: Instructions copied and mapped to SPIRAM
+I (550) cpu_start: Multicore app
+I (559) cpu_start: GPIO 44 and 43 are used as console UART I/O pins
+I (559) cpu_start: Pro cpu start user code
+I (559) cpu_start: cpu freq: 240000000 Hz
+I (561) app_init: Application information:
+I (565) app_init: Project name:     pafplayer_waveshare_7b
+I (570) app_init: App version:      1.0.44
+I (574) app_init: Compile time:     Dec 27 2026 17:28:50
+I (579) app_init: ELF file SHA256:  5b1be280d...
+I (583) app_init: ESP-IDF:          5.5.3
+I (587) efuse_init: Min chip rev:     v0.0
+I (591) efuse_init: Max chip rev:     v0.99
+I (595) efuse_init: Chip rev:         v0.2
+I (599) heap_init: Initializing. RAM available for dynamic allocation:
+I (605) heap_init: At 3FCB2238 len 000374D8 (221 KiB): RAM
+I (610) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (615) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+I (621) esp_psram: Adding pool of 6656K of PSRAM memory to heap allocator
+I (627) esp_psram: Adding pool of 1K of PSRAM memory gap generated due to end address alignment of drom to the heap allocator
+I (638) spi_flash: detected chip: generic
+I (642) spi_flash: flash io: qio
+I (645) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (651) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (658) main_task: Started on CPU0
+I (671) esp_psram: Reserving pool of 48K of internal memory for DMA/internal allocations
+I (671) main_task: Calling app_main()
+I (929) GT911: I2C address initialization procedure skipped - using default GT9xx setup
+I (930) GT911: TouchPad_ID:0x39,0x31,0x31
+I (930) GT911: TouchPad_Config_Version:91
+I (933) esp_lvgl:adapter: LVGL adapter initialized successfully
+W (995) esp_lvgl:touch: LV_USE_GESTURE_RECOGNITION is disabled; only single-point pointer events are available
+I (995) esp_lvgl:touch: Touch input device registered successfully (IRQ mode: enabled)
+I (1001) esp_lvgl:adapter: LVGL task started successfully
+I (1211) paf_display: Lyric preparation 114.0 ms, cached=0 prelayout=0
+I (1255) pp: pp rom version: e7ae62f
+I (1255) net80211: net80211 rom version: e7ae62f
+I (1256) wifi:wifi driver task: 3fce2228, prio:23, stack:6656, core=0
+I (1260) wifi:wifi firmware version: 4df78f2
+I (1262) wifi:wifi certification version: v7.0
+I (1266) wifi:config NVS flash: enabled
+I (1269) wifi:config nano formatting: disabled
+I (1274) wifi:Init data frame dynamic rx buffer num: 32
+I (1279) wifi:Init static rx mgmt buffer num: 5
+I (1283) wifi:Init management short buffer num: 32
+I (1288) wifi:Init static tx buffer num: 16
+I (1292) wifi:Init tx cache buffer num: 32
+I (1295) wifi:Init static tx FG buffer num: 2
+I (1299) wifi:Init static rx buffer size: 1600
+I (1303) wifi:Init static rx buffer num: 16
+I (1307) wifi:Init dynamic rx buffer num: 32
+I (1312) wifi_init: rx ba win: 16
+I (1314) wifi_init: accept mbox: 6
+I (1317) wifi_init: tcpip mbox: 32
+I (1320) wifi_init: udp mbox: 6
+I (1323) wifi_init: tcp mbox: 6
+I (1326) wifi_init: tcp tx win: 5760
+I (1329) wifi_init: tcp rx win: 5760
+I (1333) wifi_init: tcp mss: 1440
+I (1336) wifi_init: WiFi/LWIP prefer SPIRAM
+I (1340) wifi_init: WiFi IRAM OP enabled
+I (1343) wifi_init: WiFi RX IRAM OP enabled
+I (1348) phy_init: phy_version 711,97bcf0a2,Aug 25 2025,19:04:10
+I (1396) wifi:mode : sta (28:84:85:ae:aa:8c)
+I (1397) wifi:enable tsf
+I (1398) wifi:Set ps type: 0, coexist: 0
+I (1398) paf_network: Playback network worker started
+I (1404) main_task: Returned from app_main()
+I (3869) wifi:new:<11,0>, old:<1,0>, ap:<255,255>, sta:<11,0>, prof:1, snd_ch_cfg:0x0
+I (3870) wifi:state: init -> auth (0xb0)
+I (3877) wifi:state: auth -> init (0x1100)
+I (3877) wifi:new:<11,0>, old:<11,0>, ap:<255,255>, sta:<11,0>, prof:1, snd_ch_cfg:0x0
+I (3882) wifi:new:<6,0>, old:<11,0>, ap:<255,255>, sta:<6,0>, prof:1, snd_ch_cfg:0x0
+I (3889) wifi:state: init -> auth (0xb0)
+I (3895) wifi:state: auth -> assoc (0x0)
+I (3902) wifi:state: assoc -> run (0x10)
+I (3912) wifi:connected with GoogleNest, aid = 10, channel 6, BW20, bssid = f0:72:ea:6c:e8:42
+I (3912) wifi:security: WPA2-PSK, phy: bgn, rssi: -47
+I (3914) wifi:pm start, type: 0
+I (3917) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (3925) wifi:set rx beacon pti, rx_bcn_pti: 0, bcn_timeout: 25000, mt_pti: 0, mt_time: 10000
+I (3941) wifi:<ba-add>idx:0 (ifx:0, f0:72:ea:6c:e8:42), tid:6, ssn:2, winSize:64
+I (3994) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us
+I (3994) wifi:AP's beacon interval = 102400 us, DTIM period = 2
+I (4039) wifi:<ba-add>idx:1 (ifx:0, f0:72:ea:6c:e8:42), tid:0, ssn:0, winSize:64
+I (4951) esp_netif_handlers: sta ip: 192.168.87.100, mask: 255.255.255.0, gw: 192.168.87.1
+I (4951) paf_network: Wi-Fi connected IP=192.168.87.100 gateway=192.168.87.1 player=192.168.87.72:666
+I (5509) paf_display: Cached song timeline: 200 cues
+I (5947) paf_display: Lyric visit=44000 cue=36.400s rendered=37.639s delta_ms=1239 uptime_us=5209584
+I (5947) paf_display: Lyric preparation 114.4 ms, cached=1 prelayout=0
+I (6467) waveshare_7b: Backlight registers verified at full brightness
+I (6676) paf_display: Lyric visit=44000 cue=37.700s rendered=38.423s delta_ms=723 uptime_us=5991765
+I (6676) paf_display: Lyric preparation 56.0 ms, cached=1 prelayout=0
+PAFLAYOUT mismatches=0
+I (8444) paf_display: Lyric visit=44000 cue=39.000s rendered=39.561s delta_ms=561 uptime_us=7125644
+I (8445) paf_display: Lyric preparation 32.7 ms, cached=1 prelayout=0
+W (8573) paf_network: GET http://192.168.87.72:36661/api/waveshare/next-art result=ESP_OK HTTP=404 bytes=330 oversized_or_memory=0 complete=1
+I (8707) paf_display: Lyric preparation 0.6 ms, cached=0 prelayout=0
+I (9049) paf_display: Cached song timeline: 200 cues
+I (9064) paf_display: Lyric visit=44001 cue=0.000s rendered=1.280s delta_ms=1280 uptime_us=8428735
+I (9064) paf_display: Lyric preparation 12.9 ms, cached=1 prelayout=0
+I (9793) paf_display: Lyric visit=44001 cue=1.300s rendered=1.979s delta_ms=679 uptime_us=9123552
+I (9793) paf_display: Lyric preparation 47.4 ms, cached=1 prelayout=0
+I (10400) paf_display: Lyric visit=44001 cue=2.600s rendered=2.628s delta_ms=28 uptime_us=9764211
+I (10400) paf_display: Lyric preparation 13.0 ms, cached=1 prelayout=0
+I (11687) paf_display: Lyric visit=44001 cue=3.900s rendered=3.917s delta_ms=17 uptime_us=11047509
+I (11687) paf_display: Lyric preparation 17.7 ms, cached=1 prelayout=1
+I (12984) paf_display: Lyric visit=44001 cue=5.200s rendered=5.218s delta_ms=18 uptime_us=12360394
+I (12984) paf_display: Lyric preparation 0.9 ms, cached=1 prelayout=1
+I (14268) paf_display: Lyric visit=44001 cue=6.500s rendered=6.502s delta_ms=2 uptime_us=13643381
+I (14268) paf_display: Lyric preparation 2.4 ms, cached=1 prelayout=1
+I (15585) paf_display: Lyric visit=44001 cue=7.800s rendered=7.815s delta_ms=15 uptime_us=14956407
+I (15586) paf_display: Lyric preparation 2.4 ms, cached=1 prelayout=1
+I (17322) paf_display: Lyric preparation 0.7 ms, cached=0 prelayout=0
+W (19192) paf_network: Cover unavailable (159709 bytes), will retry
+I (19192) paf_display: Lyric visit=44001 cue=10.400s rendered=10.402s delta_ms=2 uptime_us=17543364
+I (19196) paf_display: Lyric preparation 1.8 ms, cached=1 prelayout=1
+I (19490) paf_display: Lyric visit=44001 cue=11.700s rendered=11.724s delta_ms=24 uptime_us=18865380
+I (19490) paf_display: Lyric preparation 3.3 ms, cached=1 prelayout=1
+I (20771) paf_display: Lyric visit=44001 cue=13.000s rendered=13.011s delta_ms=11 uptime_us=20147378
+I (20771) paf_display: Lyric preparation 0.9 ms, cached=1 prelayout=1
+W (20901) paf_network: GET http://192.168.87.72:36661/api/waveshare/next-art result=ESP_OK HTTP=404 bytes=330 oversized_or_memory=0 complete=1
+I (22053) paf_display: Lyric visit=44001 cue=14.300s rendered=14.306s delta_ms=6 uptime_us=21430402
+I (22054) paf_display: Lyric preparation 1.3 ms, cached=1 prelayout=1
+I (23367) paf_display: Lyric visit=44001 cue=15.600s rendered=15.617s delta_ms=17 uptime_us=22743396
+I (23367) paf_display: Lyric preparation 0.9 ms, cached=1 prelayout=1
+I (24681) paf_display: Lyric visit=44001 cue=16.900s rendered=16.927s delta_ms=27 uptime_us=24056505
+I (24681) paf_display: Lyric preparation 2.5 ms, cached=1 prelayout=1
+I (26162) paf_display: Lyric visit=44001 cue=18.200s rendered=18.210s delta_ms=10 uptime_us=25339407
+I (26162) paf_display: Lyric preparation 2.1 ms, cached=1 prelayout=1
+I (27731) paf_display: Lyric preparation 0.7 ms, cached=0 prelayout=0
+W (29519) paf_network: Cover unavailable (159709 bytes), will retry
+I (29519) paf_display: Lyric visit=44001 cue=20.800s rendered=20.805s delta_ms=5 uptime_us=27934364
+I (29523) paf_display: Lyric preparation 1.5 ms, cached=1 prelayout=1
+I (29873) paf_display: Lyric visit=44001 cue=22.100s rendered=22.119s delta_ms=19 uptime_us=29248381
+I (29873) paf_display: Lyric preparation 3.3 ms, cached=1 prelayout=1
+I (31093) paf_display: Lyric visit=44001 cue=23.400s rendered=23.403s delta_ms=3 uptime_us=30469519
+I (31093) paf_display: Lyric preparation 0.9 ms, cached=1 prelayout=1
+I (32405) paf_display: Lyric visit=44001 cue=24.700s rendered=24.701s delta_ms=1 uptime_us=31782377
+I (32406) paf_display: Lyric preparation 1.4 ms, cached=1 prelayout=1
+W (33417) paf_network: GET http://192.168.87.72:36661/api/waveshare/next-art result=ESP_OK HTTP=404 bytes=330 oversized_or_memory=0 complete=1
+I (33720) paf_display: Lyric visit=44001 cue=26.000s rendered=26.014s delta_ms=14 uptime_us=33096381
+I (33720) paf_display: Lyric preparation 1.0 ms, cached=1 prelayout=1
+I (35034) paf_display: Lyric visit=44001 cue=27.300s rendered=27.315s delta_ms=15 uptime_us=34409383
+I (35034) paf_display: Lyric preparation 2.9 ms, cached=1 prelayout=1
+I (36346) paf_display: Lyric visit=44001 cue=28.600s rendered=28.628s delta_ms=28 uptime_us=35722388
+I (36347) paf_display: Lyric preparation 1.9 ms, cached=1 prelayout=1
+I (37910) paf_display: Lyric preparation 0.6 ms, cached=0 prelayout=0
+W (39647) paf_network: Cover unavailable (159709 bytes), will retry
+I (39647) paf_display: Lyric visit=44001 cue=31.200s rendered=31.204s delta_ms=4 uptime_us=38298440
+I (39651) paf_display: Lyric preparation 1.7 ms, cached=1 prelayout=1
+I (40286) paf_display: Lyric visit=44001 cue=32.500s rendered=32.525s delta_ms=25 uptime_us=39661495
+I (40287) paf_display: Lyric preparation 3.4 ms, cached=1 prelayout=1
+I (41568) paf_display: Lyric visit=44001 cue=33.800s rendered=33.808s delta_ms=8 uptime_us=40944492
+I (41568) paf_display: Lyric preparation 0.9 ms, cached=1 prelayout=1
+I (42880) paf_display: Lyric visit=44001 cue=35.100s rendered=35.109s delta_ms=9 uptime_us=42257392
+I (42880) paf_display: Lyric preparation 1.3 ms, cached=1 prelayout=1
+I (44196) paf_display: Lyric visit=44001 cue=36.400s rendered=36.429s delta_ms=29 uptime_us=43570443
+I (44196) paf_display: Lyric preparation 1.2 ms, cached=1 prelayout=1
+I (46574) paf_display: Lyric visit=44001 cue=37.700s rendered=37.713s delta_ms=13 uptime_us=44853383
+I (46575) paf_display: Lyric preparation 3.0 ms, cached=1 prelayout=1
+I (46793) paf_display: Lyric visit=44001 cue=39.000s rendered=39.026s delta_ms=26 uptime_us=46166406
+I (46794) paf_display: Lyric preparation 2.4 ms, cached=1 prelayout=1
+I (48106) paf_display: Lyric preparation 0.6 ms, cached=0 prelayout=0
+W (49552) paf_network: Cover unavailable (159709 bytes), will retry
+W (49693) paf_network: GET http://192.168.87.72:36661/api/waveshare/next-art result=ESP_OK HTTP=404 bytes=330 oversized_or_memory=0 complete=1
+I (52039) paf_display: Lyric preparation 0.4 ms, cached=0 prelayout=0
+W (59044) paf_network: Cover unavailable (159709 bytes), will retry
+W (61771) paf_network: GET http://192.168.87.72:36661/api/waveshare/next-art result=ESP_OK HTTP=404 bytes=330 oversized_or_memory=0 complete=1
+I (64081) paf_display: Lyric visit=44001 cue=56.300s rendered=56.305s delta_ms=5 uptime_us=63457388
+I (64082) paf_display: Lyric preparation 1.7 ms, cached=1 prelayout=1
+I (65587) paf_display: Lyric visit=44001 cue=57.600s rendered=57.642s delta_ms=42 uptime_us=64794506
+I (65587) paf_display: Lyric preparation 4.2 ms, cached=1 prelayout=1
+I (67118) paf_display: Lyric visit=44001 cue=58.900s rendered=58.925s delta_ms=25 uptime_us=66077399
+I (67119) paf_display: Lyric preparation 0.9 ms, cached=1 prelayout=1
+W (68651) paf_network: Cover unavailable (159709 bytes), will retry
+I (68651) paf_display: Lyric visit=44001 cue=60.200s rendered=60.207s delta_ms=7 uptime_us=67359378
+I (68654) paf_display: Lyric preparation 1.4 ms, cached=1 prelayout=1
+I (69266) paf_display: Lyric visit=44001 cue=61.500s rendered=61.508s delta_ms=8 uptime_us=68642399
+I (69266) paf_display: Lyric preparation 0.9 ms, cached=1 prelayout=1
+I (70580) paf_display: Lyric visit=44001 cue=62.800s rendered=62.817s delta_ms=17 uptime_us=69955445
+I (70580) paf_display: Lyric preparation 2.5 ms, cached=1 prelayout=1
+I (71893) paf_display: Lyric visit=44001 cue=64.100s rendered=64.125s delta_ms=25 uptime_us=71268381
+I (71893) paf_display: Lyric preparation 1.9 ms, cached=1 prelayout=1
+I (73173) paf_display: Lyric preparation 0.7 ms, cached=0 prelayout=0
+I (75404) paf_display: Lyric visit=44001 cue=66.700s rendered=66.702s delta_ms=2 uptime_us=73843365
+I (75404) paf_display: Lyric preparation 1.7 ms, cached=1 prelayout=1
+I (75803) paf_display: Lyric visit=44001 cue=68.000s rendered=68.036s delta_ms=36 uptime_us=75177481
+I (75804) paf_display: Lyric preparation 4.2 ms, cached=1 prelayout=1
+I (77084) paf_display: Lyric visit=44001 cue=69.300s rendered=69.319s delta_ms=19 uptime_us=76460383
+I (77084) paf_display: Lyric preparation 0.9 ms, cached=1 prelayout=1
+W (78471) paf_network: Cover unavailable (159709 bytes), will retry
+I (78474) paf_display: Lyric visit=44001 cue=70.600s rendered=70.601s delta_ms=1 uptime_us=77742381
+I (78475) paf_display: Lyric preparation 1.6 ms, cached=1 prelayout=1
+W (78493) paf_network: GET http://192.168.87.72:36661/api/waveshare/next-art result=ESP_OK HTTP=404 bytes=330 oversized_or_memory=0 complete=1
+I (79680) paf_display: Lyric visit=44001 cue=71.900s rendered=71.911s delta_ms=11 uptime_us=79056381
+I (79680) paf_display: Lyric preparation 0.9 ms, cached=1 prelayout=1
+I (80963) paf_display: Lyric visit=44001 cue=73.200s rendered=73.201s delta_ms=1 uptime_us=80338419
+I (80963) paf_display: Lyric preparation 2.5 ms, cached=1 prelayout=1
+I (82276) paf_display: Lyric visit=44001 cue=74.500s rendered=74.503s delta_ms=3 uptime_us=81651378
+I (82276) paf_display: Lyric preparation 1.9 ms, cached=1 prelayout=1
+I (83586) paf_display: Lyric preparation 0.7 ms, cached=0 prelayout=0
+I (85295) paf_display: Lyric visit=44001 cue=77.100s rendered=77.104s delta_ms=4 uptime_us=84248365
+I (85295) paf_display: Lyric preparation 1.4 ms, cached=1 prelayout=1
+I (86838) paf_display: Lyric visit=44001 cue=78.400s rendered=78.416s delta_ms=16 uptime_us=85560483
+I (86838) paf_display: Lyric preparation 3.5 ms, cached=1 prelayout=1
+W (88330) paf_network: Cover unavailable (159709 bytes), will retry
+I (88331) paf_display: Lyric visit=44001 cue=79.700s rendered=79.729s delta_ms=29 uptime_us=86873379
+I (88334) paf_display: Lyric preparation 0.9 ms, cached=1 prelayout=1
+I (88779) paf_display: Lyric visit=44001 cue=81.000s rendered=81.011s delta_ms=11 uptime_us=88156394
+I (88779) paf_display: Lyric preparation 1.3 ms, cached=1 prelayout=1
+I (90093) paf_display: Lyric visit=44001 cue=82.300s rendered=82.327s delta_ms=27 uptime_us=89469395
+I (90093) paf_display: Lyric preparation 0.9 ms, cached=1 prelayout=1
+W (90574) paf_network: GET http://192.168.87.72:36661/api/waveshare/next-art result=ESP_OK HTTP=404 bytes=330 oversized_or_memory=0 complete=1
+I (91376) paf_display: Lyric visit=44001 cue=83.600s rendered=83.618s delta_ms=18 uptime_us=90752381
+I (91377) paf_display: Lyric preparation 2.4 ms, cached=1 prelayout=1
+I (92689) paf_display: Lyric visit=44001 cue=84.900s rendered=84.924s delta_ms=24 uptime_us=92065385
+I (92690) paf_display: Lyric preparation 1.9 ms, cached=1 prelayout=1
+I (95000) paf_display: Lyric preparation 0.7 ms, cached=0 prelayout=0
+I (95267) paf_display: Lyric visit=44001 cue=87.500s rendered=87.501s delta_ms=1 uptime_us=94643293
+I (95268) paf_display: Lyric preparation 1.8 ms, cached=1 prelayout=1
+I (96600) paf_display: Lyric visit=44001 cue=88.800s rendered=88.832s delta_ms=32 uptime_us=95974382
+I (96601) paf_display: Lyric preparation 4.3 ms, cached=1 prelayout=1
+W (98036) paf_network: Cover unavailable (159709 bytes), will retry
+I (98036) paf_display: Lyric visit=44001 cue=90.100s rendered=90.145s delta_ms=45 uptime_us=97287402
+I (98040) paf_display: Lyric preparation 1.0 ms, cached=1 prelayout=1
+I (99193) paf_display: Lyric visit=44001 cue=91.400s rendered=91.425s delta_ms=25 uptime_us=98570446
+I (99193) paf_display: Lyric preparation 1.3 ms, cached=1 prelayout=1
+I (100476) paf_display: Lyric visit=44001 cue=92.700s rendered=92.719s delta_ms=19 uptime_us=99852403
+I (100476) paf_display: Lyric preparation 0.9 ms, cached=1 prelayout=1
+I (101810) paf_display: Lyric visit=44001 cue=94.000s rendered=94.028s delta_ms=28 uptime_us=101165489
+I (101811) paf_display: Lyric preparation 3.2 ms, cached=1 prelayout=1
+W (102947) paf_network: GET http://192.168.87.72:36661/api/waveshare/next-art result=ESP_OK HTTP=404 bytes=330 oversized_or_memory=0 complete=1
+I (103072) paf_display: Lyric visit=44001 cue=95.300s rendered=95.303s delta_ms=3 uptime_us=102448378
+I (103072) paf_display: Lyric preparation 1.5 ms, cached=1 prelayout=1
+I (104909) paf_display: Lyric preparation 0.7 ms, cached=0 prelayout=0
+W (107921) paf_network: Cover unavailable (159709 bytes), will retry
+I (108349) paf_display: Lyric preparation 0.5 ms, cached=0 prelayout=0
+W (117900) paf_network: Cover unavailable (159709 bytes), will retry
+W (117934) paf_network: GET http://192.168.87.72:36661/api/waveshare/next-art result=ESP_OK HTTP=404 bytes=330 oversized_or_memory=0 complete=1
+I (120372) paf_display: Lyric visit=44001 cue=112.600s rendered=112.604s delta_ms=4 uptime_us=119748455
+I (120373) paf_display: Lyric preparation 1.7 ms, cached=1 prelayout=1
+I (121671) paf_display: Lyric visit=44001 cue=113.900s rendered=113.914s delta_ms=14 uptime_us=121046381
+I (121672) paf_display: Lyric preparation 3.4 ms, cached=1 prelayout=1
+I (122952) paf_display: Lyric visit=44001 cue=115.200s rendered=115.201s delta_ms=1 uptime_us=122328449
+I (122952) paf_display: Lyric preparation 0.9 ms, cached=1 prelayout=1
+I (124935) paf_display: Lyric visit=44001 cue=116.500s rendered=116.511s delta_ms=11 uptime_us=123641379
+I (124936) paf_display: Lyric preparation 1.4 ms, cached=1 prelayout=1
+I (126442) paf_display: Lyric visit=44001 cue=117.800s rendered=117.825s delta_ms=25 uptime_us=124955377
+I (126442) paf_display: Lyric preparation 1.0 ms, cached=1 prelayout=1
+I (126864) paf_display: Lyric visit=44001 cue=119.100s rendered=119.107s delta_ms=7 uptime_us=126237409
+I (126864) paf_display: Lyric preparation 3.0 ms, cached=1 prelayout=1
+W (127981) paf_network: Cover unavailable (159709 bytes), will retry
+I (128175) paf_display: Lyric visit=44001 cue=120.400s rendered=120.420s delta_ms=20 uptime_us=127550485
+I (128175) paf_display: Lyric preparation 1.9 ms, cached=1 prelayout=1
+I (129485) paf_display: Lyric preparation 0.7 ms, cached=0 prelayout=0
+W (130050) paf_network: GET http://192.168.87.72:36661/api/waveshare/next-art result=ESP_OK HTTP=404 bytes=330 oversized_or_memory=0 complete=1
+I (130756) paf_display: Lyric visit=44001 cue=123.000s rendered=123.001s delta_ms=1 uptime_us=130132101
+I (130756) paf_display: Lyric preparation 1.7 ms, cached=1 prelayout=1
+I (132103) paf_display: Lyric visit=44001 cue=124.300s rendered=124.327s delta_ms=27 uptime_us=131459407
+I (132104) paf_display: Lyric preparation 3.8 ms, cached=1 prelayout=1
+I (133366) paf_display: Lyric visit=44001 cue=125.600s rendered=125.626s delta_ms=26 uptime_us=132742378
+I (133366) paf_display: Lyric preparation 0.9 ms, cached=1 prelayout=1
+I (134808) paf_display: Lyric visit=44001 cue=126.900s rendered=126.908s delta_ms=8 uptime_us=134024379
+I (134809) paf_display: Lyric preparation 1.6 ms, cached=1 prelayout=1
+I (136350) paf_display: Lyric visit=44001 cue=128.200s rendered=128.222s delta_ms=22 uptime_us=135338382
+I (136350) paf_display: Lyric preparation 1.1 ms, cached=1 prelayout=1
+W (138125) paf_network: Cover unavailable (159709 bytes), will retry
+I (138125) paf_display: Lyric visit=44001 cue=129.500s rendered=129.504s delta_ms=4 uptime_us=136620401
+I (138129) paf_display: Lyric preparation 2.5 ms, cached=1 prelayout=1
+I (138588) paf_display: Lyric visit=44001 cue=130.800s rendered=130.821s delta_ms=21 uptime_us=137964379
+I (138589) paf_display: Lyric preparation 1.9 ms, cached=1 prelayout=1
+I (139868) paf_display: Lyric preparation 0.7 ms, cached=0 prelayout=0
+I (141172) paf_display: Lyric visit=44001 cue=133.400s rendered=133.404s delta_ms=4 uptime_us=140548364
+I (141173) paf_display: Lyric preparation 1.7 ms, cached=1 prelayout=1
+W (142273) paf_network: GET http://192.168.87.72:36661/api/waveshare/next-art result=ESP_OK HTTP=404 bytes=330 oversized_or_memory=0 complete=1
+I (142498) paf_display: Lyric visit=44001 cue=134.700s rendered=134.727s delta_ms=27 uptime_us=141873381
+I (142498) paf_display: Lyric preparation 3.3 ms, cached=1 prelayout=1
+I (143780) paf_display: Lyric visit=44001 cue=136.000s rendered=136.014s delta_ms=14 uptime_us=143155529
+I (143783) paf_display: Lyric preparation 0.9 ms, cached=1 prelayout=1
+I (145094) paf_display: Lyric visit=44001 cue=137.300s rendered=137.328s delta_ms=28 uptime_us=144469241
+I (145095) paf_display: Lyric preparation 1.4 ms, cached=1 prelayout=1
+I (146427) paf_display: Lyric visit=44001 cue=138.600s rendered=138.613s delta_ms=13 uptime_us=145754368
+I (146427) paf_display: Lyric preparation 1.5 ms, cached=1 prelayout=1
+W (147976) paf_network: Cover unavailable (159709 bytes), will retry
+I (147976) paf_display: Lyric visit=44001 cue=139.900s rendered=139.923s delta_ms=23 uptime_us=147064410
+I (147980) paf_display: Lyric preparation 2.9 ms, cached=1 prelayout=1
+I (148971) paf_display: Lyric visit=44001 cue=141.200s rendered=141.201s delta_ms=1 uptime_us=148347376
+I (148972) paf_display: Lyric preparation 1.9 ms, cached=1 prelayout=1
+I (150282) paf_display: Lyric preparation 0.7 ms, cached=0 prelayout=0
+I (151573) paf_display: Lyric visit=44001 cue=143.800s rendered=143.802s delta_ms=2 uptime_us=150948366
+I (151573) paf_display: Lyric preparation 2.6 ms, cached=1 prelayout=1
+I (152881) paf_display: Lyric visit=44001 cue=145.100s rendered=145.112s delta_ms=12 uptime_us=152256377
+I (152881) paf_display: Lyric preparation 3.3 ms, cached=1 prelayout=1
+I (154649) paf_display: Lyric visit=44001 cue=146.400s rendered=146.425s delta_ms=25 uptime_us=153569384
+I (154649) paf_display: Lyric preparation 0.9 ms, cached=1 prelayout=1
+I (156199) paf_display: Lyric visit=44001 cue=147.700s rendered=147.707s delta_ms=7 uptime_us=154851376
+I (156199) paf_display: Lyric preparation 1.5 ms, cached=1 prelayout=1
+W (157757) paf_network: Cover unavailable (159709 bytes), will retry
+I (157760) paf_display: Lyric visit=44001 cue=149.000s rendered=149.021s delta_ms=21 uptime_us=156165381
+I (157761) paf_display: Lyric preparation 1.0 ms, cached=1 prelayout=1
+W (157777) paf_network: GET http://192.168.87.72:36661/api/waveshare/next-art result=ESP_OK HTTP=404 bytes=330 oversized_or_memory=0 complete=1
+I (158072) paf_display: Lyric visit=44001 cue=150.300s rendered=150.303s delta_ms=3 uptime_us=157447398
+I (158072) paf_display: Lyric preparation 2.4 ms, cached=1 prelayout=1
+I (159384) paf_display: Lyric visit=44001 cue=151.600s rendered=151.612s delta_ms=12 uptime_us=158760504
+I (159384) paf_display: Lyric preparation 1.5 ms, cached=1 prelayout=1
+I (160879) paf_display: Lyric preparation 0.5 ms, cached=0 prelayout=0
+I (164663) paf_display: Lyric preparation 0.4 ms, cached=0 prelayout=0
+W (167371) paf_network: Cover unavailable (159709 bytes), will retry
+W (170146) paf_network: GET http://192.168.87.72:36661/api/waveshare/next-art result=ESP_OK HTTP=404 bytes=330 oversized_or_memory=0 complete=1
+W (176791) paf_network: Cover unavailable (159709 bytes), will retry
+I (176791) paf_display: Lyric visit=44001 cue=168.900s rendered=168.904s delta_ms=4 uptime_us=176041430
+I (176795) paf_display: Lyric preparation 2.1 ms, cached=1 prelayout=1
+I (177983) paf_display: Lyric visit=44001 cue=170.200s rendered=170.211s delta_ms=11 uptime_us=177358400
+I (177983) paf_display: Lyric preparation 3.4 ms, cached=1 prelayout=1
+I (179295) paf_display: Lyric visit=44001 cue=171.500s rendered=171.524s delta_ms=24 uptime_us=178671428
+I (179295) paf_display: Lyric preparation 0.9 ms, cached=1 prelayout=1
+I (180578) paf_display: Lyric visit=44001 cue=172.800s rendered=172.809s delta_ms=9 uptime_us=179954094
+I (180579) paf_display: Lyric preparation 1.5 ms, cached=1 prelayout=1
+I (181894) paf_display: Lyric visit=44001 cue=174.100s rendered=174.123s delta_ms=23 uptime_us=181267573
+I (181895) paf_display: Lyric preparation 1.1 ms, cached=1 prelayout=1
+I (183538) paf_display: Lyric visit=44001 cue=175.400s rendered=175.406s delta_ms=6 uptime_us=182550380
+I (183539) paf_display: Lyric preparation 2.8 ms, cached=1 prelayout=1
+I (184491) paf_display: Lyric visit=44001 cue=176.700s rendered=176.719s delta_ms=19 uptime_us=183863382
+I (184491) paf_display: Lyric preparation 2.5 ms, cached=1 prelayout=1
+I (185958) paf_display: Lyric preparation 0.7 ms, cached=0 prelayout=0
+W (187846) paf_network: Cover unavailable (159709 bytes), will retry
+PAFSTATS frames=6126 underruns=0 max_frame_us=31195
+I (187849) paf_display: Lyric visit=44001 cue=179.300s rendered=179.303s delta_ms=3 uptime_us=186447364
+I (187855) paf_display: Lyric preparation 1.8 ms, cached=1 prelayout=1
+W (187886) paf_network: GET http://192.168.87.72:36661/api/waveshare/next-art result=ESP_OK HTTP=404 bytes=330 oversized_or_memory=0 complete=1
+I (188397) paf_display: Lyric visit=44001 cue=180.600s rendered=180.640s delta_ms=40 uptime_us=187772380
+I (188398) paf_display: Lyric preparation 3.4 ms, cached=1 prelayout=1

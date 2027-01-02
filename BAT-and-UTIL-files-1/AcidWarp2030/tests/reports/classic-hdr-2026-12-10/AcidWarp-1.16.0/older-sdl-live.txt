@@ -1,0 +1,4 @@
+Older SDL executable: C:\new\AcidWarp (SDLAcidWarp).deprecated-by-better-sdl-port\acidwarp.exe
+Client: 560x350; arguments: -n -d 60
+PASS: running frames differ, P holds the central client pixels, P and N advance again.
+The legacy executable selects its initial palette and pattern at runtime.

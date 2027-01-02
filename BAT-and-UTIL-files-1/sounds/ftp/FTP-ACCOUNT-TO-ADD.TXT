@@ -1,0 +1,24 @@
+
+make SGCTC only acct
+
+username:msa
+password:yomama
+
+
+
+
+Date: Fri, 19 Dec 2003 16:45:12 -0800
+From: John Vinson <vinsonj@comcast.net>
+To: '__Clint__' <clint@acm.vt.edu>
+Subject: RE: sell/trade?
+
+LOL....that's crazy!  No worries....I'm a long term collector myself.
+So does this mean you have them on VHS though?  If so, I'd be willing to
+buy them off ya and encode them myself :)
+
+I do have an ftp, and you're welcome to grab an episode or two if you'd
+like:
+
+ripcord.dynu.com   port 7598
+Login: wildcats
+Pass: toonz

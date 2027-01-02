@@ -1,0 +1,35 @@
+BOB!! BOB!! BOB!! -- The Church Of The SubGenius | V:\MEDIA\READY-TO-DELETE\SubGenius
+My ARCHIVES - ANSI | q:\media\ready-to-delete\ANSI\
+My ARCHIVES - COMEDY & VIOLENCE | e:\MEDIA\READY-TO-DELETE\COMEDY
+My ARCHIVES - COMIC BOOKS | J:\media\comics
+My ARCHIVES - EMULATORS & ROMS, including MAME | K:\EMULATION
+My ARCHIVES - EYE CANDY & TRIPPY STUFF | V:\MEDIA\READY-TO-DELETE\EYE CANDY
+My ARCHIVES - GAMES - OLD SCHOOL | e:\games
+My ARCHIVES - GROSS, DISGUSTING, TRAUMATIZING | r:\gross
+My ARCHIVES - ICONS | q:\media\ready-to-delete\icons\
+My ARCHIVES - LYRICS & KARAOKE | C:\program files\EvilLyrics\
+My ARCHIVES - PROGRAMS (INSTALLERS) (plus 1.5G of Quake3 levels) | V:\install-files
+MY ARCHIVES - SHORTS (live and animated) | u:\media\shorts
+My ARCHIVES - TEXT & BOOKS | r:\txt\books
+My AUDIO - 1 - (main repository) (20,000+ mp3s) | s:\mp3
+My AUDIO - 2 - (testing) | s:\mp3-testing-in-progress\
+My AUDIO - 3 - (in-processing) | V:\S\new\mp3
+My AUDIO - 4 - (processed, unassimilated, possibly untagged, old files never re-assimilated after 2001 crash) | r:\mp3-new
+My AUDIO ENCODES (songs I encode from tv shows and vinyl/cassette conversions) | r:\mp3\my encodes
+My VIDEO COLLECTION - ARCHIVES - 1 - CARTOON #1 / LIVE / ANIME / CELEBRITIES (1.5T) | L:\MEDIA\
+My VIDEO COLLECTION - ARCHIVES - 2 - CARTOON #2, comedy (500G) | e:\media\ready-to-delete
+My VIDEO COLLECTION - ARCHIVES - 3 - CARTOON #3 (old) (300G) | k:\MEDIA\READY-TO-DELETE\
+My VIDEO COLLECTION - ARCHIVES - 4 - MOVIES, DVD EXTRAS, ABOUT-TO-BE-WATCHED #1, SHORTS (1T) | u:\media\
+My VIDEO COLLECTION - ARCHIVES - 5 - MOVIES, DVD EXTRAS, ABOUT-TO-BE-WATCHED #2, LISTS (500G#1) | t:\media\
+My VIDEO COLLECTION - ARCHIVES - 6 - MOVIES, DVD EXTRAS, MUSIC VIDEOS, DOCUMENTARIES, SubGenius, EYE CANDY, SPECIALS, stand-up comedy, time attacks, commercials/Cartoon Network promos (750G) | V:\media
+My VIDEO COLLECTION - ARCHIVES - 7 - LIVE SHOWS (750G#2) | h:\media\READY-TO-DELETE
+My VIDEO COLLECTION - ARCHIVES - 8 - STAND-UP COMEDY (400G) | r:\media
+My VIDEO COLLECTION - ARCHIVES - 9 - EMULATION (300G#2) | k:\emulation
+My VIDEO COLLECTION - MORE - 1 - FOR-REVIEW (500G) | t:\media\for-review
+My VIDEO COLLECTION - MORE - 2 - ABOUT-TO-BE-BURNED, ICONS, ANSI, show-related data (JPGs, scripts, articles, games, etc) (250G) | q:\media\
+My VIDEO COLLECTION - ZZZ - not much going on (250G#2A) | I:\media
+My VIDEO COLLECTION - ZZZ - not much going on (250G#2B) (comics) | J:\media
+Uploads-1 | c:\ftp\upload
+Uploads-2 (use only if no space in Uploads-1) | q:\upload
+Uploads-3 (use only if no space in Uploads-2) | k:\upload
+ZZZ DEPRECATED - LISTS, Encoding Package, SYRIS IRC, TDCC/XDCC files (not really messed with since 2001) | r:\MEDIA\LISTS\OLD-XDCC-STUFF

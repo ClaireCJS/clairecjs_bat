@@ -1,0 +1,16 @@
+runtime/
+backups/
+archive/
+__pycache__/
+*.pyc
+tests/runs/
+
+# Backups, build output, logs & secrets
+*.bak
+build/
+.venv/
+*.log
+*.jsonl
+credentials.json
+*client_secret*.json
+.env

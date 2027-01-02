@@ -1,0 +1,5 @@
+Version 1.0.0 verification
+11 offline tests PASS (Qt Chromium DOM extraction and schedule arithmetic).
+Full GUI smoke test PASS: state=ok, unread=1, magenta=True, sender=Demo sender.
+Tests required execution outside the sandbox for Chromium renderer startup.
+Signed-in FetLife HTML has NOT been verified; live selector compatibility remains pending.

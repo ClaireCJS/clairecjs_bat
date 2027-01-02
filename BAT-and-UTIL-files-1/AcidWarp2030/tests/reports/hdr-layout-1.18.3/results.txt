@@ -1,0 +1,1 @@
+PASS Space gate, Shift+P matches Backspace and restores frozen three-target pixels, S opens 3 equal columns, 3-to-2-to-1 fill screen, S restores all previously hidden sections, shared RGB ratios, C/Shift+C, key summary, keep-default exit and unchanged INI.

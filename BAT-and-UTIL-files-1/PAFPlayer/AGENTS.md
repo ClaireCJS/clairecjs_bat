@@ -80,8 +80,9 @@ Keep the runnable Windows player self-contained in `PAFPlayer.py` as far as
 possible. Store editable feature-module sources in `src/`, tests in `tests/`,
 build and maintenance tools in `tools/`, full documentation in `docs/`, and
 prior releases in `releases/`. The project root should contain one runnable
-Python file. `AGENTS.md` is the instruction-file exception to the rule that
-`PAFPlayer.md` is its only root documentation file. Preserve active data
+Python file. `AGENTS.md`, `LICENSE`, and `THIRD-PARTY-NOTICES.md` are the explicit
+root exceptions to the rule that `PAFPlayer.md` is its only root documentation
+file (do not relocate them during release tidying). Preserve active data
 sidecars such as `PAFPlayer.dcc`, playlists, and the Last.fm setup marker until
 all references are safely migrated; directory tidiness must not change active
 settings or playback.
@@ -158,3 +159,40 @@ flat backup folder). Existing files already inside `archive/` or `backups/`
 are historical/safety material and are not relocated by this rule. Preserve
 colliding names by inserting ` (1)`, ` (2)`, and so on before the final
 extension.
+
+## Licensing, TagLib, FFmpeg, and build tooling
+
+- **Proprietary license & GPL-free dependencies:** PAFPlayer is proprietary
+  (**All Rights Reserved** in root `LICENSE`) and cleanly separated from GPLv3
+  `clairecjs_bat`. Never add GPL/AGPL Python packages (such as `mutagen`) or
+  bundle GPL/nonfree native binaries (such as GPL FFmpeg builds, `piper1-gpl`,
+  or `espeak-ng`) into `requirements-core.txt`, `tools/build_private_runtime.py`,
+  or distributed installers. Whenever a third-party dependency or binary is
+  added or updated, update root `THIRD-PARTY-NOTICES.md` with its pinned
+  version, upstream URL/SHA-256, and license.
+- **TagLib 2.x metadata boundary:** All audio tag reads/writes, embedded cover
+  art, ReplayGain fallback, MP3 frame duration reconciliation, raw ID3v2 frame
+  inspection, and V32 embedded lyrics go through `src/PAFPlayer_taglib.py` and
+  `runtime/support/taglib/tag_c.dll` via `ctypes` (never `mutagen`). Rebuild
+  `tag_c.dll` with `python tools/build_taglib_dll.py` (`-DWITH_MOD=OFF` MPL-1.1
+  TagLib core, static `zlib`, static `/MT` CRT, plus MPL-1.1
+  `tools/taglib_ext/paf_taglib_ext.cpp`). Keep `tag_c.dll` as a standalone,
+  user-replaceable LGPL-2.1 DLL with license texts in
+  `runtime/support/taglib/licenses/`, preserve graceful fallback to stock
+  `tag_c.h` exports if replaced, and keep CMake build scratch outside `runtime/`
+  (default `%TEMP%`) because self-install copies `runtime/`.
+- **FFmpeg self-bootstrapping (LGPL-only):** Invoke `ffmpeg.exe`, `ffplay.exe`,
+  and `ffprobe.exe` strictly as external subprocesses and never bundle GPL or
+  `--enable-nonfree` FFmpeg builds. Interactive startup (`ensure_ffmpeg_available`
+  / `PAFPlayer --setup-ffmpeg`) must prompt the user before downloading, select
+  only checksum-verified Windows x64 **LGPL-shared** builds (`BtbN/FFmpeg-Builds`
+  `win64-lgpl-shared` via `checksums.sha256`), install privately under
+  `runtime/support/ffmpeg/` without altering system `PATH`, and remain silent
+  in non-interactive and test-isolation runs.
+- **Embedded module sync & Windows toolchain notes:** After editing any
+  `src/PAFPlayer_*.py` module, sync it into `PAFPlayer.py` via
+  `python tools/sync_embedded_modules.py <module_names...>` and verify
+  `_PAF_BUNDLED_SOURCES` parity before releasing. On this machine, bare `cl` on
+  `PATH` resolves to `C:\BAT\cl.bat` (not MSVC — always initialize Visual Studio
+  2022 via `vcvars64.bat`), and PAFPlayer's private runtime/test interpreter is
+  `runtime\python.exe` (Python 3.12.10), not system `python`.

@@ -10,43 +10,12 @@ import time
 from pathlib import Path
 
 
-_MUTAGEN_SETUP_LOCK = threading.Lock()
+import PAFPlayer_taglib as _taglib
 
 
-def metadata_package_roots():
-    """App-private packages work with normal and pip-less embedded Python."""
-    import sys
-    appdir = Path(__file__.split('::', 1)[0]).resolve().parent
-    if appdir.name == 'src': appdir = appdir.parent
-    tag = sys.implementation.cache_tag
-    roots = [appdir / 'runtime' / 'autodownloaded' / 'tag-editor' / tag,
-             appdir / 'autodownloaded' / 'tag-editor' / tag]  # read old caches only
-    local = os.environ.get('LOCALAPPDATA')
-    if local: roots.append(Path(local) / 'PAFPlayer' / 'autodownloaded' / 'tag-editor' / tag)
-    return roots
-
-
-def load_mutagen(*, install=False):
-    """Load shipped runtime support or a pre-existing offline cache; never download."""
-    import importlib
-    import sys
-    with _MUTAGEN_SETUP_LOCK:
-        try: return importlib.import_module('mutagen')
-        except ModuleNotFoundError as exc:
-            if exc.name != 'mutagen': raise
-        for root in metadata_package_roots():
-            try: candidates = sorted(root.glob('mutagen-*'), reverse=True)
-            except OSError: candidates = []
-            for folder in candidates:
-                if (folder / 'complete').is_file() and str(folder) not in sys.path:
-                    sys.path.insert(0, str(folder))
-        importlib.invalidate_caches()
-        try: return importlib.import_module('mutagen')
-        except ModuleNotFoundError as exc:
-            if exc.name != 'mutagen': raise
-            raise RuntimeError('This Python runtime is missing required Mutagen metadata support. '
-                'Run PAFPlayer through its launcher and bundled runtime/python.exe, or update '
-                'the incomplete runtime. Tag editing does not download packages.') from exc
+def load_taglib():
+    """Load the shipped private TagLib 2.x library; never download at runtime."""
+    return _taglib.load_taglib()
 
 
 def move_row(paths, source, destination):
@@ -90,94 +59,25 @@ def remap_selection(old_paths, new_paths, indices):
 
 def metadata_display(path):
     """Read optional tags away from Tk; retain the filename when tags are absent."""
-    name = Path(path).name
-    try:
-        mutagen = load_mutagen()
-        media = mutagen.File(path, easy=True)
-        if media is None: return name, '--:--'
-        def first(key):
-            value = media.get(key, []) if getattr(media, 'tags', None) else []
-            return str(value[0] if isinstance(value, (tuple, list)) and value else value or '').strip()
-        artist, title = first('artist'), first('title')
-        label = f'{artist} - {title}' if artist and title else (title or name)
-        seconds = int(media.info.length) if getattr(media, 'info', None) else -1
-        return label, (f'{seconds//60}:{seconds%60:02}' if seconds >= 0 else '--:--')
-    except Exception:
-        return name, '--:--'
+    return _taglib.metadata_display(path)
 
 
 def metadata_extra(path, last_played=None):
-    result={'year':'','album':'','folder':str(Path(path).parent),'genre':'','last_played':'—'}
-    try:
-        mutagen = load_mutagen()
-        media=mutagen.File(path,easy=True)
-        for output,key in (('year','date'),('album','album'),('genre','genre')):
-            values=media.get(key,[]) if media is not None and getattr(media,'tags',None) else []
-            result[output]=str(values[0] if isinstance(values,(list,tuple)) and values else values or '')
-    except Exception:pass
-    if last_played:
-        try:
-            stamp=last_played(Path(path))
-            result['last_played']='Loading' if stamp is None else datetime.fromtimestamp(stamp).strftime('%Y-%m-%d %I:%M %p') if stamp>0 else 'Never'
-        except Exception:result['last_played']='Unavailable'
-    return result
+    return _taglib.metadata_extra(path, last_played=last_played)
 
 
 def _verified_audio_backup(path):
-    path=Path(path)
-    backup=path.with_name(path.name+datetime.now().strftime('.bak.%Y%m%d%H%M.replaced-by-chatgpt.bak'))
-    base=backup;i=0
-    while True:
-        try:
-            with path.open('rb') as source,backup.open('xb') as target:shutil.copyfileobj(source,target,1024*1024)
-            break
-        except FileExistsError:
-            i+=1;backup=base.with_name(base.name[:-4]+f' ({i}).bak')
-    shutil.copystat(path,backup)
-    def digest(file):
-        h=hashlib.sha256()
-        with file.open('rb') as stream:
-            for block in iter(lambda:stream.read(1024*1024),b''):h.update(block)
-        return h.digest()
-    if digest(path)!=digest(backup):raise OSError('Backup verification failed; media was not changed')
-    return backup
+    return _taglib._verified_audio_backup(path)
 
 
 def write_audio_tags(path, values):
     """Verify a unique sibling backup before mutating any audio metadata."""
-    import mutagen
-    path=Path(path);media=mutagen.File(str(path),easy=True)
-    if media is None:raise ValueError('This audio format does not support editing tags')
-    if media.tags is None:media.add_tags()
-    backup=_verified_audio_backup(path)
-    for key,value in values.items():
-        if key not in ('title','artist','album','date','genre','tracknumber'):raise ValueError('Unsupported tag')
-        value=str(value).strip()
-        if value:media[key]=[value]
-        elif key in media:del media[key]
-    media.save();return backup
+    return _taglib.write_audio_tags(path, values)
 
 
 def read_audio_art(path):
     """Return the first embedded cover and MIME type for common tagged formats."""
-    import mutagen
-    from mutagen.flac import Picture
-    import base64
-    media=mutagen.File(str(path),easy=False)
-    if media is None or media.tags is None:return None,None
-    tags=media.tags
-    for key,value in getattr(tags,'items',lambda:[])():
-        if str(key).upper().startswith('APIC') and getattr(value,'data',None):return bytes(value.data),str(getattr(value,'mime','image/jpeg'))
-    pictures=getattr(tags,'pictures',None)
-    if pictures:
-        picture=pictures[0];return bytes(picture.data),picture.mime or 'image/jpeg'
-    covers=tags.get('covr') if hasattr(tags,'get') else None
-    if covers:
-        cover=covers[0];data=bytes(cover);mime='image/png' if getattr(cover,'imageformat',None)==14 else 'image/jpeg';return data,mime
-    encoded=tags.get('metadata_block_picture') if hasattr(tags,'get') else None
-    if encoded:
-        picture=Picture(base64.b64decode(encoded[0]));return bytes(picture.data),picture.mime or 'image/jpeg'
-    return None,None
+    return _taglib.read_audio_art(path)
 
 
 def read_art_preview(path):
@@ -205,37 +105,8 @@ def read_art_preview(path):
 
 
 def write_audio_art(path,data,mime):
-    """Replace embedded cover art for ID3, FLAC, MP4 and Vorbis files."""
-    import base64
-    import mutagen
-    from mutagen.flac import Picture
-    from mutagen.id3 import APIC
-    from mutagen.mp4 import MP4 as MP4Audio,MP4Cover
-    from mutagen.oggvorbis import OggVorbis
-    try:
-        from mutagen.oggopus import OggOpus
-    except ImportError:OggOpus=()
-    try:
-        from mutagen.oggflac import OggFLAC
-    except ImportError:OggFLAC=()
-    path=Path(path)
-    if not data or len(data)>50*1024*1024:raise ValueError('Choose an image smaller than 50 MB')
-    media=mutagen.File(str(path),easy=False)
-    if media is None:raise ValueError('This audio format does not support embedded artwork')
-    tags=media.tags
-    if tags is None:media.add_tags();tags=media.tags
-    backup=_verified_audio_backup(path)
-    if hasattr(tags,'delall') and type(tags).__name__ in ('ID3','ID3Tags'):
-        tags.delall('APIC');tags.add(APIC(encoding=3,mime=mime,type=3,desc='Cover',data=data))
-    elif hasattr(media,'clear_pictures') and hasattr(media,'add_picture'):
-        media.clear_pictures();picture=Picture();picture.data=data;picture.type=3;picture.mime=mime;picture.desc='Cover';media.add_picture(picture)
-    elif isinstance(media,MP4Audio):
-        fmt=MP4Cover.FORMAT_PNG if mime=='image/png' else MP4Cover.FORMAT_JPEG;tags['covr']=[MP4Cover(data,imageformat=fmt)]
-    elif isinstance(media,tuple(x for x in (OggVorbis,OggOpus,OggFLAC) if isinstance(x,type))):
-        picture=Picture();picture.data=data;picture.type=3;picture.mime=mime;picture.desc='Cover'
-        tags['metadata_block_picture']=[base64.b64encode(picture.write()).decode('ascii')]
-    else:raise ValueError('Embedded artwork replacement is not supported for this audio format')
-    media.save();return backup
+    """Replace embedded cover art for ID3, FLAC, MP4 and Vorbis/Opus files."""
+    return _taglib.write_audio_art(path, data, mime)
 
 
 class PlaylistWindow:
@@ -473,7 +344,7 @@ class PlaylistWindow:
                 result = queue.Queue()
                 status.set('Loading tag-editor support…')
                 def prepare():
-                    try: load_mutagen();result.put(None)
+                    try: load_taglib();result.put(None)
                     except Exception as exc: result.put(str(exc))
                 threading.Thread(target=prepare, name='paf-tag-editor-setup', daemon=True).start()
                 def finish():
@@ -498,9 +369,10 @@ class PlaylistWindow:
                 return edit_tags_path(path)
             def show_tag_editor(path):
                 try:
-                    mutagen = load_mutagen()
-                    media=mutagen.File(str(path),easy=True)
-                    if media is None:raise ValueError('Unsupported audio format')
+                    load_taglib()
+                    loaded=_taglib.read_basic_tags(path)
+                    if loaded is None:raise ValueError('Unsupported audio format')
+                    tag_values, _duration = loaded
                 except Exception as exc:messagebox.showerror('Cannot read tags',str(exc),parent=root);return 'break'
                 dialog=tk.Toplevel(root);dialog.title('Edit tags — '+path.name);dialog.transient(root)
                 art_panel=tk.Frame(dialog,bg='#1d2733');art_panel.pack(fill='x',padx=10,pady=(10,4))
@@ -538,8 +410,7 @@ class PlaylistWindow:
                 variables={}
                 for key,label in [('title','Title'),('artist','Artist'),('album','Album'),('date','Year'),('genre','Genre'),('tracknumber','Track')]:
                     line=tk.Frame(dialog);line.pack(fill='x',padx=10,pady=3);tk.Label(line,text=label,width=9,anchor='w').pack(side='left')
-                    current=media.get(key,[]) if getattr(media,'tags',None) else []
-                    var=tk.StringVar(master=dialog,value=str(current[0] if isinstance(current,(list,tuple)) and current else current or ''));variables[key]=var
+                    var=tk.StringVar(master=dialog,value=str(tag_values.get(key,'') or ''));variables[key]=var
                     tk.Entry(line,textvariable=var,width=50).pack(side='left',fill='x',expand=True)
                 def save_tags():
                     try:

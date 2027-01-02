@@ -1,0 +1,17 @@
+# Python virtual environments & bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Backups, runtime state, logs & secrets
+*.bak
+backups/
+runtime/
+build/
+*.log
+*.jsonl
+credentials.json
+*client_secret*.json
+.env

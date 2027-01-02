@@ -1,0 +1,1 @@
+PASS Space gate, C forward, Shift+C backward, wrap both directions, shared frozen grayscale across all targets, hidden/restored section, matching restored palette pixels with cursor tolerance, P/Backspace preserve palette, keep-default exit, unchanged INI.

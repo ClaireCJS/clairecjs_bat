@@ -232,9 +232,12 @@ def run():
     root, stage, modules = prepare()
     print(str(root), flush=True)
     reports = []
+    taglib_dll = Path(__file__).resolve().parents[1] / 'runtime' / 'support' / 'taglib' / 'tag_c.dll'
     for module in modules:
         result_path = root / (module + '.json')
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', PYTHONPATH=str(stage)+os.pathsep+str(Path(__file__).resolve().parent))
+        if taglib_dll.is_file():
+            env['PAFPLAYER_TAGLIB_DLL'] = str(taglib_dll)
         with open(root / (module + '.log'), 'xb') as log:
             command = [sys.executable, '-B', '-X', 'utf8', str(Path(__file__).resolve()), '--child', str(stage), module, str(result_path)]
             try:

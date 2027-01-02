@@ -1,0 +1,18 @@
+I (3857) wifi:new:<11,0>, old:<1,0>, ap:<255,255>, sta:<11,0>, prof:1, snd_ch_cfg:0x0
+I (3857) wifi:state: init -> auth (0xb0)
+I (3889) wifi:state: auth -> assoc (0x0)
+I (3896) wifi:state: assoc -> run (0x10)
+I (4030) wifi:connected with GoogleNest, aid = 14, channel 11, BW20, bssid = cc:f4:11:0c:bd:87
+I (4030) wifi:security: WPA2-PSK, phy: bgn, rssi: -32
+I (4032) wifi:pm start, type: 0
+I (4035) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (4043) wifi:set rx beacon pti, rx_bcn_pti: 0, bcn_timeout: 25000, mt_pti: 0, mt_time: 10000
+I (4051) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us
+I (4059) wifi:AP's beacon interval = 102400 us, DTIM period = 2
+I (4070) wifi:<ba-add>idx:0 (ifx:0, cc:f4:11:0c:bd:87), tid:6, ssn:2, winSize:64
+I (4613) wifi:<ba-add>idx:1 (ifx:0, cc:f4:11:0c:bd:87), tid:0, ssn:0, winSize:64
+I (5111) esp_netif_handlers: sta ip: 192.168.87.100, mask: 255.255.255.0, gw: 192.168.87.1
+I (5111) paf_network: Wi-Fi connected IP=192.168.87.100 gateway=192.168.87.1 player=192.168.87.72:666
+I (12642) paf_display: Cached song timeline: 24 cues
+I (12665) paf_display: Lyric visit=271 cue=59.500s rendered=62.019s delta_ms=2519 uptime_us=12060984
+I (12782) paf_display: Lyric preparation 117.0 ms, cached=1

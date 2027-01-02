@@ -52,6 +52,46 @@ rem USAGE:
         :have_parameters
 
 
+rem Fast-path for singular calls (~5 ms vs ~175 ms): skip cursor-dance, title change, and giant regex
+rem when the variable is already clearly valid; fall straight through on any missing/edge-case/debug/4-arg call:
+        iff "%VALIDATE_MULTIPLE%" != "1" .and. %# le 3 .and. "%DEBUG_VALIDATE_ENV_VAR%" != "1" .and. defined %1 then
+                setdos /x-56
+                set _vev_arg2=%@UNQUOTE[%2]
+                if "%_vev_arg2%" == "skip_validation_existence" .or. "%_vev_arg2%" == "skip_existence_validation" .or. "%_vev_arg2%" == "skip_validation" goto :Fast_Valid_Pass
+                unset /q _vev_arg2
+                set _vev_fast_ok=0
+                iff "%1" == "newline" .or. "%1" == "tab" then
+                        set _vev_fast_ok=1
+                else
+                        set _vev_fv=%@UNQUOTE[%[%1]]
+                        set _vev_p2=%@INSTR[2,2,"%_vev_fv%___"]
+                        iff ":\" == "%_vev_p2%" .or. ":/" == "%_vev_p2%" then
+                                if exist "%_vev_fv%" .or. isdir "%_vev_fv%" set _vev_fast_ok=1
+                        elseiff "%_vev_fv%" == " " then
+                                set _vev_fast_ok=1
+                        else
+                                set _vev_dot=%@INDEX["%_vev_fv%",.]
+                                if %_vev_dot% lt 0 set _vev_fast_ok=1
+                        endiff
+                        unset /q _vev_fv _vev_p2 _vev_dot
+                endiff
+                setdos /x0
+                if "%_vev_fast_ok%" == "1" goto :Fast_Valid_Pass
+                unset /q _vev_fast_ok
+        endiff
+        goto :After_Fast_Path
+        :Fast_Valid_Pass
+                setdos /x0
+                set ERROR=0
+                set any_env_var_validations_failed=0
+                set ENVIRONMENT_VALIDATION_FAILED=0
+                set ENVIRONMENT_VALIDATION_FAILED_NAME=
+                set ENVIRONMENT_VALIDATION_FAILED_VALUE=
+                set ERROR_MESSAGE=
+                unset /q VALIDATE_MULTIPLE _vev_fast_ok _vev_arg2 _vev_fv _vev_p2 _vev_dot
+                goto :FAST_END
+        :After_Fast_Path
+
 
 rem Opening cosmetics:
         gosub save_cusor_position
@@ -535,6 +575,7 @@ rem Erase temp output:
                 echos %@REPEAT[ ,%temp_output_vev_length%]``
                 gosub restore_cusor_position
         endiff
+:FAST_END
 
 
 

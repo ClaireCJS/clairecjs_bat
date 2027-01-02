@@ -17,13 +17,16 @@ class PlaylistEditorTests(unittest.TestCase):
         with self.assertRaises(ValueError): view.move_row(['a'], 0, 1)
 
     def test_metadata_prefers_artist_and_title_and_falls_back(self):
-        class Media:
-            tags = {'artist': ['Band'], 'title': ['Song']}
-            info = type('Info', (), {'length': 125.5})()
-            def get(self, key, default=None): return self.tags.get(key, default)
-        with mock.patch.dict(sys.modules, {'mutagen': type('Mutagen', (), {'File': staticmethod(lambda *a, **k: Media())})()}):
-            self.assertEqual(('Band - Song', '2:05'), view.metadata_display('track.mp3'))
-        with mock.patch.dict(sys.modules, {'mutagen': type('Mutagen', (), {'File': staticmethod(lambda *a, **k: None)})()}):
+        import PAFPlayer_taglib as tl
+        with mock.patch.object(tl, '_open_file') as opener:
+            opener.return_value.__enter__.return_value = (mock.Mock(
+                taglib_file_audioproperties=lambda h: 1,
+                taglib_audioproperties_length=lambda p: 125,
+            ), 1)
+            with mock.patch.object(tl, '_get_property_first', side_effect=['Band', 'Song']):
+                self.assertEqual(('Band - Song', '2:05'), view.metadata_display('track.mp3'))
+        with mock.patch.object(tl, '_open_file') as opener:
+            opener.return_value.__enter__.return_value = (mock.Mock(), None)
             self.assertEqual(('track.mp3', '--:--'), view.metadata_display('track.mp3'))
 
     @unittest.skipUnless(os.name == 'nt', 'Windows Tk interaction')

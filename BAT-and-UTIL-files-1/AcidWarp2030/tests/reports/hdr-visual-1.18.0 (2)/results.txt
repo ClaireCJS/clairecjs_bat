@@ -1,0 +1,2 @@
+PASS Space gate, P pattern advances shared across 3 sections, frozen pixels, Space overlay, G/P, Q save default 600
+PASS Q keep-current path retains 600 in isolated INI; active installation INI is byte-identical

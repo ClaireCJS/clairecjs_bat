@@ -1,0 +1,20 @@
+E (394815) HTTP_CLIENT: Incomlete data received, ret=0, 44640/690009 bytes
+W (394815) paf_network: GET http://192.168.87.72:666/api/art result=ESP_ERR_HTTP_INCOMPLETE_DATA HTTP=200 bytes=44640 oversized_or_memory=0 complete=0
+I (400832) paf_swarm_update: Peer update queued
+E (405120) HTTP_CLIENT: Incomlete data received, ret=0, 22807/44233 bytes
+W (405120) paf_network: GET http://192.168.87.72:666/api/art?display=waveshare7b result=ESP_ERR_HTTP_INCOMPLETE_DATA HTTP=200 bytes=22807 oversized_or_memory=0 complete=0
+W (405131) paf_network: Cover unavailable (22807 bytes), will retry
+E (406139) esp-tls: [sock=58] select() timeout
+E (406139) transport_base: Failed to open a new connection: 32774
+E (406139) HTTP_CLIENT: Connection failed, sock < 0
+W (406142) paf_network: GET http://192.168.87.72:666/api/waveshare/next-art result=ESP_ERR_HTTP_CONNECT HTTP=0 bytes=0 oversized_or_memory=0 complete=1
+W (429726) paf_swarm_update: Peer update failed. Check the leader, release digest and OTA partition layout.
+E (441792) HTTP_CLIENT: Incomlete data received, ret=0, 73440/348815 bytes
+W (441792) paf_network: GET http://192.168.87.72:666/api/art?display=waveshare7b-canvas&index=0 result=ESP_ERR_HTTP_INCOMPLETE_DATA HTTP=200 bytes=73440 oversized_or_memory=0 complete=0
+E (457358) HTTP_CLIENT: Incomlete data received, ret=0, 64800/690009 bytes
+W (457358) paf_network: GET http://192.168.87.72:666/api/art result=ESP_ERR_HTTP_INCOMPLETE_DATA HTTP=200 bytes=64800 oversized_or_memory=0 complete=0
+E (469860) HTTP_CLIENT: Incomlete data received, ret=0, 24246/44233 bytes
+W (469860) paf_network: GET http://192.168.87.72:666/api/art?display=waveshare7b result=ESP_ERR_HTTP_INCOMPLETE_DATA HTTP=200 bytes=24246 oversized_or_memory=0 complete=0
+W (469871) paf_network: Cover unavailable (24246 bytes), will retry
+W (470920) HTTP_CLIENT: Connection timed out before data was ready!
+W (470920) paf_network: GET http://192.168.87.72:666/api/waveshare/next-art result=ESP_ERR_HTTP_EAGAIN HTTP=-1 bytes=0 oversized_or_memory=0 complete=1

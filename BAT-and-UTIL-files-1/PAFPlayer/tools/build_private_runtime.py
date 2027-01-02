@@ -74,18 +74,37 @@ def build(destination: Path, *, python_installer: Path | None = None) -> None:
         "--no-cache-dir", "--only-binary=:all:", "--target", str(site),
         "-r", str(ROOT / "requirements-core.txt"),
     ], check=True)
-    result = subprocess.run([str(python), "-c",
-                             "import tkinter, numpy, PIL, send2trash, requests, mutagen, fontTools.ttLib; "
-                             "tkinter.Tk().destroy(); print('private runtime imports OK')"],
+    # Build or stage pinned TagLib 2.x tag_c.dll into runtime/support/taglib/.
+    taglib_dir = runtime_stage / "support" / "taglib"
+    prebuilt_taglib = ROOT / "runtime" / "support" / "taglib"
+    if (prebuilt_taglib / "tag_c.dll").is_file() and (prebuilt_taglib / "manifest.json").is_file():
+        shutil.copytree(prebuilt_taglib, taglib_dir)
+    else:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("build_taglib_dll", ROOT / "tools" / "build_taglib_dll.py")
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        mod.build_dll(runtime_stage / "downloads" / "taglib-build", taglib_dir)
+    verify_code = (
+        f"import sys, tkinter, numpy, PIL, send2trash, requests, fontTools.ttLib; "
+        f"sys.path.insert(0, {str(ROOT / 'src')!r}); "
+        f"import os; os.environ['PAFPLAYER_TAGLIB_DLL'] = {str(taglib_dir / 'tag_c.dll')!r}; "
+        f"import PAFPlayer_taglib; PAFPlayer_taglib.load_taglib(); "
+        f"tkinter.Tk().destroy(); print('private runtime imports OK')"
+    )
+    result = subprocess.run([str(python), "-c", verify_code],
                             check=True, capture_output=True, text=True)
     if "private runtime imports OK" not in result.stdout:
         raise RuntimeError(f"Private runtime import verification failed; staging kept at {stage}")
+    taglib_manifest = json.loads((taglib_dir / "manifest.json").read_text(encoding="utf-8"))
     (runtime_stage / "runtime-manifest.json").write_text(json.dumps({
         "python": VERSION,
         "architecture": "win_amd64",
         "requirements": (ROOT / "requirements-core.txt").read_text(encoding="utf-8"),
         "python_installer": INSTALLER,
         "python_installer_sha256": digest(installer),
+        "taglib": taglib_manifest,
     }, indent=2) + "\n", encoding="utf-8")
     stage.rename(destination)
     print(f"Built private Python runtime: {destination}")

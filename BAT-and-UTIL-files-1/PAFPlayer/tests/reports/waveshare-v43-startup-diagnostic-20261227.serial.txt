@@ -1,0 +1,162 @@
+RESET 1
+cue=152.840s rendered=15�ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0x2b (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DOUT, clock div:1
+load:0x3fce2820,len:0x1668
+load:0x403c8700,len:0xec0
+load:0x403cb700,len:0x31f4
+entry 0x403c894c
+I (26) boot: ESP-IDF 5.5.3 2nd stage bootloader
+I (26) boot: compile time Dec 26 2026 17:46:16
+I (26) boot: Multicore bootloader
+I (26) boot: chip revision: v0.2
+I (29) boot: efuse block revision: v1.4
+I (32) qio_mode: Enabling default flash chip QIO
+I (37) boot.esp32s3: Boot SPI Speed : 80MHz
+I (41) boot.esp32s3: SPI Mode       : QIO
+I (44) boot.esp32s3: SPI Flash Size : 16MB
+I (48) boot: Enabling RNG early entropy source...
+I (53) boot: Partition Table:
+I (55) boot: ## Label            Usage          Type ST Offset   Length
+I (62) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (68) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+I (75) boot:  2 factory          factory app      00 00 00010000 00300000
+I (81) boot:  3 otadata          OTA data         01 00 00310000 00002000
+I (88) boot:  4 ota_0            OTA app          00 10 00320000 00300000
+I (94) boot:  5 ota_1            OTA app          00 11 00620000 00300000
+I (101) boot: End of partition table
+I (104) esp_image: segment 0: paddr=00320020 vaddr=3c110020 size=6fb04h (457476) map
+I (180) esp_image: segment 1: paddr=0038fb2c vaddr=3fca3700 size=004ech (  1260) load
+I (180) esp_image: segment 2: paddr=00390020 vaddr=42000020 size=1083cch (1082316) map
+I (344) esp_image: segment 3: paddr=004983f4 vaddr=3fca3bec size=05714h ( 22292) load
+I (348) esp_image: segment 4: paddr=0049db10 vaddr=40378000 size=1b658h (112216) load
+I (370) esp_image: segment 5: paddr=004b9170 vaddr=50000000 size=00020h (    32) load
+I (381) boot: Loaded app from partition at offset 0x320000
+I (381) boot: Disabling RNG early entropy source...
+I (391) flash HPM: with HPM-DC support
+I (391) flash HPM: Enabling flash high speed mode by dummy
+I (391) MSPI Timing: Enter flash timing tuning
+I (393) octal_psram: vendor id    : 0x0d (AP)
+I (397) octal_psram: dev id       : 0x02 (generation 3)
+I (402) octal_psram: density      : 0x03 (64 Mbit)
+I (406) octal_psram: good-die     : 0x01 (Pass)
+I (411) octal_psram: Latency      : 0x01 (Fixed)
+I (415) octal_psram: VCC          : 0x01 (3V)
+I (419) octal_psram: SRF          : 0x01 (Fast Refresh)
+I (424) octal_psram: BurstType    : 0x01 (Hybrid Wrap)
+I (429) octal_psram: BurstLen     : 0x01 (32 Byte)
+I (433) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)
+I (438) octal_psram: DriveStrength: 0x00 (1/1)
+I (443) MSPI Timing: Enter psram timing tuning
+I (453) esp_psram: Found 8MB PSRAM device
+I (453) esp_psram: Speed: 120MHz
+I (473) mmu_psram: Read only data copied and mapped to SPIRAM
+I (535) mmu_psram: Instructions copied and mapped to SPIRAM
+I (535) cpu_start: Multicore app
+I (543) cpu_start: GPIO 44 and 43 are used as console UART I/O pins
+I (544) cpu_start: Pro cpu start user code
+I (544) cpu_start: cpu freq: 240000000 Hz
+I (546) app_init: Application information:
+I (549) app_init: Project name:     pafplayer_waveshare_7b
+I (555) app_init: App version:      1.0.43
+I (559) app_init: Compile time:     Dec 27 2026 17:24:50
+I (564) app_init: ELF file SHA256:  a7725fbae...
+I (568) app_init: ESP-IDF:          5.5.3
+I (572) efuse_init: Min chip rev:     v0.0
+I (575) efuse_init: Max chip rev:     v0.99
+I (579) efuse_init: Chip rev:         v0.2
+I (583) heap_init: Initializing. RAM available for dynamic allocation:
+I (590) heap_init: At 3FCB2228 len 000374E8 (221 KiB): RAM
+I (595) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (600) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+I (605) esp_psram: Adding pool of 6656K of PSRAM memory to heap allocator
+I (612) esp_psram: Adding pool of 1K of PSRAM memory gap generated due to end address alignment of drom to the heap allocator
+I (623) spi_flash: detected chip: generic
+I (626) spi_flash: flash io: qio
+I (630) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (636) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (642) main_task: Started on CPU0
+I (655) esp_psram: Reserving pool of 48K of internal memory for DMA/internal allocations
+I (655) main_task: Calling app_main()
+I (913) GT911: I2C address initialization procedure skipped - using default GT9xx setup
+I (914) GT911: TouchPad_ID:0x39,0x31,0x31
+I (914) GT911: TouchPad_Config_Version:91
+I (917) esp_lvgl:adapter: LVGL adapter initialized successfully
+W (978) esp_lvgl:touch: LV_USE_GESTURE_RECOGNITION is disabled; only single-point pointer events are available
+I (978) esp_lvgl:touch: Touch input device registered successfully (IRQ mode: enabled)
+I (984) esp_lvgl:adapter: LVGL task started successfully
+I (1194) paf_display: Lyric preparation 114.1 ms, cached=0 prelayout=0
+I (1238) pp: pp rom version: e7ae62f
+I (1238) net80211: net80211 rom version: e7ae62f
+I (1239) wifi:wifi driver task: 3fce2208, prio:23, stack:6656, core=0
+I (1243) wifi:wifi firmware version: 4df78f2
+I (1245) wifi:wifi certification version: v7.0
+I (1249) wifi:config NVS flash: enabled
+I (1252) wifi:config nano formatting: disabled
+I (1257) wifi:Init data frame dynamic rx buffer num: 32
+I (1262) wifi:Init static rx mgmt buffer num: 5
+I (1266) wifi:Init management short buffer num: 32
+I (1271) wifi:Init static tx buffer num: 16
+I (1275) wifi:Init tx cache buffer num: 32
+I (1278) wifi:Init static tx FG buffer num: 2
+I (1282) wifi:Init static rx buffer size: 1600
+I (1286) wifi:Init static rx buffer num: 16
+I (1290) wifi:Init dynamic rx buffer num: 32
+I (1295) wifi_init: rx ba win: 16
+I (1297) wifi_init: accept mbox: 6
+I (1300) wifi_init: tcpip mbox: 32
+I (1303) wifi_init: udp mbox: 6
+I (1306) wifi_init: tcp mbox: 6
+I (1309) wifi_init: tcp tx win: 5760
+I (1312) wifi_init: tcp rx win: 5760
+I (1316) wifi_init: tcp mss: 1440
+I (1319) wifi_init: WiFi/LWIP prefer SPIRAM
+I (1323) wifi_init: WiFi IRAM OP enabled
+I (1326) wifi_init: WiFi RX IRAM OP enabled
+I (1331) phy_init: phy_version 711,97bcf0a2,Aug 25 2025,19:04:10
+I (1372) wifi:mode : sta (28:84:85:ae:aa:8c)
+I (1372) wifi:enable tsf
+I (1373) wifi:Set ps type: 0, coexist: 0
+I (1373) paf_network: Playback network worker started
+W (1379) waveshare_7b: Could not start display recovery task
+I (1381) main_task: Returned from app_main()
+I (3845) wifi:new:<11,0>, old:<1,0>, ap:<255,255>, sta:<11,0>, prof:1, snd_ch_cfg:0x0
+I (3845) wifi:state: init -> auth (0xb0)
+I (3898) wifi:state: auth -> init (0x1100)
+I (3898) wifi:new:<11,0>, old:<11,0>, ap:<255,255>, sta:<11,0>, prof:1, snd_ch_cfg:0x0
+I (3899) wifi:new:<6,0>, old:<11,0>, ap:<255,255>, sta:<6,0>, prof:1, snd_ch_cfg:0x0
+I (3906) wifi:state: init -> auth (0xb0)
+I (3938) wifi:state: auth -> assoc (0x0)
+I (3943) wifi:state: assoc -> run (0x10)
+I (3951) wifi:connected with GoogleNest, aid = 10, channel 6, BW20, bssid = f0:72:ea:6c:e8:42
+I (3952) wifi:security: WPA2-PSK, phy: bgn, rssi: -56
+I (3953) wifi:pm start, type: 0
+I (3956) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (3964) wifi:set rx beacon pti, rx_bcn_pti: 0, bcn_timeout: 25000, mt_pti: 0, mt_time: 10000
+I (3973) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us
+I (3981) wifi:AP's beacon interval = 102400 us, DTIM period = 2
+I (3999) wifi:<ba-add>idx:0 (ifx:0, f0:72:ea:6c:e8:42), tid:6, ssn:2, winSize:64
+I (5000) wifi:<ba-add>idx:1 (ifx:0, f0:72:ea:6c:e8:42), tid:0, ssn:0, winSize:64
+I (5012) esp_netif_handlers: sta ip: 192.168.87.100, mask: 255.255.255.0, gw: 192.168.87.1
+I (5012) paf_network: Wi-Fi connected IP=192.168.87.100 gateway=192.168.87.1 player=192.168.87.72:666
+I (5498) paf_display: Cached song timeline: 68 cues
+I (6464) paf_display: Lyric preparation 0.5 ms, cached=0 prelayout=0
+I (6726) paf_display: Displaying cover 1024x600 visit=375
+I (7898) paf_display: Cached song timeline: 0 cues
+I (8007) paf_display: Lyric preparation 0.4 ms, cached=0 prelayout=0
+I (10223) paf_display: Displaying cover 600x600 visit=376
+I (10224) paf_display: Lyric preparation 0.5 ms, cached=0 prelayout=0
+I (10495) paf_display: Lyric visit=376 cue=3.180s rendered=3.394s delta_ms=214 uptime_us=9887389
+I (10495) paf_display: Lyric preparation 2.2 ms, cached=1 prelayout=0
+I (15868) paf_display: Lyric visit=376 cue=7.920s rendered=7.949s delta_ms=29 uptime_us=15261518
+I (15868) paf_display: Lyric preparation 1.3 ms, cached=1 prelayout=1
+I (19196) paf_display: Lyric visit=376 cue=11.260s rendered=11.289s delta_ms=29 uptime_us=18590412
+I (19197) paf_display: Lyric preparation 0.7 ms, cached=1 prelayout=1
+I (21089) paf_display: Lyric visit=376 cue=13.180s rendered=13.189s delta_ms=9 uptime_us=20483384
+I (21090) paf_display: Lyric preparation 0.7 ms, cached=1 prelayout=1
+I (22076) paf_display: Lyric visit=376 cue=14.140s rendered=14.160s delta_ms=20 uptime_us=21461387
+I (22077) paf_display: Lyric preparation 1.2 ms, cached=1 prelayout=1
+I (23899) paf_display: Lyric visit=376 cue=15.980s rendered=15.988s delta_ms=8 uptime_us=23293152
+I (23900) paf_display: Lyric preparation 0.7 ms, cached=1 prelayout=1

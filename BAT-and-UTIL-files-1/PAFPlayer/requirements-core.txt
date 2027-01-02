@@ -7,7 +7,9 @@ charset-normalizer==3.5.2
 idna==3.20
 urllib3==2.8.0
 certifi==2026.10.23
-mutagen==1.47.0
+
+# Audio metadata & artwork use TagLib 2.3.2 tag_c.dll (runtime/support/taglib/),
+# built via tools/build_taglib_dll.py instead of GPL Mutagen.
 
 # Required for glyph coverage and artwork lyric font fallback.
 fonttools==4.60.2

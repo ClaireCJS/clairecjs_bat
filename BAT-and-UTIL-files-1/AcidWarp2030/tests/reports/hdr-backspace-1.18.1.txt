@@ -1,0 +1,2 @@
+PASS final release: Space gate, no-history Backspace, P/P/Backspace/Backspace, hidden/restored section and keep-default exit.
+Earlier FP16 capture comparison restored the same frozen pixels across three targets and hidden/restored sections (less than 0.1% cursor-size capture differences).

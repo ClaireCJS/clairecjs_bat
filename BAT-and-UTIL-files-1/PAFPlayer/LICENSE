@@ -1,0 +1,30 @@
+PAFPlayer — Proprietary Software License (All Rights Reserved)
+
+Copyright (c) 2025-2027 ClaireCJS. All rights reserved.
+
+This software and its associated source code, documentation, artwork, scripts,
+and distribution assets ("PAFPlayer") are the proprietary, confidential, and
+copyrighted property of ClaireCJS.
+
+No license or right is granted to copy, modify, merge, publish, distribute,
+sublicense, sell, rent, lease, reverse-engineer for commercial redistribution,
+or create derivative works of PAFPlayer, in whole or in part, without the prior
+express written permission or a separate commercial license agreement from
+ClaireCJS.
+
+Third-Party Components
+----------------------
+PAFPlayer uses and/or optionally integrates with separate third-party libraries
+and tools (including TagLib 2.x loaded dynamically via ctypes, zlib, Python,
+and optional external tools such as FFmpeg, Node.js, Matter.js, and Waveshare
+firmware components). Each third-party component remains governed by its own
+license terms. See THIRD-PARTY-NOTICES.md and runtime/support/taglib/licenses/
+for complete license texts, attributions, and compliance notices.
+
+Disclaimer of Warranty
+----------------------
+PAFPLAYER IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING
+FROM, OUT OF, OR IN CONNECTION WITH PAFPLAYER.
