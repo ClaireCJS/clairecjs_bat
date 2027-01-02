@@ -1,0 +1,21 @@
+{
+  "name": "typora",
+  "displayName": "Typora",
+  "version": "1.1.0",
+  "description": "Open Markdown files or folders in Typora on demand via the /typora slash command, automatic inline clickable launcher cards on every mentioned .md file, and a Typora side-pane browser.",
+  "author": {
+    "name": "ClaireCJS",
+    "url": "https://github.com/ClaireCJS"
+  },
+  "homepage": "https://github.com/ClaireCJS/clairecjs_bat/tree/main/BAT-and-UTIL-files-1/antigravity_plugins/plugins/typora",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ClaireCJS/clairecjs_bat"
+  },
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "/typora Open the Typora launcher panel",
+    "Show a Typora launcher card for my README.md",
+    "Browse my Documents folder in the Typora panel"
+  ]
+}

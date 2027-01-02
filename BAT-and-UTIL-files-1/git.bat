@@ -53,7 +53,7 @@ rem ADVICE: Give it when appropriate
 rem EXECUTE: Run our GIT command which won't work right without TERM=msys, filter out annoying warnings messages, check for errors
 
     rem BRANCHING: Anaconda needs to skip the more advanced command-line stuff, and pray
-            call get-command-line
+            if not defined OUR_COMMAND_LINE call get-command-line
             goto :%OUR_COMMAND_LINE%
 
             :Anaconda
@@ -82,10 +82,10 @@ rem EXECUTE: Run our GIT command which won't work right without TERM=msys, filte
                 
         rem Add --no-pager to git status commands, and display them our own way:
                 iff "%1" eq "status" then
-                        ((%GIT_EXE% --no-pager %GIT_OPTIONS_TEMP% %ARGS% |:u8 call highlight "^ *M.*$" |:u8 call highlight "^A *.*$" |&:u8 %tee% %GIT_OUT%) |:u8 cat_fast)
+                        ((%GIT_EXE% --no-pager %GIT_OPTIONS_TEMP% %ARGS% |:u8 call highlight "^ *M.*$|^A *.*$" |&:u8 %tee% %GIT_OUT%) |:u8 cat_fast)
                         rem goto :git_status_skip_here
                 else
-                        ((%GIT_EXE% --no-pager %GIT_OPTIONS_TEMP% %ARGS%                                                             |&:u8 %tee% %GIT_OUT%) |:u8 cat_fast)
+                        ((%GIT_EXE% --no-pager %GIT_OPTIONS_TEMP% %ARGS%                                      |&:u8 %tee% %GIT_OUT%) |:u8 cat_fast)
                 endiff
 
         rem Size warning:
@@ -99,6 +99,7 @@ rem EXECUTE: Run our GIT command which won't work right without TERM=msys, filte
                 endiff
 
         rem Potentially output the filtered output from our captured file for a more meaningful/processed set of output...
+                iff "%1" eq "push" .or. "%1" eq "pull" .or. "%1" eq "fetch" .or. "%1" eq "clone" then
                 iff     exist %GIT_OUT% .and. %@FILESIZE[%GIT_OUT] gt 0 then
                         ((type %GIT_OUT% |:u8 grep -v 'git-credential-manager-core was renamed to git-credential-manager') |:u8 grep -v 'https:..aka.ms.gcm.rename') >:u8%GIT_OUT_FILTERED%
                         
@@ -114,6 +115,7 @@ rem EXECUTE: Run our GIT command which won't work right without TERM=msys, filte
                                         (((type %GIT_OUT_FILTERED%) |:u8 fast_cat) |:u8 fast_cat)
                                 )                 
                         endiff
+                endiff
                 endiff
         
         :git_status_skip_here

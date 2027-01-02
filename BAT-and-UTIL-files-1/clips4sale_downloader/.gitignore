@@ -19,3 +19,10 @@ build/
 credentials.json
 *client_secret*.json
 .env
+
+# Publish hygiene
+filelist.txt
+*.db-wal
+*.db-shm
+*.sqlite3-wal
+*.sqlite3-shm

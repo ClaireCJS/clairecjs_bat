@@ -14,3 +14,7 @@ build/
 credentials.json
 *client_secret*.json
 .env
+
+# Publish hygiene
+filelist.txt
+autodownloaded/

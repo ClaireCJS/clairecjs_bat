@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "typora": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/bundle/server.mjs",
+        "--data-dir=${PLUGIN_DATA}"
+      ]
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "clairecjs-antigravity-plugins",
+  "interface": {
+    "displayName": "ClaireCJS Antigravity Plugins"
+  },
+  "plugins": [
+    {
+      "name": "irfanview",
+      "version": "1.1.0",
+      "description": "Open image files or folders in IrfanView on demand via the /irfanview slash command, automatic inline clickable launcher cards, and an IrfanView side-pane browser.",
+      "source": {
+        "url": "https://raw.githubusercontent.com/ClaireCJS/clairecjs_bat/main/BAT-and-UTIL-files-1/antigravity_plugins/zips/irfanview.zip",
+        "sha256": "02fc99e52385c69b73a0dc4486a0067f5d55551207dcf39581573f96699e9e69"
+      }
+    },
+    {
+      "name": "typora",
+      "version": "1.1.0",
+      "description": "Open Markdown files or folders in Typora on demand via the /typora slash command, automatic inline clickable launcher cards on every mentioned .md file, and a Typora side-pane browser.",
+      "source": {
+        "url": "https://raw.githubusercontent.com/ClaireCJS/clairecjs_bat/main/BAT-and-UTIL-files-1/antigravity_plugins/zips/typora.zip",
+        "sha256": "a1696b4f3229f5a1de491d5674ff8924262577dff92358406ba1945a40b3328a"
+      }
+    }
+  ]
+}

@@ -189,17 +189,18 @@ rem Manually-selected files from locations other than C:\BAT\ ——— Step #3 
                 rem Update perl libraries:
                         %copy%  %PERL_SITELIB_FULL_ZIP%  %TARGET_MAIN%                
         rem Subfolders we want to publich will need to be explicitly added:
-                rem Subfolders that need to be copied once: projects (use robocopy /MT:8 to skip .git/.venv/caches/backups/runtime/build/toolchains/logs/private/DBs):
+                rem Subfolders that need to be copied once: projects (use System32 robocopy /MT:8 to avoid rktoolks2k3 XP010 and skip .git/.venv/caches/backups/runtime/build/toolchains/logs/private/DBs):
+                        set ROBOCOPY_EXE=%SystemRoot%\System32\robocopy.exe
                         set ROBOCOPY_PROJECT_OPTS=/E /XJ /MT:8 /R:0 /W:0 /XD .git .venv venv venv310 __pycache__ backups runtime build build-tools managed_components node_modules .pio private secrets autodownloaded runs test-artifacts .pytest_cache .mypy_cache .ruff_cache compatibility.deprecated archive /XF *.bak *.log *.jsonl *.tmp *.temp *.part *.crdownload *.rgba16 *.obj *.pdb *.ilk *.exp factory-*.bin filelist.txt credentials.json *client_secret*.json *token*.json *cookies*.json history.sqlite3 attempts.sqlite3 album-art-attempts.sqlite3 play_audio_file-play-history.sqlite3 play_audio_file-play_history.sqlite3 /NFL /NDL /NJH /NJS /NC /NS
-                        if isdir "%PAFPLAYER_FOLDER%"                   (robocopy "%PAFPLAYER_FOLDER%"                   "%TARGET_MAIN%\PAFPlayer"                   %ROBOCOPY_PROJECT_OPTS% /XD "%PAFPLAYER_FOLDER%\db" "%PAFPLAYER_FOLDER%\tests\v519-validation-20261010025119" %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
-                        if isdir "%AcidWarp2030_FOLDER%"                (robocopy "%AcidWarp2030_FOLDER%"                "%TARGET_MAIN%\AcidWarp2030"                %ROBOCOPY_PROJECT_OPTS% %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
-                        if isdir "%CASCLAIREDIA_CODE_FOLDER%"           (robocopy "%CASCLAIREDIA_CODE_FOLDER%"           "%TARGET_MAIN%\Casclairedia_Code"           %ROBOCOPY_PROJECT_OPTS% %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
-                        if isdir "%AUDIT_MUSIC_BATCH_FOLDER%"           (robocopy "%AUDIT_MUSIC_BATCH_FOLDER%"           "%TARGET_MAIN%\audit_music_batch"           %ROBOCOPY_PROJECT_OPTS% %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
-                        if isdir "%CLIPS4SALE_DOWNLOADER_FOLDER%"       (robocopy "%CLIPS4SALE_DOWNLOADER_FOLDER%"       "%TARGET_MAIN%\clips4sale_downloader"       %ROBOCOPY_PROJECT_OPTS% %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
-                        if isdir "%IMAGE_CAPTION_GENDER_FIXER_FOLDER%"  (robocopy "%IMAGE_CAPTION_GENDER_FIXER_FOLDER%"  "%TARGET_MAIN%\image_caption_gender_fixer"  %ROBOCOPY_PROJECT_OPTS% /XD "%IMAGE_CAPTION_GENDER_FIXER_FOLDER%\environment\packages" "%IMAGE_CAPTION_GENDER_FIXER_FOLDER%\environment\tools" "%IMAGE_CAPTION_GENDER_FIXER_FOLDER%\environment\wheels" %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
-                        if isdir "%FL_INBOX_MON_FOLDER%"                (robocopy "%FL_INBOX_MON_FOLDER%"                "%TARGET_MAIN%\fetlife_inbox_monitor"       %ROBOCOPY_PROJECT_OPTS% %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
-                        if isdir "%GOOGLE_HOME_CLI_FOLDER%"             (robocopy "%GOOGLE_HOME_CLI_FOLDER%"             "%TARGET_MAIN%\google_home_cli"             %ROBOCOPY_PROJECT_OPTS% %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
-                        if isdir "%ANTIGRAVITY_PLUGINS_FOLDER%"         (robocopy "%ANTIGRAVITY_PLUGINS_FOLDER%"         "%TARGET_MAIN%\antigravity_plugins"          %ROBOCOPY_PROJECT_OPTS% %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
+                        if isdir "%PAFPLAYER_FOLDER%"                   ("%ROBOCOPY_EXE%" "%PAFPLAYER_FOLDER%"                   "%TARGET_MAIN%\PAFPlayer"                   %ROBOCOPY_PROJECT_OPTS% /XD "%PAFPLAYER_FOLDER%\db" "%PAFPLAYER_FOLDER%\tests\v519-validation-20261010025119" %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
+                        if isdir "%AcidWarp2030_FOLDER%"                ("%ROBOCOPY_EXE%" "%AcidWarp2030_FOLDER%"                "%TARGET_MAIN%\AcidWarp2030"                %ROBOCOPY_PROJECT_OPTS% %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
+                        if isdir "%CASCLAIREDIA_CODE_FOLDER%"           ("%ROBOCOPY_EXE%" "%CASCLAIREDIA_CODE_FOLDER%"           "%TARGET_MAIN%\Casclairedia_Code"           %ROBOCOPY_PROJECT_OPTS% %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
+                        if isdir "%AUDIT_MUSIC_BATCH_FOLDER%"           ("%ROBOCOPY_EXE%" "%AUDIT_MUSIC_BATCH_FOLDER%"           "%TARGET_MAIN%\audit_music_batch"           %ROBOCOPY_PROJECT_OPTS% %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
+                        if isdir "%CLIPS4SALE_DOWNLOADER_FOLDER%"       ("%ROBOCOPY_EXE%" "%CLIPS4SALE_DOWNLOADER_FOLDER%"       "%TARGET_MAIN%\clips4sale_downloader"       %ROBOCOPY_PROJECT_OPTS% %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
+                        if isdir "%IMAGE_CAPTION_GENDER_FIXER_FOLDER%"  ("%ROBOCOPY_EXE%" "%IMAGE_CAPTION_GENDER_FIXER_FOLDER%"  "%TARGET_MAIN%\image_caption_gender_fixer"  %ROBOCOPY_PROJECT_OPTS% /XD "%IMAGE_CAPTION_GENDER_FIXER_FOLDER%\environment\packages" "%IMAGE_CAPTION_GENDER_FIXER_FOLDER%\environment\tools" "%IMAGE_CAPTION_GENDER_FIXER_FOLDER%\environment\wheels" %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
+                        if isdir "%FL_INBOX_MON_FOLDER%"                ("%ROBOCOPY_EXE%" "%FL_INBOX_MON_FOLDER%"                "%TARGET_MAIN%\fetlife_inbox_monitor"       %ROBOCOPY_PROJECT_OPTS% %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
+                        if isdir "%GOOGLE_HOME_CLI_FOLDER%"             ("%ROBOCOPY_EXE%" "%GOOGLE_HOME_CLI_FOLDER%"             "%TARGET_MAIN%\google_home_cli"             %ROBOCOPY_PROJECT_OPTS% %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
+                        if isdir "%ANTIGRAVITY_PLUGINS_FOLDER%"         ("%ROBOCOPY_EXE%" "%ANTIGRAVITY_PLUGINS_FOLDER%"         "%TARGET_MAIN%\antigravity_plugins"          %ROBOCOPY_PROJECT_OPTS% %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
 
 
                 rem Subfolders that need to be copied once: pieces/artifacts:
@@ -304,8 +305,10 @@ rem Commit and Push:
         gosub divider
         echo.
         set  no_push_warning=1
+        if "1" != "%FASTER%" set SKIP_COMMIT_STATUS=1
         rem  commit-and-push.bat %* is a BAD call , do NOT pass %*
         call commit-and-push.bat 
+        unset /q SKIP_COMMIT_STATUS
         echo https://github.com/ClaireCJS/clairecjs_bat/tree/main/%TARGET%  >go-to-individual-BAT-files-on-GitHub.bat
 
 

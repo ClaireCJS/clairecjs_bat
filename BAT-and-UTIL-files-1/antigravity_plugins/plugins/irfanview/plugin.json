@@ -1,0 +1,21 @@
+{
+  "name": "irfanview",
+  "displayName": "IrfanView",
+  "version": "1.1.0",
+  "description": "Open image files or folders in IrfanView on demand via the /irfanview slash command, automatic inline clickable launcher cards, and an IrfanView side-pane browser.",
+  "author": {
+    "name": "ClaireCJS",
+    "url": "https://github.com/ClaireCJS"
+  },
+  "homepage": "https://github.com/ClaireCJS/clairecjs_bat/tree/main/BAT-and-UTIL-files-1/antigravity_plugins/plugins/irfanview",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ClaireCJS/clairecjs_bat"
+  },
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "/irfanview Open the IrfanView launcher panel",
+    "Show an IrfanView launcher card for my latest screenshot",
+    "Browse my Pictures folder in the IrfanView panel"
+  ]
+}

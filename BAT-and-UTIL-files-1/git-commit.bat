@@ -12,11 +12,13 @@ REM run any pre-commit scripts
     
 
 REM Show modified/uncommitted files
-        rem looks worse when run via publish.bat: echo.     
-        call important "Here is the current status of our files:"
-        call git.bat status --short 
-        call errorlevel
-        echo.
+        iff "1" != "%SKIP_COMMIT_STATUS%" then
+                rem looks worse when run via publish.bat: echo.     
+                call important "Here is the current status of our files:"
+                call git.bat status --short 
+                call errorlevel
+                echo.
+        endiff
 
 
 REM Get reason to commit

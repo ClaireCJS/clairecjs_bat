@@ -30,3 +30,12 @@ credentials.json
 .env
 .venv/
 __pycache__/
+
+# Publish hygiene
+filelist.txt
+*.rgba16
+*.obj
+*.pdb
+*.ilk
+*.exp
+tests/runs/

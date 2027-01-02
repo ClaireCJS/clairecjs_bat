@@ -24,10 +24,35 @@ from google_home_cli.assistant import (
 )
 from google_home_cli.auth import AuthError, load_credentials
 from google_home_cli.cli import main
-from google_home_cli.logging_utils import append_log_entry, monthly_log_path
+from google_home_cli.logging_utils import (
+    append_log_entry,
+    monthly_log_path,
+    monthly_text_log_path,
+)
 
 
 class LoggingTests(unittest.TestCase):
+    def test_error_entry_writes_to_text_log(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            log_dir = Path(tmp) / "logs"
+            when = datetime(2027, 1, 2, 8, 10, tzinfo=timezone.utc)
+            append_log_entry(
+                log_dir,
+                {
+                    "query": "turn on lights",
+                    "status": "error",
+                    "exit_code": 1,
+                    "duration_ms": 42,
+                    "response_text": None,
+                    "error": "line1\nline2",
+                    "lang": "en-US",
+                },
+                when=when,
+            )
+            text_content = monthly_text_log_path(log_dir, when).read_text(encoding="utf-8")
+            self.assertIn("ERROR (exit=1, 42ms, lang=en-US)", text_content)
+            self.assertIn("Error:\n  line1\n  line2", text_content)
+
     def test_monthly_log_path_format(self) -> None:
         when = datetime(2027, 1, 2, 5, 50, tzinfo=timezone.utc)
         path = monthly_log_path(Path(r"C:\logs\google_home_cli"), when)
@@ -53,6 +78,14 @@ class LoggingTests(unittest.TestCase):
             self.assertEqual(first["query"], "turn on café lights")
             self.assertEqual(first["status"], "ok")
             self.assertIn("timestamp", first)
+
+            text_log = monthly_text_log_path(log_dir, when)
+            self.assertTrue(text_log.exists())
+            text_content = text_log.read_text(encoding="utf-8")
+            self.assertIn("OK", text_content)
+            self.assertIn("Query: turn on café lights", text_content)
+            self.assertIn("Sure!", text_content)
+            self.assertIn("Done.", text_content)
 
 
 class AuthTests(unittest.TestCase):

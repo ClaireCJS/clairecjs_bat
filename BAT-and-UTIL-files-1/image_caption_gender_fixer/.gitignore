@@ -15,3 +15,9 @@ build/
 credentials.json
 *client_secret*.json
 .env
+
+# Publish hygiene & bundled runtime
+filelist.txt
+environment/packages/
+environment/tools/
+environment/wheels/

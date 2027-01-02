@@ -19,3 +19,6 @@ credentials.json
 *.jsonl
 runtime/
 build/
+
+# Publish hygiene
+filelist.txt

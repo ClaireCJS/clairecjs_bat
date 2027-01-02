@@ -7,8 +7,9 @@ google-home.bat turn on the bedroom lights
 google-home.bat what time is it
 ```
 
-Every command and response is printed to the terminal and appended to a monthly log file:
-`C:\logs\google_home_cli\google_home_cli_YYYY-MM.jsonl`
+Every command and response is printed to the terminal and appended to two monthly log files:
+- `C:\logs\google_home_cli\google_home_cli_YYYY-MM.jsonl` (structured JSON Lines)
+- `C:\logs\google_home_cli\google_home_cli_YYYY-MM.log` (human-readable text)
 
 ---
 
@@ -80,9 +81,10 @@ google-home.bat turn on the bedroom lights
 google-home.bat turn off the bedroom lights
 ```
 
-Check the monthly log:
+Check the monthly logs:
 
 ```powershell
+Get-Content C:\logs\google_home_cli\google_home_cli_*.log -Tail 20
 Get-Content C:\logs\google_home_cli\google_home_cli_*.jsonl -Tail 5
 ```
 
