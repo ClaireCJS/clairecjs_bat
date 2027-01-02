@@ -8,3 +8,14 @@ test-artifacts*/
 clips4sale-run*.json
 clips4sale-plan*.json
 *.part
+
+# Backups, runtime state, logs & secrets
+*.bak
+backups/
+runtime/
+build/
+*.log
+*.jsonl
+credentials.json
+*client_secret*.json
+.env

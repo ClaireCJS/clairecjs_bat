@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (folder / old).write_bytes(b'image bytes')
     history = base / 'history'
     history.mkdir()
-    record = {'key': 'ada:pictures:456', 'file': old, 'sha256': 'digest'}
+    record = {'key': 'ada:pictures:456', 'file': old, 'sha256': fetlife.hash_file(folder / old)}
     (history / 'fetlife-downloads.jsonl').write_text(json.dumps(record) + '\n', encoding='utf-8')
     with patch.object(parent, 'PRIVATE_DATABASE_PATH', history / 'db.sqlite'), \
          patch.object(parent, 'HISTORY_ROOT', history), \

@@ -48,7 +48,7 @@ FORBIDDEN_CATEGORIES = {
     "sounding", "farting", "belching", "scat", "feces", "faeces", "poo",
     "poop", "urine", "urination", "pee", "piss", "vomit", "vomiting",
 }
-VERSION = "0.14.1"
+VERSION = "0.14.3"
 _ORIGINAL_CONSOLE_TITLE: str | None = None
 
 
@@ -108,14 +108,14 @@ def _pid_uses_profile(pid: int, profile: Path | None) -> bool:
 
 
 def protect_foreground_focus(profile: Path | None = None, *, browser_pid: int | None = None,
-                             seconds: float = 5.0) -> None:
+                             seconds: float = 20.0) -> None:
     """Restore focus if this downloader's newly opened browser takes it.
 
     The guard is deliberately short-lived. It handles automatic launch/tab
     activation without fighting the user when they later select the browser to
     log in or inspect it.
     """
-    if os.name != "nt" or not sys.stdout.isatty():
+    if os.name != "nt":
         return
     try:
         user32 = ctypes.windll.user32
@@ -2478,6 +2478,7 @@ class ProgressPanel:
         self._eta_last_was_representative = False
         self.transient: tuple[str, float, float] | None = None
         self.status = "Loading listing"
+        self._last_activity = time.monotonic()
         self.columns = 0
         self.rows = 0
         self.scroll_bottom = 0
@@ -2534,6 +2535,21 @@ class ProgressPanel:
         seconds_per_item = sum(self._eta_samples) / len(self._eta_samples)
         return max(0.0, (total - current) * seconds_per_item)
 
+    def _visual_progress(self, now: float | None = None) -> float:
+        """Estimate only the bar fill; counters remain verified completions."""
+        completed = float(self.total.n or 0)
+        total = self.total.total
+        if not total or completed >= total or len(self._eta_samples) < 3:
+            return completed
+        if not self._eta_last_was_representative:
+            return completed
+        seconds_per_item = sum(self._eta_samples) / len(self._eta_samples)
+        if seconds_per_item <= 0:
+            return completed
+        elapsed = max(0.0, (time.monotonic() if now is None else now) - self._eta_last_update)
+        # Never visually complete an item until it actually completes.
+        return min(float(total), completed + min(0.9, elapsed / seconds_per_item * 0.9))
+
     @classmethod
     def _display_width(cls, text: str) -> int:
         width = 0
@@ -2589,7 +2605,7 @@ class ProgressPanel:
         return f"\x1b[{colour}m{coloured}\x1b[0m"
 
     def _progress_line(self, label: str, current: float, total: float | None, columns: int,
-                       *, eta_seconds: float | None = None) -> str:
+                       *, eta_seconds: float | None = None, visual_current: float | None = None) -> str:
         # Reserve one right-edge cell, as PAFPlayer does, to prevent terminal
         # autowrap from scrolling the bottom status row into the history.
         available = max(0, columns - 1)
@@ -2638,8 +2654,9 @@ class ProgressPanel:
         # tqdm versions that count combining marks/emoji selectors as cells
         # need this adjustment so Unicode labels still occupy the exact width.
         width_adjustment = self._tqdm_width(prefix + suffix) - self._display_width(prefix + suffix)
+        visual_fraction = fraction if visual_current is None or not total else min(1.0, max(0.0, visual_current / total))
         rendered = self.total.format_meter(
-            n=fraction, total=1, elapsed=0, ncols=available + width_adjustment,
+            n=visual_fraction, total=1, elapsed=0, ncols=available + width_adjustment,
             prefix=self._colour_line(prefix, category), count=self._colour_line(suffix, category),
             bar_format="{desc}{bar}{count}", ascii="─━",
             colour=None,
@@ -2657,12 +2674,14 @@ class ProgressPanel:
 
     def transfer_progress(self, current: int, total: int, label: str):
         with self._lock:
+            self._last_activity = time.monotonic()
             self.transient = (label, float(current), float(total) if total > 0 else 0.0)
             self.draw()
 
     def draw_status(self, text: str):
         """Update the reusable transient row without printing a new line."""
         with self._lock:
+            self._last_activity = time.monotonic()
             self.status = text
             self.transient = None
             self.draw()
@@ -2722,15 +2741,21 @@ class ProgressPanel:
         total_text = self._progress_line(
             self.scope_label, self.total.n, self.total.total, cols,
             eta_seconds=self._eta_remaining_seconds(),
+            visual_current=self._visual_progress(),
         )
         if self.transient:
             label, current, total = self.transient
+            age = int(time.monotonic() - self._last_activity)
+            if not total and age >= 2:
+                label = f'{label} • last update {age}s ago'
             # The transient row already shows exact remaining seconds for waits.
             # Transfers and scans use their own counts; a second ETA here used
             # the studio timer and was both redundant and mathematically wrong.
             transient_text = self._progress_line(label, current, total or None, cols)
         else:
-            transient_text = self._colour_line(self._clip_line(self.status, cols - 1), self.status)
+            age = int(time.monotonic() - self._last_activity)
+            activity = self.status + (f' • last update {age}s ago' if age >= 2 else '')
+            transient_text = self._colour_line(self._clip_line(activity, cols - 1), self.status)
         if self.ansi and rows >= 5:
             # Absolute placement also avoids a stale saved cursor after reflow.
             # Always park the cursor inside the log region afterwards.
@@ -2750,6 +2775,7 @@ class ProgressPanel:
         with self._lock:
             if self._closed:
                 return
+            self._last_activity = time.monotonic()
             plain = self.ANSI_SEQUENCE.sub("", str(text))
             if self.log_file:
                 self.log_file.write(f"{datetime.now().isoformat(timespec='seconds')} {plain}\n")
@@ -6097,6 +6123,11 @@ def run(args, output: Path, ffprobe: str) -> int:
         return RESTART_EXIT_CODE
     failures = sum(bool(c["errors"]) for c in report["clips"])
     print(f"Finished: {len(report['clips'])} clips processed; {failures} clips with errors.")
+    known_count = sum(c.get('skipped') == 'already-complete' or bool(c.get('resumed')) for c in report['clips'])
+    skipped_count = sum(bool(c.get('skipped')) and c.get('skipped') != 'already-complete' for c in report['clips'])
+    new_count = sum(bool(c.get('files')) and not c.get('resumed') and not c.get('errors') for c in report['clips'])
+    print(terminal_text(f"📊 {report.get('studio') or scope.description}: {new_count} new, {known_count} known, "
+                        f"{skipped_count} skipped, {failures} failures. Report: {report_path}"))
     try:
         args._run_completed = bool(report.get('completed')) and not report.get('manual_caught_up')
         args._manual_caught_up = bool(report.get('manual_caught_up'))
@@ -6139,6 +6170,9 @@ def parser(config: dict | None = None) -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=f"%(prog)s {VERSION}")
     p.add_argument("--doctor", action="store_true",
                    help="Run the portable installation/database health check now and exit")
+    p.add_argument('--backup', action='store_true', help='Create a portable config and private-history backup')
+    p.add_argument('--restore-backup', type=Path, metavar='ARCHIVE',
+                   help='Restore a backup into an empty installation folder selected with --output')
     p.add_argument("--kill-browsers", action="store_true",
                    help="List and optionally kill only browser processes recorded by this downloader")
     p.add_argument('--kill-redundant-videos', action='store_true',
@@ -6281,6 +6315,27 @@ def main(argv=None) -> int:
             _QUEUE_LEASES.clear()
 
 
+def print_account_summary(site: str, args, report: dict) -> None:
+    """Save the account run's error details and report item totals."""
+    metrics = getattr(args, f'_{site}_metrics', None)
+    if metrics is None:
+        return
+    failures = list(metrics['failures'])
+    failures.extend({'url': args.url, 'reason': str(error)} for error in report.get('errors', []))
+    try:
+        path = write_new_json(private_report_path(False), {
+            'site': site, 'url': args.url, 'account': report.get('studio'),
+            'category': report.get('category'), 'finished': datetime.now().isoformat(),
+            'new': metrics['new'], 'known': metrics['known'], 'skipped': metrics['skipped'],
+            'failures': failures,
+        })
+    except (OSError, TypeError, ValueError) as exc:
+        path = f'not saved ({exc})'
+    print(terminal_text(f"📊 {site.title()} • {report.get('studio')}: {metrics['new']} new, "
+                        f"{metrics['known']} known, {metrics['skipped']} skipped, "
+                        f"{len(failures)} failures. Report: {path}"))
+
+
 def run_fetlife_job(args) -> int:
     """Persist each FetLife job outcome in the portable private run history."""
     from modes import fetlife
@@ -6316,6 +6371,7 @@ def run_fetlife_job(args) -> int:
                 'errors': ([f'Interrupted: {type(failure).__name__}: {failure}'] if failure else []),
             }
             ledger.finish_scope_run(run_id, report)
+            print_account_summary('fetlife', args, report)
             unregister_active_run(run_id)
             if report['completed'] or report['manual_caught_up']:
                 print(terminal_text(f"✅ FetLife caught up as of {datetime.now().strftime('%Y-%m-%d %I:%M%p')}; "
@@ -6360,6 +6416,7 @@ def run_twitter_job(args) -> int:
                 'errors': ([f'Interrupted: {type(failure).__name__}: {failure}'] if failure else []),
             }
             ledger.finish_scope_run(run_id, report)
+            print_account_summary('twitter', args, report)
             unregister_active_run(run_id)
             if report['completed'] or report['manual_caught_up']:
                 print(terminal_text(f"✅ Twitter/X caught up as of {datetime.now().strftime('%Y-%m-%d %I:%M%p')}; "
@@ -6372,6 +6429,21 @@ def _main_impl(argv=None) -> int:
     config = load_config(create=False)
     p = parser(config)
     args = p.parse_args(argv)
+    if args.backup or args.restore_backup:
+        from modes.portable_backup import create_backup, restore_backup
+        try:
+            if args.backup:
+                target = create_backup(TOOL_ROOT, HISTORY_ROOT, args.output or PRIVATE_ROOT / 'backups')
+                print(terminal_text(f'🛟 Verified portable backup: {target}'))
+            else:
+                if not args.output:
+                    p.error('--restore-backup requires --output with a new or empty installation folder')
+                count = restore_backup(args.restore_backup, args.output.expanduser().resolve())
+                print(terminal_text(f'✅ Restored {count} files into {args.output}'))
+            return 0
+        except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
+            print(terminal_text(f'⚠️ Backup/restore failed: {exc}'), file=sys.stderr)
+            return 1
     if not args.enqueue and args.extra_urls:
         p.error("Multiple URLs require --later / --enqueue.")
     if args.jobs:

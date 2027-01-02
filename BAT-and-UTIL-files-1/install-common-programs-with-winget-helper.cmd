@@ -54,6 +54,9 @@ winget install DolbyLaboratories.DolbyAccess_rz1tebttybX
 winget install Dropbox.Dropbox                           
 winget install ES-Computing.EditPlus
 winget install FastStone.Viewer
+winget install --id Google.Antigravity --exact --source winget
+winget install --id Google.AntigravityCLI --exact --source winget
+winget install --id Google.AntigravityIDE --exact --source winget
 winget install BlueStack.BlueStacks
 winget install Google.BackupAndSync
 winget install Google.ChromeRemoteDesktop
@@ -274,3 +277,4 @@ winget install Insecure.Nmap
 winget install Graphviz.Graphviz
 winget install Synthesia.Synthesia
 winget install Anthropic.ClaudeCode
+winget install --id appmakes.Typora --exact --source winget

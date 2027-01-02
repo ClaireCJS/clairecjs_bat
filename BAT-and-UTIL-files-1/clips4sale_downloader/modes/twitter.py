@@ -335,6 +335,7 @@ def run(args, parent) -> int:
     controls = parent.RunControls(allow_restart=False)
     history_path = parent.HISTORY_ROOT / 'twitter-downloads.jsonl'
     records = fetlife.read_history(history_path)
+    args._twitter_metrics = {'new': 0, 'known': 0, 'skipped': 0, 'failures': []}
     errors = 0
     checked = 0
     try:
@@ -344,11 +345,13 @@ def run(args, parent) -> int:
                       'args': ['--mute-audio'] + ([] if args.headless else ['--start-minimized'])}
             if args.browser in {'chrome', 'msedge'}:
                 launch['channel'] = args.browser
-            parent.protect_foreground_focus(profile)
+            if not args.headless:
+                parent.protect_foreground_focus(profile)
             context = playwright.chromium.launch_persistent_context(**launch)
             try:
                 page = context.pages[0] if context.pages else context.new_page()
-                target = args.url if individual_id else gallery_url(handle)
+                target = (post_url(handle, individual_id) if individual_id and handle
+                          else args.url if individual_id else gallery_url(handle))
                 page.goto(target, wait_until='domcontentloaded', timeout=60000)
                 if '/i/flow/login' in page.url or '/login' in urlsplit(page.url).path:
                     if args.headless:
@@ -388,11 +391,18 @@ def run(args, parent) -> int:
                     known = {key.split(':')[1] for key, record in records.items()
                              if key.startswith(handle.casefold() + ':') and
                              key.endswith(':seen:' + ('all' if mode == 'all' else mode)) and record.get('status') == 'seen'}
+                    if mode == 'all':
+                        photos_seen = {key.split(':')[1] for key, record in records.items()
+                                       if key.startswith(handle.casefold() + ':') and key.endswith(':seen:photos') and record.get('status') == 'seen'}
+                        videos_seen = {key.split(':')[1] for key, record in records.items()
+                                       if key.startswith(handle.casefold() + ':') and key.endswith(':seen:videos') and record.get('status') == 'seen'}
+                        known |= photos_seen & videos_seen
                     incremental = bool(getattr(args, '_twitter_prior_completed', False)) and not args.fresh
                     posts = discover(page, handle, panel, controls, known,
                                      max_scrolls=args.max_scrolls,
                                      incremental=incremental)
                     if incremental:
+                        args._twitter_metrics['known'] += sum(post_id in known for post_id in posts)
                         posts = top_off_posts(posts, known, True)
                         panel.log(f'🧭 Top-off: {len(posts)} new or previously failed posts; '
                                   f'{len(known)} completed post IDs retained in private history.')
@@ -421,6 +431,7 @@ def run(args, parent) -> int:
                         tags = re.findall(r'#([A-Za-z][A-Za-z0-9_]*)', details.get('text', ''))
                         forbidden = fetlife.forbidden_tag(tags)
                         if forbidden:
+                            args._twitter_metrics['skipped'] += 1
                             panel.log(f'🚫 Skipped forbidden tag {forbidden} in post {post_id}.')
                             seen = {'key': f'{handle.casefold()}:{post_id}:seen:{pass_kind}',
                                     'status': 'seen', 'source': post_url(handle, post_id),
@@ -436,8 +447,8 @@ def run(args, parent) -> int:
                             photos = {}
                         if not photos and not videos:
                             raise RuntimeError('No downloadable post media was visible.')
-                        assets = [('photo', media_id, url) for media_id, url in photos.items()] if pass_kind in {'photos', 'photo'} else []
-                        if videos and pass_kind in {'videos', 'video'}:
+                        assets = [('photo', media_id, url) for media_id, url in photos.items()] if pass_kind in {'photos', 'photo', 'post'} else []
+                        if videos and pass_kind in {'videos', 'video', 'post'}:
                             assets.append(('video', 'video', videos[0]))
                         if args.dry_run:
                             panel.log(f'📝 Dry run: {len(assets)} media item(s) visible on post {post_id}.')
@@ -448,6 +459,7 @@ def run(args, parent) -> int:
                             old = records.get(key)
                             if old and ((getattr(args, '_twitter_prior_completed', False) and not args.fresh)
                                         or fetlife.verified(folder / old.get('file', ''), old.get('sha256', ''))):
+                                args._twitter_metrics['known'] += 1
                                 panel.log(f"↩️ Already recorded: {old.get('file', asset_id)}")
                                 continue
                             try:
@@ -458,6 +470,7 @@ def run(args, parent) -> int:
                                           'saved_at': datetime.now().isoformat(timespec='seconds')}
                                 fetlife.record_history(history_path, record)
                                 records[key] = record
+                                args._twitter_metrics['new'] += 1
                                 panel.log(f'✅ Saved: {saved.name} at {parent.clock_stamp()}')
                                 if kind == 'video':
                                     long_watch_after -= 1
@@ -468,6 +481,7 @@ def run(args, parent) -> int:
                                                         long_watch=long_watch, controls=controls)
                             except (HTTPError, URLError, RuntimeError, OSError) as exc:
                                 post_errors += 1
+                                args._twitter_metrics['failures'].append({'url': post_url(handle, post_id), 'kind': kind, 'reason': str(exc)})
                                 panel.log(f'⚠️ {kind} {post_id}: {exc}')
                                 if isinstance(exc, HTTPError) and exc.code in {403, 429}:
                                     raise
@@ -480,6 +494,7 @@ def run(args, parent) -> int:
                         errors += post_errors
                     except (HTTPError, URLError, RuntimeError, OSError) as exc:
                         errors += 1
+                        args._twitter_metrics['failures'].append({'url': post_url(handle, post_id), 'kind': pass_kind, 'reason': str(exc)})
                         panel.log(f'⚠️ Post {post_id}: {exc}')
                         if isinstance(exc, HTTPError) and exc.code in {403, 429}:
                             raise

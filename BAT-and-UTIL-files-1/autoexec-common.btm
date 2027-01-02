@@ -104,6 +104,10 @@ rem Things for our primary machines only:
                                 rem echo on
                         call  less_important "Initializing calendar monitor..."   %+  gosub done_with_step
                         call  calendar-monitor %*                                 %+  gosub done_with_step
+
+                rem Start FetLife Inbox Monitor for primary machines only:
+                        call  less_important "Initializing FetLife Inbox Monitor..." %+ gosub done_with_step
+                        call  fetlife-inbox-monitor                                  %+ gosub done_with_step
                                                                                    
         endiff
 

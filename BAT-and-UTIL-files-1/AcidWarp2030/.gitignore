@@ -18,3 +18,15 @@ worker.js.mem
 /bin
 /build/*
 !/build/tools/
+
+# Backups, runtime state, logs & secrets
+*.bak
+backups/
+runtime/
+*.log
+*.jsonl
+credentials.json
+*client_secret*.json
+.env
+.venv/
+__pycache__/

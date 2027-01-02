@@ -50,7 +50,7 @@ To repeat the signal checks, run `build\tools\BuildHdrTest.bat`. For live captur
 
 The user reported that 1500 nits looked better than 3000 on the TV. The current INI has PeakNits = 1500. This records the user's visual preference with the active display setup. The emitted luminance and chromaticity still require an optical instrument.
 
-The integrated comparison opens from **HDR nits comparison...** in either right-click menu and waits for Space. S switches single view and columns. P and Backspace navigate shared frozen patterns across the visible targets. Space shows the keys after starting. Q ends the comparison with an explicit choice to save a startup target or keep the current default. Version 1.18.1 verified restored frozen pixels across all three targets, including a hidden section shown again. [Backspace verification](../tests/reports/hdr-backspace-1.18.1.txt)
+The integrated comparison opens from **HDR nits comparison...** in either right-click menu and waits for Space. S switches single view and columns; entering columns restores all three targets. P advances the shared frozen pattern, and Shift+P or Backspace returns to the previous visited pattern across every visible target. Space shows the keys after starting. Q ends the comparison with an explicit choice to save a startup target or keep the current default. Version 1.18.1 verified restored frozen pixels across all three targets, including a hidden section shown again. [Backspace verification](../tests/reports/hdr-backspace-1.18.1.txt). Version 1.18.3 additionally verified Shift+P, restoration of all three columns, synchronized palettes and unchanged saved settings. [Three-column verification](../tests/reports/hdr-layout-1.18.3/results.txt)
 
 ## Physical panel check
 

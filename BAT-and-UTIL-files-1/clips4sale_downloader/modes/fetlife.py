@@ -564,17 +564,71 @@ def daily_filename_doctor(parent, panel, controls):
     ledger = parent.DownloadDatabase(parent.PRIVATE_DATABASE_PATH)
     today = datetime.now().date().isoformat()
     try:
-        if ledger.metadata('fetlife-filename-doctor-date') == today:
-            return
         root = account_library_root()
         if not root.is_dir():
             return
         panel.log('🩺 Daily FetLife filename doctor: P pauses; while paused N skips the doctor.')
         history_path = parent.HISTORY_ROOT / 'fetlife-downloads.jsonl'
+        ledger.connection.execute('CREATE TABLE IF NOT EXISTS filename_rename_journal '
+                                  '(source TEXT PRIMARY KEY, target TEXT NOT NULL, records TEXT NOT NULL, '
+                                  'status TEXT NOT NULL, sha256 TEXT NOT NULL)')
+        for source_text, target_text, raw_records, expected_hash in ledger.connection.execute(
+                "SELECT source, target, records, sha256 FROM filename_rename_journal WHERE status='pending'").fetchall():
+            source, target = Path(source_text), Path(target_text)
+            if source.exists() and not target.exists():
+                if hash_file(source) != expected_hash:
+                    panel.log(f'⚠️ Rename recovery needs review: source changed: {source.name}')
+                    continue
+                source.rename(target)
+            elif source.exists() or not target.exists():
+                panel.log(f'⚠️ Rename recovery needs review: {source.name}; both or neither path exists.')
+                continue
+            if hash_file(target) != expected_hash:
+                panel.log(f'⚠️ Rename recovery needs review: target differs: {target.name}')
+                continue
+            for record in json.loads(raw_records):
+                record_history(history_path, record)
+            ledger.connection.execute("UPDATE filename_rename_journal SET status='complete' WHERE source=?", (source_text,))
+            panel.log(f'🛟 Recovered interrupted rename: {target.name}')
+        if ledger.metadata('fetlife-filename-doctor-date') == today:
+            return
         records = read_history(history_path)
         by_name = {}
         for record in records.values():
             by_name.setdefault(record.get('file', ''), []).append(record)
+        preview = []
+        for directory, subdirs, files in os.walk(root, followlinks=False):
+            subdirs[:] = [part for part in subdirs if not (Path(directory) / part).is_symlink()]
+            if not controls.checkpoint(panel, 'filename doctor preview'):
+                if controls.skip_requested.is_set():
+                    controls.skip_requested.clear()
+                    controls.stop_requested.clear()
+                    panel.log('⏭️ Filename doctor skipped; it will be offered again next run.')
+                    return
+                raise JobStopped()
+            panel.draw_status(f'🩺 Previewing filenames: {len(preview)} changes found • {directory}')
+            for name in files:
+                fixed = repair_filename(name)
+                if fixed != name and (Path(directory) / name).is_file():
+                    preview.append((name, fixed))
+        panel.log(f'🩺 Filename doctor preview: {len(preview)} possible changes.')
+        for before, after in preview[:5]:
+            panel.log(f'   {before} → {after}')
+        if preview and sys.stdin.isatty():
+            while True:
+                with controls.suspend_input(), panel._lock:
+                    answer = input('Filename doctor: [Y]es / [R]eview all / [S]kip today / [N]ot now: ').strip().casefold()
+                if answer != 'r':
+                    break
+                for before, after in preview:
+                    panel.log(f'   {before} → {after}')
+            if answer == 's':
+                ledger.set_metadata(**{'fetlife-filename-doctor-date': today})
+                panel.log('⏭️ Filename doctor skipped today.')
+                return
+            if answer not in {'', 'y', 'yes'}:
+                panel.log('⏭️ Filename doctor postponed.')
+                return
         changed = scanned = 0
         for directory, subdirs, files in os.walk(root, followlinks=False):
             subdirs[:] = [part for part in subdirs if not (Path(directory) / part).is_symlink()]
@@ -596,11 +650,17 @@ def daily_filename_doctor(parent, panel, controls):
                 if source.is_symlink() or not source.is_file():
                     continue
                 target = parent.collision_path(source.with_name(corrected))
+                expected_hash = hash_file(source)
+                updates = [dict(record, file=target.name) for record in by_name.get(name, [])
+                           if str(record.get('key', '')).casefold().startswith(name.split('@', 1)[0].casefold() + ':')
+                           and record.get('sha256') == expected_hash]
+                ledger.connection.execute('INSERT OR REPLACE INTO filename_rename_journal '
+                                          '(source,target,records,status,sha256) VALUES (?,?,?,?,?)',
+                                          (str(source), str(target), json.dumps(updates, ensure_ascii=False), 'pending', expected_hash))
                 source.rename(target)
-                for record in by_name.get(name, []):
-                    if str(record.get('key', '')).casefold().startswith(name.split('@', 1)[0].casefold() + ':'):
-                        updated = dict(record, file=target.name)
-                        record_history(history_path, updated)
+                for record in updates:
+                    record_history(history_path, record)
+                ledger.connection.execute("UPDATE filename_rename_journal SET status='complete' WHERE source=?", (str(source),))
                 changed += 1
                 panel.log(f'🩺 Renamed: {name} → {target.name}')
         ledger.set_metadata(**{'fetlife-filename-doctor-date': today})
@@ -771,7 +831,8 @@ def download_media(context, media_urls, kind, user, item_id, details, folder, pa
 
 def process_kind(page, context, owner, owners, user, kind, links, folder, history_path, panel,
                  safe_filename, collision_path, max_items=None, ffmpeg="ffmpeg", ffprobe="ffprobe",
-                 controls=None, top_off=False):
+                 controls=None, top_off=False, metrics=None):
+    metrics = metrics if metrics is not None else {'new': 0, 'known': 0, 'skipped': 0, 'failures': []}
     records = read_history(history_path)
     picture_counts = Counter(record.get("sha256") for record in records.values()
                              if ":pictures:" in record.get("key", ""))
@@ -810,6 +871,7 @@ def process_kind(page, context, owner, owners, user, kind, links, folder, histor
                                   (top_off and old.get('sha256')) or
                                   verified(folder / old.get("file", ""), old.get("sha256", ""))))
             if already_saved:
+                metrics['known'] += 1
                 panel.log(f"↩️ Already recorded: {old.get('file') or key[1]}")
             else:
                 observed = []
@@ -845,12 +907,15 @@ def process_kind(page, context, owner, owners, user, kind, links, folder, histor
                         candidates = details["urls"]
                     blocked_tag = forbidden_tag(details.get("tags", []))
                     if blocked_tag:
+                        metrics['skipped'] += 1
                         panel.log(f"🚫 Skipped forbidden FetLife {kind[:-1]} tag '{blocked_tag}'; no media downloaded.")
                         record = {"key": cache_key, "file": "", "sha256": "",
                                   "source": current, "status": "forbidden-category",
                                   "tag": blocked_tag, "saved_at": datetime.now().isoformat(timespec="seconds")}
                         record_history(history_path, record)
                         records[cache_key] = record
+                        done += 1
+                        panel.advance_total()
                         continue
                     if not candidates and kind != "videos":
                         page.wait_for_timeout(1800)
@@ -865,6 +930,7 @@ def process_kind(page, context, owner, owners, user, kind, links, folder, histor
                               "source": current, "saved_at": datetime.now().isoformat(timespec="seconds")}
                     record_history(history_path, record)
                     records[cache_key] = record
+                    metrics['new'] += 1
                     if kind == "pictures":
                         run_picture_hashes.add(digest)
                     panel.log(f"✅ Saved: \x1b[96m[{done + 1}/{len(pending)}]\x1b[0m {saved.name}")
@@ -887,6 +953,7 @@ def process_kind(page, context, owner, owners, user, kind, links, folder, histor
                                     controls=controls)
                 except Exception as exc:
                     errors += 1
+                    metrics['failures'].append({'url': current, 'item_id': key[1], 'kind': kind, 'reason': str(exc)})
                     panel.log(f"⚠️ {kind} {key[1]}: {exc}")
                     if "HTTP 429" in str(exc) or "HTTP 403" in str(exc):
                         raise
@@ -955,7 +1022,8 @@ def run(args, parent):
                   "accept_downloads": False, "args": launch_args}
         if args.browser in ("chrome", "msedge"):
             launch["channel"] = args.browser
-        parent.protect_foreground_focus(profile)
+        if not args.headless:
+            parent.protect_foreground_focus(profile)
         context = playwright.chromium.launch_persistent_context(**launch)
         try:
             page = context.pages[0] if context.pages else context.new_page()
@@ -983,6 +1051,7 @@ def run(args, parent):
                 args._fetlife_category = (requested_kind or 'All Media').title()
                 total_errors = 0
                 total_found = 0
+                args._fetlife_metrics = {'new': 0, 'known': 0, 'skipped': 0, 'failures': []}
                 args._fetlife_checked = 0
                 args._fetlife_total_errors = 0
                 index = 0
@@ -1008,7 +1077,7 @@ def run(args, parent):
                                                     ffmpeg=args.ffmpeg, ffprobe=args.ffprobe,
                                                     controls=controls,
                                                     top_off=bool(getattr(args, '_fetlife_prior_completed', False))
-                                                    and not args.fresh)
+                                                    and not args.fresh, metrics=args._fetlife_metrics)
                         total_errors += errors
                         args._fetlife_checked += done
                         args._fetlife_total_errors = total_errors

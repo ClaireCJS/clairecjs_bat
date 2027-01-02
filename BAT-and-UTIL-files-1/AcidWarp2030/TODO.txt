@@ -1,7 +1,7 @@
 AcidWarp 2030 TODO
 ==================
 
-Reviewed through version 1.18.2. Evidence is in docs/HDR-COLOR-RESEARCH.md
+Reviewed through version 1.18.3. Evidence is in docs/HDR-COLOR-RESEARCH.md
 and docs/COMPARISON-RESEARCH.md.
 
 HDR tone mapping and color variety
@@ -25,7 +25,8 @@ HDR tone mapping and color variety
   Space gates startup and toggles the key summary after starting. S toggles
   single view and columns. 1/2/3 select or toggle the three nits targets,
   and visible sections stretch to fill the screen. P and Backspace navigate
-  a shared frozen pattern history. C and Shift+C cycle one shared frozen
+  a shared frozen pattern history; Shift+P also goes backward. Entering
+  columns with S restores all three targets. C and Shift+C cycle one shared frozen
   palette forward and backward. Q finishes with an explicit save-default
   choice. The history and restored captured pixels passed verification.
 - [DONE: visual preference] The user preferred 1500 nits to 3000 nits on

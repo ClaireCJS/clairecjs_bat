@@ -1,5 +1,26 @@
 # Clips4Sale preview downloader
 
+The daily FetLife filename doctor previews proposed changes and offers Y to
+run, R to review all, S to skip today, or N to postpone. It records pending
+renames before moving files and repairs interrupted history updates on the next
+run. P pauses the scan; while paused, N skips it.
+
+Use `--backup` to create a verified ZIP containing config and private history
+under `private\backups`. SQLite databases are copied through SQLite's backup
+API; their snapshot files are retained beside the ZIP. To restore into a new
+or empty installation folder, use `--restore-backup ARCHIVE --output FOLDER`.
+Restore preserves existing files by adding numbered suffixes to collisions; use
+an empty folder so the program finds restored files under their standard names.
+Keep the backup private: it contains your download history.
+
+Completed jobs show a summary and a report path. Scan status includes time
+since the last update. The browser focus guard watches longer during startup,
+including when output is redirected; headed login still requires a browser.
+
+Version 0.14.2 smoothly estimates the bar fill between completed items using
+recent item timings. The displayed count and percentage remain the actual
+completed work; the estimate never completes an item ahead of the download.
+
 Version 0.14.1 cleans repeated FetLife usernames from new filenames. Once per
 day, the filename doctor scans the accounts repository and fixes recognized
 older names, retaining portable download history. During that scan, press P to
