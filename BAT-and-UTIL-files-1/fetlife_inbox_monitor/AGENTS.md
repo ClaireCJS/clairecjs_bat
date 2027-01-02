@@ -21,7 +21,9 @@ before the final extension. Never overwrite an existing release artifact.
 
 Before replacing file contents or embedded metadata in place, create and
 verify a sibling backup named
-`<filename>.bak.YYYYMMDDHHMM.replaced-by-chatgpt.bak`. For a collision,
+`<filename>.bak.YYYYMMDDHHMM.replaced-by-<agent>.bak` (where `<agent>` is the
+lowercase name of the agent performing the replacement, e.g.,
+`replaced-by-antigravity`, `replaced-by-chatgpt`). For a collision,
 insert ` (1)`, ` (2)`, and so on before the final `.bak`. Verify the backup
 matches the original before editing, regardless of file size.
 

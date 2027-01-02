@@ -254,7 +254,7 @@
     47986  2026-12-17 15:12   copy-move-post.py
        37  2024-11-19 03:37   copy.bat
        16  2025-11-26 10:04   copydir.bat
-     6345  2026-12-31 13:09   count-eligible-audio-sidecars.py
+     7476  2027-01-02 14:47   count-eligible-audio-sidecars.py
       242  2024-11-19 03:35   counts-helper.bat
        46  2025-01-04 13:39   counts.bat
     63243  2024-05-23 11:11   cover_downloader.py
@@ -1163,7 +1163,7 @@
        29  2024-11-19 17:35   symlink.bat
     11229  2026-05-03 14:19   sync-a-folder-somewhere.bat
        38  2026-04-13 01:12   sync-a-folder-to-somewhere.bat
-     1887  2027-01-02 13:27   sync-bat-documentation.bat
+     2261  2027-01-02 14:33   sync-bat-documentation.bat
       343  2024-11-19 11:05   sync-bat-to-dropbox.bat
        40  2024-11-19 17:35   sync-cameras.bat
      1459  2024-11-19 11:05   sync-dropbox.bat
@@ -1382,4 +1382,4 @@
     11789  2024-12-08 14:22   zip-old.bat
       655  2024-11-19 11:00   zip.bat
 ---------                     -------
- 10797033                     1381 files
+ 10798538                     1381 files

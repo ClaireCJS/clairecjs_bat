@@ -7,7 +7,7 @@ Open local image files and folders in **IrfanView** on demand from inside Google
 Paste this into **PowerShell** (no `git` or `npm install` required—downloads only the pre-bundled plugin files into `%USERPROFILE%\.gemini\config\plugins\irfanview\`):
 
 ```powershell
-$ErrorActionPreference='Stop'; $r='https://raw.githubusercontent.com/ClaireCJS/clairecjs_bat/main/BAT-and-UTIL-files-1/antigravity_plugin_irfanview'; $d="$env:USERPROFILE\.gemini\config\plugins\irfanview"; 'plugin.json','mcp_config.json','README.md','LICENSE','assets/logo.svg','rules/AGENTS.md','skills/irfanview/SKILL.md','bundle/server.mjs','bundle/app.html' | % { $p=Join-Path $d $_; $null=New-Item -ItemType Directory -Force (Split-Path $p); Invoke-WebRequest -UseBasicParsing "$r/$_" -OutFile $p }; Write-Host "Installed IrfanView plugin to $d"
+$ErrorActionPreference='Stop'; $r='https://raw.githubusercontent.com/ClaireCJS/clairecjs_bat/main/BAT-and-UTIL-files-1/antigravity_plugins/plugins/irfanview'; $d="$env:USERPROFILE\.gemini\config\plugins\irfanview"; 'plugin.json','mcp_config.json','README.md','LICENSE','assets/logo.svg','rules/AGENTS.md','skills/irfanview/SKILL.md','bundle/server.mjs','bundle/app.html' | % { $p=Join-Path $d $_; $null=New-Item -ItemType Directory -Force (Split-Path $p); Invoke-WebRequest -UseBasicParsing "$r/$_" -OutFile $p }; Write-Host "Installed IrfanView plugin to $d"
 ```
 
 Antigravity picks up the plugin automatically (refresh or restart the Antigravity app if the **IrfanView** entry does not appear immediately in the sidebar or side-pane `+` menu). Re-run the same command anytime to update.
@@ -44,15 +44,15 @@ To disable the automatic inline buttons without uninstalling, toggle the **Irfan
 
 ## Rebuilding from Source (Optional)
 
-If you edit files under `src/`:
+From the root of the `antigravity-plugins` collection:
 
 ```powershell
 npm install
 npm run build
 ```
 
-This rebuilds both `bundle/app.html` and `bundle/server.mjs` using `esbuild`.
+This rebuilds `bundle/app.html` and `bundle/server.mjs` using `esbuild`.
 
 ## License
 
-Licensed under the GNU General Public License v3.0 — see [LICENSE](LICENSE).
+Licensed under the [MIT License](LICENSE). IrfanView itself is separate software subject to its own license.

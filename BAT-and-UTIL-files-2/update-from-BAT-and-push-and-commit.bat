@@ -145,7 +145,7 @@ rem Manually-selected copies from locations other than C:\BAT\ ——— Step #1
                 set          CASCLAIREDIA_CODE_FOLDER=%UTIL2%\fonts\Casclairedia Code
                 set               FL_INBOX_MON_FOLDER=%UTIL2%\fetlife_inbox_monitor
                 set            GOOGLE_HOME_CLI_FOLDER=%UTIL2%\google_home_cli
-                set      ANTIGRAVITY_IRFANVIEW_FOLDER=%USERPROFILE%\.gemini\config\plugins\irfanview
+                set      ANTIGRAVITY_PLUGINS_FOLDER=%UTIL2%\antigravity-plugins
 
 rem Synchronize BAt documentation:
         call sync-bat-documentation.bat
@@ -155,7 +155,7 @@ rem Validate the above (and other) values that we will be using here:
         if 1 eq %DOCS_ONLY (
                 set to_validate=DOCS_FOLDER
         ) else (                
-                set to_validate=BAT UTIL PUBCL NOTES GIRDER_CONFIGURATION AUDIO_PROCESSING_NOTES PERL_SITELIB_CLAIRE_ZIP PERL_SITELIB_FULL_ZIP COLORTOOL_EXE PRIMARY_AUTOEXEC_BAT TCMD_INI TCMD_START_SCRIPT WINAMP_SETUP_NOTES WINDOWS_TERMINAL_SETTINGS DIVIDERS_FOLDER SAMPLES_FOLDER PYTHON_OFFICIAL_SITELIB_CLAIRE DOCS_FOLDER SOUNDS_FOLDER_1 SOUNDS_FOLDER_2 PAFPLAYER_FOLDER AUDIT_MUSIC_BATCH_FOLDER CLIPS4SALE_DOWNLOADER_FOLDER IMAGE_CAPTION_GENDER_FIXER_FOLDER AcidWarp2030_FOLDER GOOGLE_HOME_CLI_FOLDER ANTIGRAVITY_IRFANVIEW_FOLDER
+                set to_validate=BAT UTIL PUBCL NOTES GIRDER_CONFIGURATION AUDIO_PROCESSING_NOTES PERL_SITELIB_CLAIRE_ZIP PERL_SITELIB_FULL_ZIP COLORTOOL_EXE PRIMARY_AUTOEXEC_BAT TCMD_INI TCMD_START_SCRIPT WINAMP_SETUP_NOTES WINDOWS_TERMINAL_SETTINGS DIVIDERS_FOLDER SAMPLES_FOLDER PYTHON_OFFICIAL_SITELIB_CLAIRE DOCS_FOLDER SOUNDS_FOLDER_1 SOUNDS_FOLDER_2 PAFPLAYER_FOLDER AUDIT_MUSIC_BATCH_FOLDER CLIPS4SALE_DOWNLOADER_FOLDER IMAGE_CAPTION_GENDER_FIXER_FOLDER AcidWarp2030_FOLDER GOOGLE_HOME_CLI_FOLDER ANTIGRAVITY_PLUGINS_FOLDER
         )           
         call validate-environment-variables %to_validate%
 
@@ -199,7 +199,7 @@ rem Manually-selected files from locations other than C:\BAT\ ——— Step #3 
                         if isdir "%IMAGE_CAPTION_GENDER_FIXER_FOLDER%"  (robocopy "%IMAGE_CAPTION_GENDER_FIXER_FOLDER%"  "%TARGET_MAIN%\image_caption_gender_fixer"  %ROBOCOPY_PROJECT_OPTS% /XD "%IMAGE_CAPTION_GENDER_FIXER_FOLDER%\environment\packages" "%IMAGE_CAPTION_GENDER_FIXER_FOLDER%\environment\tools" "%IMAGE_CAPTION_GENDER_FIXER_FOLDER%\environment\wheels" %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
                         if isdir "%FL_INBOX_MON_FOLDER%"                (robocopy "%FL_INBOX_MON_FOLDER%"                "%TARGET_MAIN%\fetlife_inbox_monitor"       %ROBOCOPY_PROJECT_OPTS% %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
                         if isdir "%GOOGLE_HOME_CLI_FOLDER%"             (robocopy "%GOOGLE_HOME_CLI_FOLDER%"             "%TARGET_MAIN%\google_home_cli"             %ROBOCOPY_PROJECT_OPTS% %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
-                        if isdir "%ANTIGRAVITY_IRFANVIEW_FOLDER%"       (robocopy "%ANTIGRAVITY_IRFANVIEW_FOLDER%"       "%TARGET_MAIN%\antigravity_plugin_irfanview" %ROBOCOPY_PROJECT_OPTS% %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
+                        if isdir "%ANTIGRAVITY_PLUGINS_FOLDER%"         (robocopy "%ANTIGRAVITY_PLUGINS_FOLDER%"         "%TARGET_MAIN%\antigravity_plugins"          %ROBOCOPY_PROJECT_OPTS% %+ if %ERRORLEVEL% LEQ 7 set ERRORLEVEL=0)
 
 
                 rem Subfolders that need to be copied once: pieces/artifacts:
@@ -274,7 +274,7 @@ rem   - Plan B (whole-folder staging, guarded by `if isdir` + .gitignore + roboc
         if isdir docs echo docs>>"%GIT_ADD_LIST%"
 
         rem Plan B — curated subprojects & asset subfolders under BAT-1:
-        for %%d in (docs samples dividers sounds clairecjs_utils zipped PAFPlayer AcidWarp2030 Casclairedia_Code audit_music_batch clips4sale_downloader image_caption_gender_fixer fetlife_inbox_monitor google_home_cli antigravity_plugin_irfanview) do (
+        for %%d in (docs samples dividers sounds clairecjs_utils zipped PAFPlayer AcidWarp2030 Casclairedia_Code audit_music_batch clips4sale_downloader image_caption_gender_fixer fetlife_inbox_monitor google_home_cli antigravity_plugins) do (
                 if isdir "%_REL_1%\%%d" echo %_REL_1%/%%d>>"%GIT_ADD_LIST%"
         )
 

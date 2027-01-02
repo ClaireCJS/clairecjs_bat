@@ -5,7 +5,9 @@
 
 rem Configuration: Target DOCs location & List of documentation to sync:
         set DOCS=%BAT%\docs
-        set TEMP_DOC_AGIV=%USERPROFILE%\.gemini\config\plugins\irfanview\README.md
+        set TEMP_DOC_AGPL=%UTIL2%\antigravity-plugins\README.md
+        set TEMP_DOC_AGIV=%UTIL2%\antigravity-plugins\plugins\irfanview\README.md
+        set TEMP_DOC_AGTY=%UTIL2%\antigravity-plugins\plugins\typora\README.md
         set TEMP_DOC_AMB=%BAT%\audit_music_batch\README.md
         set TEMP_DOC_CCF=%UTIL2%\fonts\Casclairedia Code\README.md
         set TEMP_DOC_C4S=%BAT%\clips4sale_downloader\README.md
@@ -16,7 +18,7 @@ rem Configuration: Target DOCs location & List of documentation to sync:
 
 rem Environment validation:
         if not isdir %BAT% .or. not isdir %DOCS% call validate-environment-variables BAT DOCS
-        call validate-environment-variables TEMP_DOC_AGIV TEMP_DOC_CCF TEMP_DOC_C4S TEMP_DOC_CMP TEMP_DOC_GHC TEMP_DOC_AMB TEMP_DOC_IGF TEMP_DOC_PAF
+        call validate-environment-variables TEMP_DOC_AGPL TEMP_DOC_AGIV TEMP_DOC_AGTY TEMP_DOC_CCF TEMP_DOC_C4S TEMP_DOC_CMP TEMP_DOC_GHC TEMP_DOC_AMB TEMP_DOC_IGF TEMP_DOC_PAF
 
 rem Do the copies in different colors:                                     
         echos %@randcolor_soft[] %+ *copy /u /Ns  %BAT%\*.md       %DOCS%
@@ -26,4 +28,6 @@ rem Do the copies in different colors:
         echos %@randcolor_soft[] %+ *copy /u /Ns  %TEMP_DOC_PAF%   %DOCS%\PAFPlayer.md
         echos %@randcolor_soft[] %+ *copy /u /Ns "%TEMP_DOC_CCF%"  %DOCS%\casclairedia-code.md
         echos %@randcolor_soft[] %+ *copy /u /Ns  %TEMP_DOC_GHC%   %DOCS%\google-home-cli.md
+        echos %@randcolor_soft[] %+ *copy /u /Ns "%TEMP_DOC_AGPL%" %DOCS%\antigravity-plugins.md
         echos %@randcolor_soft[] %+ *copy /u /Ns "%TEMP_DOC_AGIV%" %DOCS%\antigravity-plugin-irfanview.md
+        echos %@randcolor_soft[] %+ *copy /u /Ns "%TEMP_DOC_AGTY%" %DOCS%\antigravity-plugin-typora.md

@@ -22,9 +22,11 @@ def read_paths(filelist):
 # chiptune, untranscribeable. Sidecars never change audio eligibility.
 CATEGORIES = ("sound", "tracker", "instrumental", "chiptune", "untranscribeable")
 
-def classify(path):
+def classify(path, transcribed=None):
     path = ntpath.normcase(path)
     folder, filename = ntpath.split(path)
+    if folder.rstrip("\\ ").endswith("sound effects"):
+        return "eligible" if transcribed else "untranscribeable"
     if ("sound effect" in folder or
             re.search(r"\[sound effects?\]|\(sound effects?\)| - sound effects? - ", filename)):
         return "sound"
@@ -40,7 +42,9 @@ def classify(path):
 
 
 def count_report(audio_paths, lyrics, karaoke):
-    classified = {path: classify(path) for path in audio_paths}
+    karaoke_stems = set(karaoke)
+    classified = {path: classify(path, ntpath.splitext(path)[0] in karaoke_stems)
+                  for path in audio_paths}
     categories = Counter(classified.values())
     eligible = {path for path, category in classified.items() if category == "eligible"}
     stems = [ntpath.splitext(path)[0] for path in eligible]
@@ -59,6 +63,19 @@ def unit_tests():
     import unittest
 
     class ReportTests(unittest.TestCase):
+        def test_terminal_sound_effects_folder_requires_karaoke(self):
+            path = "C:/Music/Production Sound Effects/clip.mp3"
+            self.assertEqual(classify(path), "untranscribeable")
+            self.assertEqual(classify(path, False), "untranscribeable")
+            self.assertEqual(classify(path, True), "eligible")
+            self.assertEqual(classify("C:/Music/Sound Effects/clip.mp3", True), "eligible")
+            self.assertEqual(classify("C:/Music/Sound Effects Extra/clip.mp3", True), "sound")
+            audio = {ntpath.normcase(path), ntpath.normcase("C:/Music/Production Sound Effects/other.mp3")}
+            transcribed = {ntpath.normcase(ntpath.splitext(path)[0])}
+            counts = count_report(audio, transcribed, transcribed)
+            self.assertEqual(counts[:3], (1, 1, 1))
+            self.assertEqual(counts[3:9], (2, 0, 0, 0, 0, 1))
+
         def test_sound_rules(self):
             for label in ("[sound effect]", "[sound effects]", "(sound effect)",
                           "(sound effects)", " - sound effect - ", " - sound effects - "):
@@ -84,7 +101,7 @@ def unit_tests():
                 "C:/Music/1_A.I.R..mp3", "C:/Music/1_A.I.R..flac", "C:/Music/missing.mp3")}
             stem = ntpath.normcase("C:/Music/1_A.I.R.")
             counts = count_report(paths, {stem, "orphan"}, {stem, "orphan"})
-            self.assertEqual(counts, (3, 2, 2, 4, 0, 0, 0, 1, 0, 0))
+            self.assertEqual(counts, (3, 2, 2, 4, 0, 0, 0, 0, 1, 0))
             self.assertEqual(count_report(set(), set(), set()), (0,) * 10)
 
     result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(ReportTests))
