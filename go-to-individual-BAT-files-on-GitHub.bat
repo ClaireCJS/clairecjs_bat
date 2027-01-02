@@ -1,1 +1,1 @@
-https://github.com/ClaireCJS/clairecjs_bat/tree/main/ttr*
+https://github.com/ClaireCJS/clairecjs_bat/tree/main/
