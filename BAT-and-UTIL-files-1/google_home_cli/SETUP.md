@@ -1,10 +1,10 @@
-# Google Home CLI Setup Guide (`C:\util2\google_home_cli`)
+# Google Home CLI Setup Guide
 
 This tool lets you send semantic commands to Google Assistant / Google Home from the Windows command line, e.g.:
 
 ```bat
-C:\util2\google_home_cli\google-home.bat turn on the bedroom lights
-C:\util2\google_home_cli\google-home.bat what time is it
+google-home.bat turn on the bedroom lights
+google-home.bat what time is it
 ```
 
 Every command and response is printed to the terminal and appended to a monthly log file:
@@ -50,7 +50,7 @@ Google requires each user to create their own free Desktop OAuth client credenti
 Run:
 
 ```bat
-C:\util2\google_home_cli\google-home.bat --auth "%APPDATA%\google_home_cli\client_secret.json"
+google-home.bat --auth "%APPDATA%\google_home_cli\client_secret.json"
 ```
 
 Your browser will open to authorize access:
@@ -70,14 +70,14 @@ The cached token is saved to:
 Start with a harmless read-only query:
 
 ```bat
-C:\util2\google_home_cli\google-home.bat what time is it
+google-home.bat what time is it
 ```
 
 Then test a smart-home command:
 
 ```bat
-C:\util2\google_home_cli\google-home.bat turn on the bedroom lights
-C:\util2\google_home_cli\google-home.bat turn off the bedroom lights
+google-home.bat turn on the bedroom lights
+google-home.bat turn off the bedroom lights
 ```
 
 Check the monthly log:
